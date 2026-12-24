@@ -1,2 +1,3 @@
 source-path=SCRIPTDIR
 external-sources=true
+disable=SC2016 # commands for another machine are written in single quotes on purpose

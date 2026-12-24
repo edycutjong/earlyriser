@@ -18,7 +18,8 @@ tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
 ```
 
-These tests need no KVM: they show what the module does with memory, not that a virtax machine runs.
+These tests need no KVM: they show what the module does with memory, not that a virtax machine runs. For that there is
+`emulated/`: unmodified virtax on an emulated processor, slow and not stable, good for behaviour only.
 
 ## Licences
 
