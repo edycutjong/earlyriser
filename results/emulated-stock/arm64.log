@@ -1,0 +1,3 @@
+**
+ERROR:../target/arm/internals.h:923:regime_is_user: code should not be reached
+Bail out! ERROR:../target/arm/internals.h:923:regime_is_user: code should not be reached

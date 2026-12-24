@@ -8,6 +8,7 @@
 #   --into     where the log, the table and the environment go (work/their-tests unless given)
 #   --against  a table of an earlier run: a test that failed there may fail here too, and nothing else may
 #   FILTER     names or parts of names of tests; every test unless given
+# shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"
@@ -48,7 +49,6 @@ sudo dmesg --follow >"$into/kernel.all" 2>/dev/null &
 follower=$!
 sudo insmod "$out/virtax_host.ko"
 status=0
-# shellcheck disable=SC2024 # the log is ours, not root's
 sudo env VIRTAX_TRY_QUIET=1 VIRTAX_TRY_DIR=/tmp VIRTAX_TRY_AWAY_DIR="$away" \
     "$out/memory-test" --ignored --nocapture --test-threads 1 "${filters[@]}" >"$into/suite.log" 2>&1 || status=$?
 echo "ended $(date -u +%FT%TZ), exit $status, load $(cut -d' ' -f1-3 /proc/loadavg)" >>"$into/environment.txt"
@@ -60,7 +60,6 @@ wrong() { say "$*"; bad=1; }
 sudo rmmod virtax_host || wrong "the module cannot be unloaded after the suite: something still holds it"
 if [ -e /sys/kernel/debug/kmemleak ]; then # a kernel built to look for lost memory; Ubuntu's own is not
     for _ in 1 2; do echo scan | sudo tee /sys/kernel/debug/kmemleak >/dev/null; sleep 5; done
-    # shellcheck disable=SC2024 # as above
     sudo cat /sys/kernel/debug/kmemleak >"$into/kmemleak.log"
     ! grep -q '^unreferenced object' "$into/kmemleak.log" || wrong "the kernel found memory nobody holds: $into/kmemleak.log"
 fi
