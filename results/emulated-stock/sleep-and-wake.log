@@ -1,0 +1,14 @@
+EMULATED: an x86-64 processor in software. What happens is real virtax; how fast it happens says nothing.
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+module source 5b7bd35a4814320595fe3b185d9e370b0499db61b681d5a56c6b6036241926d8
+before: the module holds 0.0 MiB in memory, 0.0 MiB put away, 0 layers, 0 regions
+a command inside the machine says: Linux 6.18.66,hello from a virtax machine
+running, 200 MiB filled with random bytes: the module holds 294.4 MiB in memory, 0.0 MiB put away, 1 layers, 1 regions
+asleep: the module holds 0.0 MiB in memory, 0.0 MiB put away, 0 layers, 0 regions
+asleep, a while later: the module holds 0.0 MiB in memory, 0.0 MiB put away, 0 layers, 0 regions
+  read from the server's disk meanwhile: 351 MiB
+woken, as soon as vx says it runs: the module holds 296.2 MiB in memory, 0.0 MiB put away, 2 layers, 1 regions
+  the same bytes, and the same boot of the machine
+asleep again: the module holds 0.0 MiB in memory, 0.0 MiB put away, 0 layers, 0 regions
+a web request from outside gets: the sleeper answers (HTTP 200)
+after it the machine is running, and the module holds 304.7 MiB in memory, 0.0 MiB put away, 3 layers, 1 regions

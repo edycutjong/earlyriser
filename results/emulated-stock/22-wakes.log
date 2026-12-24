@@ -1,0 +1,38 @@
+Fri Dec 25 03:34:33 WIB 2026
+earlyriser: started; it answers after a minute or two
+Linux 7.0.0-48-generic x86_64, /dev/kvm
+The machine mch_378ae4c1cfd297088429 is stopped.
+Removed the machine mch_378ae4c1cfd297088429.
+Removed its disks dsk_e9f73c27d5a28ce41630.
+Removed the network net_4a2f495ebc222eec53c6.
+machine mch_4c8831a54342e153baec e4fd6ac1db78575f084b1e4e5dfc37c948d527600f17f2c27d4d428f1eb44287  -
+cycle 1 ok up 187
+cycle 2 ok up 210
+cycle 3 ok up 240
+cycle 4 ok up 274
+cycle 5 ok up 299
+cycle 6 ok up 334
+cycle 7 ok up 351
+cycle 8 ok up 370
+cycle 9 ok up 389
+cycle 10 ok up 417
+cycle 11 ok up 439
+cycle 12 ok up 474
+cycle 13 ok up 502
+cycle 14 ok up 527
+cycle 15 ok up 570
+cycle 16 ok up 595
+cycle 17 ok up 629
+cycle 18 ok up 661
+cycle 19 ok up 705
+cycle 20 ok up 744
+cycle 21 ok up 776
+cycle 22 ok up 815
+cycle 23 WRONG BYTES  error: the machine's worker, or init in the machine, does not answer
+  machine: mch_4c8831a54342e153baec
+The machine mch_4c8831a54342e153baec is stopped.
+Removed the machine mch_4c8831a54342e153baec.
+Removed its disks dsk_455c32a37af990d488a4.
+Removed the network net_a914e8acbca01d6d4408.
+ssh exit 0
+Fri Dec 25 03:48:58 WIB 2026

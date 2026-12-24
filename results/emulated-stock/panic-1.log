@@ -1,0 +1,52 @@
+[ 1503.767062] Kernel panic - not syncing: corrupted stack end detected inside scheduler
+[ 1503.769355] CPU: 0 UID: 0 PID: 8207 Comm: virtax-cpu-0 Tainted: G           OE       7.0.0-48-generic #48-Ubuntu PREEMPT(lazy)
+[ 1503.770855] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[ 1503.771166] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS rel-1.16.3-0-ga6ed6b701f0a-prebuilt.qemu.org 04/01/2014
+[ 1503.772258] Call Trace:
+[ 1503.772838]  <TASK>
+[ 1503.773871]  show_stack+0x49/0x60
+[ 1503.774483]  dump_stack_lvl+0x5f/0x90
+[ 1503.774735]  dump_stack+0x10/0x18
+[ 1503.774924]  vpanic+0x17e/0x3c0
+[ 1503.775108]  panic+0x67/0x70
+[ 1503.775299]  __schedule+0x633/0x640
+[ 1503.775615]  preempt_schedule+0x4c/0x80
+[ 1503.775831]  preempt_schedule_thunk+0x16/0x30
+[ 1503.776098]  _raw_spin_unlock_irqrestore+0x42/0x60
+[ 1503.776368]  sched_move_task+0x149/0x270
+[ 1503.776607]  sched_autogroup_exit_task+0x13/0x20
+[ 1503.776927]  do_exit+0x22a/0x4a0
+[ 1503.777123]  __x64_sys_exit+0x1b/0x20
+[ 1503.778032]  x64_sys_call+0x2384/0x2390
+[ 1503.778260]  do_syscall_64+0x105/0x580
+[ 1503.778544]  ? __vm_munmap+0xd9/0x190
+[ 1503.778783]  ? __set_task_blocked+0x27/0x90
+[ 1503.779055]  ? __x64_sys_rt_sigprocmask+0xe0/0x160
+[ 1503.779647]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[ 1503.779963]  ? do_syscall_64+0x140/0x580
+[ 1503.780210]  ? kvm_arch_vcpu_put+0x1a8/0x200 [kvm]
+[ 1503.780850]  ? svm_get_if_flag+0x69/0x90 [kvm_amd]
+[ 1503.781202]  ? vcpu_put+0x22/0x60 [kvm]
+[ 1503.782152]  ? kvm_arch_vcpu_ioctl_run+0x2a2/0x540 [kvm]
+[ 1503.782784]  ? kvm_vcpu_ioctl+0x29b/0x930 [kvm]
+[ 1503.783325]  ? kvm_vcpu_ioctl+0x29b/0x930 [kvm]
+[ 1503.783828]  ? fire_user_return_notifiers+0x37/0x70
+[ 1503.784125]  ? arch_exit_to_user_mode_prepare.isra.0+0xcd/0xe0
+[ 1503.784973]  ? do_syscall_64+0x140/0x580
+[ 1503.785205]  ? do_sigaltstack.constprop.0+0x144/0x1d0
+[ 1503.785541]  ? __x64_sys_sigaltstack+0xf5/0x110
+[ 1503.785826]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[ 1503.786190]  ? do_syscall_64+0x140/0x580
+[ 1503.787586]  ? sysvec_apic_timer_interrupt+0x54/0xd0
+[ 1503.788475]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[ 1503.789054] RIP: 0033:0x71f37a4a3f09
+[ 1503.790118] Code: Unable to access opcode bytes at 0x71f37a4a3edf.
+[ 1503.790497] RSP: 002b:000071f3795f7be0 EFLAGS: 00000246 ORIG_RAX: 000000000000003c
+[ 1503.791435] RAX: ffffffffffffffda RBX: 000071f3795f86c0 RCX: 000071f37a4a3f09
+[ 1503.791906] RDX: 000071f37a5dc6e8 RSI: 0000000000201000 RDI: 0000000000000000
+[ 1503.792397] RBP: 000071f3795f7cb0 R08: 0000000000000001 R09: f75d418030eaafff
+[ 1503.792840] R10: 0000000000000008 R11: 0000000000000246 R12: 000071f3795f86c0
+[ 1503.793367] R13: 000071f379bf8e50 R14: 000071f3795f8ce4 R15: 0000000000000002
+[ 1503.793898]  </TASK>
+[ 1503.802438] Kernel Offset: 0x1200000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[ 1503.814261] ---[ end Kernel panic - not syncing: corrupted stack end detected inside scheduler ]---

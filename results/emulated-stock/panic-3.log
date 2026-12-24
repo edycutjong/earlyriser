@@ -1,0 +1,49 @@
+[  245.890409] Kernel panic - not syncing: corrupted stack end detected inside scheduler
+[  245.895531] CPU: 0 UID: 0 PID: 2306 Comm: virtax-cpu-0 Tainted: G           OE       7.0.0-48-generic #48-Ubuntu PREEMPT(lazy)
+[  245.898928] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  245.899233] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org 04/01/2014
+[  245.902985] Call Trace:
+[  245.905724]  <TASK>
+[  245.906848]  show_stack+0x49/0x60
+[  245.907468]  dump_stack_lvl+0x5f/0x90
+[  245.907674]  dump_stack+0x10/0x18
+[  245.907841]  vpanic+0x17e/0x3c0
+[  245.908005]  panic+0x67/0x70
+[  245.908159]  __schedule+0x633/0x640
+[  245.908401]  preempt_schedule+0x4c/0x80
+[  245.908587]  preempt_schedule_thunk+0x16/0x30
+[  245.908822]  _raw_spin_unlock_irqrestore+0x42/0x60
+[  245.909047]  sched_move_task+0x149/0x270
+[  245.909257]  sched_autogroup_exit_task+0x13/0x20
+[  245.909501]  do_exit+0x22a/0x4a0
+[  245.909674]  __x64_sys_exit+0x1b/0x20
+[  245.909851]  x64_sys_call+0x2384/0x2390
+[  245.910039]  do_syscall_64+0x105/0x580
+[  245.910233]  ? madvise_vma_behavior+0x6ba/0x750
+[  245.910477]  ? __blk_flush_plug+0xef/0x150
+[  245.910695]  ? blk_finish_plug+0x2c/0x50
+[  245.910884]  ? madvise_do_behavior+0xb5/0x260
+[  245.911105]  ? tlb_finish_mmu+0x46/0xe0
+[  245.911409]  ? do_madvise+0x136/0x180
+[  245.911793]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  245.912462]  ? do_syscall_64+0x140/0x580
+[  245.912697]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  245.913043]  ? do_syscall_64+0x140/0x580
+[  245.913327]  ? rcu_core_si+0xe/0x20
+[  245.913573]  ? handle_softirqs+0xe1/0x360
+[  245.914106]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[  245.914456]  ? irqentry_exit+0x97/0x6f0
+[  245.914863]  ? __irq_exit_rcu+0x45/0x120
+[  245.915153]  ? sysvec_apic_timer_interrupt+0x54/0xd0
+[  245.916056]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  245.916482] RIP: 0033:0x76377b2a3f09
+[  245.918925] Code: Unable to access opcode bytes at 0x76377b2a3edf.
+[  245.927787] RSP: 002b:0000763779bf3be0 EFLAGS: 00000246 ORIG_RAX: 000000000000003c
+[  245.951209] RAX: ffffffffffffffda RBX: 0000763779bf46c0 RCX: 000076377b2a3f09
+[  245.988555] RDX: 000076377b3dc6e8 RSI: 0000000000201000 RDI: 0000000000000000
+[  246.012131] RBP: 0000763779bf3cb0 R08: 0000000000000001 R09: a2d6ccea4e2ab12f
+[  246.018238] R10: 0000000000000008 R11: 0000000000000246 R12: 0000763779bf46c0
+[  246.018877] R13: 000076377a9f8b30 R14: 0000763779bf4ce4 R15: 0000000000000002
+[  246.020002]  </TASK>
+[  246.022570] Kernel Offset: 0x2c000000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[  246.031068] ---[ end Kernel panic - not syncing: corrupted stack end detected inside scheduler ]---

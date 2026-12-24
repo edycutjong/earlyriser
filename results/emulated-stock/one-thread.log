@@ -1,0 +1,7 @@
+Fri Dec 25 04:02:07 WIB 2026
+earlyriser: started; it answers after a minute or two
+Linux 7.0.0-48-generic x86_64, /dev/kvm
+machine  
+cycle 1 hibernate failed: error: the following required arguments were not provided: <MACHINE>
+ssh exit 4
+Fri Dec 25 04:18:05 WIB 2026
