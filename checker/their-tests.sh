@@ -12,7 +12,7 @@
 #
 # EARLYRISER_STALL_SECONDS (1500, as in virtax's rig): a suite that takes longer is taken for stuck. Then the stacks of
 # its threads go into stuck.log, and it is killed.
-# shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
+# shellcheck disable=SC2024,SC2329 # leave() is called by a trap; what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"
@@ -115,8 +115,9 @@ if [ -e /sys/kernel/debug/kmemleak ] || sudo test -e /sys/kernel/debug/kmemleak;
 fi
 note end
 kernel_log
-grep -qF "$mark start" "$into/kernel.log" && grep -qF "$mark end" "$into/kernel.log" ||
+if ! grep -qF "$mark start" "$into/kernel.log" || ! grep -qF "$mark end" "$into/kernel.log"; then
     wrong "the kernel's log of this run is not whole: $into/kernel.log"
+fi
 if grep -E 'BUG|WARNING:|Oops|KASAN|KCSAN|UBSAN|possible (circular|recursive) locking|blocked for more than|soft lockup|rcu.*(stall|detected)' "$into/kernel.log"; then
     wrong "the kernel's log has the lines above: $into/kernel.log"
 fi
