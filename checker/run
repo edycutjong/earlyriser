@@ -1,0 +1,51 @@
+#!/bin/bash
+# Builds the checker, loads the module that tools/build-module.sh left in work/out, runs the checker on it, unloads the
+# module, and reads the kernel's log for anything a module must never cause. A machine you can lose: a mistake in a
+# kernel module takes the machine down.
+#
+# usage: checker/run [--module FILE.ko] [--into DIRECTORY] WHAT [OPTION...]
+#   WHAT and its options are the checker's own: run "checker/run help" for them.
+#   --into  where the log goes (work/checker unless given); an earlier log of the same WHAT there is replaced
+# The answer is 0 only when the checker found nothing, the module went away cleanly and the kernel said nothing.
+set -euo pipefail
+# shellcheck source=../tools/common.sh
+. "$(dirname "$0")/../tools/common.sh"
+export PATH="$HOME/.cargo/bin:$PATH"
+
+module=$work/out/virtax_host.ko into=$work/checker
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --module) module=$2; shift 2 ;;
+    --into) into=$2; shift 2 ;;
+    *) break ;;
+    esac
+done
+[ $# -gt 0 ] || set -- help
+[ -f "$module" ] || die "no module yet: run tools/build-module.sh"
+mkdir -p "$into"
+CARGO_TARGET_DIR=$work/checker-target cargo build --quiet --release --locked --manifest-path "$root/checker/Cargo.toml"
+checker=$work/checker-target/release/checker
+[ "$1" != help ] || exec "$checker" help
+
+if grep -q '^virtax_host ' /proc/modules; then
+    sudo rmmod virtax_host || die "virtax's module is loaded and in use: this is not a machine to test on"
+fi
+log=$into/$1.log
+since=$(date +%s.%N)
+sudo insmod "$module"
+{
+    echo "\$ checker $*"
+    echo "$(date -u +%FT%TZ), kernel $(uname -r) $(uname -m), $(nproc) processors, module $(sha256sum "$module" | cut -c1-16)"
+} | tee "$log"
+answer=0
+sudo "$checker" "$@" 2>&1 | tee -a "$log" || answer=$?
+sudo rmmod virtax_host || { say "the module can't be unloaded" | tee -a "$log"; answer=1; }
+# What the kernel says when a module does what it must not. The two lines about the module's missing signature are not.
+if sudo journalctl --dmesg --since "@$since" --no-hostname -o short-monotonic |
+    grep -E 'WARNING|BUG|KASAN|lockdep|possible (circular|recursive)|Oops|hung_task|blocked for more|refcount|Call trace|virtax_host: [^lm]' |
+    tee -a "$log" | grep .; then
+    say "the kernel had something to say" | tee -a "$log"
+    answer=1
+fi
+echo "exit $answer" | tee -a "$log"
+exit "$answer"
