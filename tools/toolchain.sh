@@ -12,9 +12,8 @@ aarch64) zig_sha256=a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe
 *) die "virtax's module is built for x86-64 and arm64 only, not $(uname -m)" ;;
 esac
 
-export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq
-sudo apt-get install -y -qq --no-install-recommends build-essential "linux-headers-$(uname -r)" pkg-config clang lld \
+sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends build-essential "linux-headers-$(uname -r)" pkg-config clang lld \
     libclang-dev protobuf-compiler git kmod xz-utils curl ca-certificates libelf-dev python3 >/dev/null
 
 if ! command -v cargo >/dev/null && [ ! -x "$HOME/.cargo/bin/cargo" ]; then
