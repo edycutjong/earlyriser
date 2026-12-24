@@ -49,8 +49,12 @@ leaks() {
     "$work/bin/gitleaks" git --no-banner --redact --log-opts=--all .
     # What is no secret by its form and still has no business here: a home folder, a private key's path, an address
     # that is not one of documentation, of this machine or of a private network.
-    if git grep -nIE '/(Users|home)/[a-z]+/|\.pem\b|id_(rsa|ed25519)' -- ':!tools/ci.sh' ':!LICENSES'; then
+    if git grep -nIE '/(Users|home)/[a-z]+/|\.pem\b' -- ':!tools/ci.sh' ':!LICENSES'; then
         die "a home folder or a key's path is in the files above"
+    fi
+    # emulated/install.sh makes a key inside the machine it installs, where the installer looks for one.
+    if git grep -nIE 'id_(rsa|ed25519)' -- ':!tools/ci.sh' ':!emulated/install.sh'; then
+        die "a key's path is in the files above"
     fi
     if git grep -nIoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' -- ':!LICENSES' |
         grep -vE ':(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|0\.0\.0\.0|1\.1\.1\.1|8\.8\.8\.8|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)'; then
