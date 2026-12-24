@@ -1,0 +1,43 @@
+[   19.339287] virtax_host: loading out-of-tree module taints kernel.
+[   19.339295] virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[   19.909366] virtax_host: writing 1024 pages to the put-away file failed (-5): 1024 put back in memory, nothing lost; putting away rests a second
+[   19.913259] virtax_host: writing 1024 pages to the put-away file failed (-5): 1024 put back in memory, nothing lost; putting away rests a second
+[   20.934589] virtax_host: writing 1024 pages to the put-away file failed (-5): 1024 put back in memory, nothing lost; putting away rests a second
+[   80.452428] kauditd_printk_skb: 178 callbacks suppressed
+[   80.452433] audit: type=1400 audit(1798139078.473:190): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=1797 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[   80.452437] audit: type=1400 audit(1798139078.473:191): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=1797 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[   80.452508] audit: type=1400 audit(1798139078.473:192): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=1797 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[   80.452511] audit: type=1400 audit(1798139078.473:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=1797 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  366.788998] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  366.794879] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  391.636014] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  391.646924] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  413.495450] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  420.648521] audit: type=1400 audit(1798139418.667:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=168155 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  420.648539] audit: type=1400 audit(1798139418.667:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=168155 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  420.648543] audit: type=1400 audit(1798139418.667:196): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=168155 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  420.648546] audit: type=1400 audit(1798139418.667:197): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=168155 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  436.844184] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  436.851489] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  460.969216] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  460.972992] virtax_host: writing 1024 pages to the put-away file failed (-5): 0 put back in memory, nothing lost; putting away rests a second
+[  481.422778] audit: type=1400 audit(1798139479.442:198): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=172042 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  481.422790] audit: type=1400 audit(1798139479.442:199): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=172042 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  481.422862] audit: type=1400 audit(1798139479.442:200): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=172042 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  481.422864] audit: type=1400 audit(1798139479.442:201): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=172042 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  815.909342] removal::nothin (184631): drop_caches: 3
+[  816.034327] removal::nothin (184631): drop_caches: 3
+[  816.133936] removal::nothin (184631): drop_caches: 3
+[  816.234522] removal::nothin (184631): drop_caches: 3
+[  816.335729] removal::nothin (184631): drop_caches: 3
+[  816.437524] removal::nothin (184631): drop_caches: 3
+[  816.566706] removal::nothin (184631): drop_caches: 3
+[  816.795305] removal::nothin (184631): drop_caches: 3
+[  845.829979] audit: type=1400 audit(1798139843.848:202): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=184758 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  845.829985] audit: type=1400 audit(1798139843.848:203): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=184758 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  845.830095] audit: type=1400 audit(1798139843.848:204): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=184758 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[  845.830098] audit: type=1400 audit(1798139843.848:205): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=184758 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[ 1016.062916] audit: type=1400 audit(1798140014.074:206): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=200073 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[ 1016.062957] audit: type=1400 audit(1798140014.074:207): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=200073 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[ 1016.063040] audit: type=1400 audit(1798140014.074:208): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=200073 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[ 1016.063043] audit: type=1400 audit(1798140014.074:209): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=200073 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0

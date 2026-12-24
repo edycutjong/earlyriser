@@ -21,6 +21,7 @@ EMULATED: behaviour only; nothing virtax does is timed. virtax 0.1.20 as release
 | 11.2.0 | 4 threads | 22 sleeps and wakes, each with the right bytes; after wake 23 the machine restarted itself and the command got no answer | `22-wakes.log` |
 | 11.2.0 | 1 thread for all four | no machine: `vx machine create` ended without one. The script gives a command 5 minutes and hides its error, so that it was only too slow is our guess; the log has the error of the next command | `one-thread.log` |
 | 11.2.0 | 4 threads, server started again | no answer from the machine after its first wake, then the server panicked | `no-answer.log`, `panic-3.log` |
+| 11.2.0 | 4 threads, server started again | a complete run; the script didn't yet compare the memory after the web request | `sleep-and-wake-1.log` |
 | 11.2.0 | 4 threads, server started again | the complete run described above | `sleep-and-wake.log` |
 
 - The three panics are the same: `corrupted stack end detected inside scheduler`, in a thread of virtax's `vmm` that ran a
