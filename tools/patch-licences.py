@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Checks that each patch changes only files under the licence of its folder.
+"""Checks that each patch changes only what its folder is for, under its licence.
 
 virtax's own REUSE.toml says which licence a file is under. A patch in
 patches/module/ may change only what is GPL-2.0-only (or that OR MIT), one in
-patches/storage/ or patches/worker/ only what is under virtax's core licence.
+patches/storage/ or patches/worker/ only what is under virtax's core licence,
+each in the directories that patches/README.md names.
 
 usage: tools/patch-licences.py [VIRTAX-SOURCE]
 """
@@ -18,6 +19,11 @@ ALLOWED = {
     "module": {"GPL-2.0-only", "GPL-2.0-only OR MIT"},
     "storage": {CORE},
     "worker": {CORE},
+}
+PLACES = {
+    "module": ("worker/kernel/c/", "worker/kernel/zig/", "worker/kernel/Kbuild"),
+    "storage": ("worker/storage/",),
+    "worker": ("worker/bin/", "worker/vmm/", "worker/kernel/src/", "worker/kernel/tests/"),
 }
 
 
@@ -65,6 +71,8 @@ def problems(patches, listed, of):
         for file in files:
             if of(file) not in ALLOWED.get(folder, set()):
                 wrong.append(f"{name}: {file} is under {of(file)}, not the licence of patches/{folder}/")
+            elif not file.startswith(PLACES.get(folder, ())):
+                wrong.append(f"{name}: {file} is no place for a patch of patches/{folder}/")
     there = {str(path.relative_to(patches)) for path in patches.rglob("*.patch")}
     return wrong + [f"{name}: not in patches/series" for name in sorted(there - set(listed))]
 
@@ -75,7 +83,7 @@ def main():
     lines = [line.split("#")[0].strip() for line in (patches / "series").read_text().splitlines()]
     listed = [line for line in lines if line]
     wrong = problems(patches, listed, licences((source / "REUSE.toml").read_text()))
-    print("\n".join(wrong) if wrong else f"{len(listed)} patches, each under the licence of what it changes")
+    print("\n".join(wrong) if wrong else f"{len(listed)} patches, each in its place and under the licence of what it changes")
     return 1 if wrong else 0
 
 

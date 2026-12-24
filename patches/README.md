@@ -13,4 +13,4 @@ its Rust side are under different ones, so no patch changes files of both:
 | `storage/` | the storage server: `worker/storage` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
 | `worker/` | the worker, and the Rust that speaks to the module: `worker/bin`, `worker/vmm`, `worker/kernel/src`, `worker/kernel/tests` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
 
-`../tools/patch-licences.py` checks this against virtax's own `REUSE.toml`.
+`../tools/patch-licences.py` checks these places, and the licences against virtax's own `REUSE.toml`.

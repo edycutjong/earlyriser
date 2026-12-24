@@ -56,6 +56,12 @@ class Problems(unittest.TestCase):
         self.assertEqual(len(wrong), 1)
         self.assertIn("worker/kernel/src/abi.rs", wrong[0])
 
+    def test_a_patch_in_the_wrong_folder_is_named_though_the_licence_is_the_same(self):
+        self.assertEqual(
+            self.found({"storage/1.patch": patch("worker/bin/src/work.rs")}),
+            ["storage/1.patch: worker/bin/src/work.rs is no place for a patch of patches/storage/"],
+        )
+
     def test_a_patch_outside_the_series_is_named(self):
         self.assertEqual(
             self.found({"module/1.patch": patch("worker/kernel/c/fault.c")}, listed=[]),
