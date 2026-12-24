@@ -24,6 +24,7 @@ lint() {
     mapfile -t files < <(git ls-files '*.sh')
     shellcheck -x "${files[@]}"
     python3 -m unittest discover -s checker
+    python3 -m unittest discover -s tools
     python3 -m compileall -q tools checker
     python3 -m venv "$work/venv"
     "$work/venv/bin/pip" install --quiet "reuse==$reuse_version"
