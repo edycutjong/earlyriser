@@ -6,7 +6,7 @@
 #
 # usage: checker/their-tests.sh [--into DIRECTORY] [--against TABLE] [FILTER...]
 #   --into     where the log, the table and the environment go (work/their-tests unless given)
-#   --against  a table of an earlier run: fails only if a test that passed there does not pass here
+#   --against  a table of an earlier run: a test that failed there may fail here too, and nothing else may
 #   FILTER     names or parts of names of tests; every test unless given
 set -euo pipefail
 # shellcheck source=../tools/common.sh
@@ -30,6 +30,9 @@ if grep -q '^virtax_host ' /proc/modules; then
 fi
 away=/var/tmp/earlyriser-away # a real disk: pages are put away there with direct reads and writes, which tmpfs refuses
 sudo mkdir -p "$away"
+# However this ends, the module and the directory do not stay behind.
+trap 'sudo rmmod virtax_host 2>/dev/null || true; sudo rm -rf "$away"' EXIT
+rm -f "$into"/{suite.log,kernel.log,table.tsv,kmemleak.log}
 {
     cat "$out/built.txt"
     echo "running $(uname -r) $(uname -m), $(nproc) processors, $(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo) MiB"
@@ -40,32 +43,39 @@ sudo mkdir -p "$away"
 
 mark="earlyriser: their tests start $(date +%s%N)"
 echo "$mark" | sudo tee /dev/kmsg >/dev/null
+# Followed from the start: the kernel's own buffer is small, and a long run pushes the first lines out of it.
+sudo dmesg --follow >"$into/kernel.all" 2>/dev/null &
+follower=$!
 sudo insmod "$out/virtax_host.ko"
 status=0
 # shellcheck disable=SC2024 # the log is ours, not root's
 sudo env VIRTAX_TRY_QUIET=1 VIRTAX_TRY_DIR=/tmp VIRTAX_TRY_AWAY_DIR="$away" \
     "$out/memory-test" --ignored --nocapture --test-threads 1 "${filters[@]}" >"$into/suite.log" 2>&1 || status=$?
-sudo rmmod virtax_host || die "the module cannot be unloaded after the suite: something still holds it"
 echo "ended $(date -u +%FT%TZ), exit $status, load $(cut -d' ' -f1-3 /proc/loadavg)" >>"$into/environment.txt"
-
-sudo dmesg | awk -v mark="$mark" 'index($0, mark) { on = 1 } on' >"$into/kernel.log"
 "$root/checker/suite_table.py" "$into/suite.log" >"$into/table.tsv"
 head -n 1 "$into/table.tsv"
 
 bad=0
-if grep -E 'BUG|WARNING:|Oops|KASAN|KCSAN|possible (circular|recursive) locking|blocked for more than|unreferenced object' "$into/kernel.log"; then
-    say "the kernel's log has the lines above: $into/kernel.log"
-    bad=1
+wrong() { say "$*"; bad=1; }
+sudo rmmod virtax_host || wrong "the module cannot be unloaded after the suite: something still holds it"
+if [ -e /sys/kernel/debug/kmemleak ]; then # a kernel built to look for lost memory; Ubuntu's own is not
+    for _ in 1 2; do echo scan | sudo tee /sys/kernel/debug/kmemleak >/dev/null; sleep 5; done
+    # shellcheck disable=SC2024 # as above
+    sudo cat /sys/kernel/debug/kmemleak >"$into/kmemleak.log"
+    ! grep -q '^unreferenced object' "$into/kmemleak.log" || wrong "the kernel found memory nobody holds: $into/kmemleak.log"
 fi
-if [ -n "$against" ]; then
-    # With a filter, only the tests it lets through are held against the table.
-    if [ ${#filters[@]} -gt 0 ]; then
-        printf '%s\n' "${filters[@]}" >"$into/filters"
-        grep -F -f "$into/filters" "$against" >"$into/against.tsv" || die "no test of $against has ${filters[*]} in its name"
-        against=$into/against.tsv
-    fi
-    "$root/checker/suite_table.py" "$into/suite.log" --against "$against" || bad=1
-else
-    [ "$status" -eq 0 ] || { awk -F'\t' '$2 != "ok" && !/^#/' "$into/table.tsv"; bad=1; }
+sleep 1
+sudo pkill -P "$follower" 2>/dev/null || true
+sudo kill "$follower" 2>/dev/null || true
+wait "$follower" 2>/dev/null || true
+awk -v mark="$mark" 'index($0, mark) { on = 1 } on' "$into/kernel.all" >"$into/kernel.log"
+rm "$into/kernel.all"
+[ -s "$into/kernel.log" ] || wrong "the kernel's log of this run is empty, so nothing is known about it"
+if grep -E 'BUG|WARNING:|Oops|KASAN|KCSAN|UBSAN|possible (circular|recursive) locking|blocked for more than|soft lockup|rcu.*(stall|detected)' "$into/kernel.log"; then
+    wrong "the kernel's log has the lines above: $into/kernel.log"
 fi
+check=(--check)
+[ -z "$against" ] || check+=(--against "$against")
+"$root/checker/suite_table.py" "$into/suite.log" "${check[@]}" "${filters[@]}" || bad=1
+[ "$status" -eq 0 ] || [ "$status" -eq 101 ] || wrong "the suite ended with $status, which is no way for it to end"
 exit "$bad"
