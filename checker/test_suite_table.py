@@ -27,6 +27,19 @@ failures:
 test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
 """
 
+CHILD = """\
+running 2 tests
+test handing::a ... 
+running 1 test
+test handing::b ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+virtax-try: the other process ended
+FAILED
+test handing::b ... ok
+"""
+
 
 class Read(unittest.TestCase):
     def test_a_result_is_read_past_what_the_test_printed(self):
@@ -47,6 +60,11 @@ class Read(unittest.TestCase):
 
     def test_the_suites_own_summary_gives_no_result(self):
         self.assertEqual(read(LOG + END)[0]["away::d"], ("unfinished", ""))
+
+    def test_a_test_that_starts_the_program_again_keeps_its_own_result(self):
+        tests, announced = read(CHILD)
+        self.assertEqual(announced, 2)
+        self.assertEqual(list(tests.items()), [("handing::a", ("FAILED", "")), ("handing::b", ("ok", ""))])
 
     def test_a_table_is_read_back(self):
         self.assertEqual(table("# 2 of 2\na::b\tok\na::c\tFAILED\twhy\n"), {"a::b": "ok", "a::c": "FAILED"})

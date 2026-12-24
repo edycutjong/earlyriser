@@ -3,7 +3,8 @@
 
 The suite runs with --nocapture, so a test's own lines stand between its name
 and its result. A name without a result is a test the run did not finish: it is
-reported as "unfinished", never dropped.
+reported as "unfinished", never dropped. Some tests start the program again as
+another process; what that one prints about itself is skipped.
 
 usage: checker/suite_table.py LOG                 a table: test, result, first line of a panic
        checker/suite_table.py LOG --against TABLE  only what differs from that table; exits 1 if a test that
@@ -20,11 +21,18 @@ PANIC = re.compile(r"^thread .* panicked at (.*?):?$")
 
 def read(log):
     """{test: (result, why)}, in the order they ran, and the count the suite announced."""
-    tests, announced, current, why, take_next = {}, None, None, "", False
+    tests, announced, current, why, take_next, child = {}, None, None, "", False, False
     for line in log.splitlines():
+        if child:
+            child = not line.startswith("test result:")
+            continue
         if match := re.match(r"^running (\d+) tests?$", line):
-            announced = int(match.group(1))
-        elif line in ("failures:", "successes:") or line.startswith("test result:"):
+            if announced is None:
+                announced = int(match.group(1))
+            else:
+                child = True
+            continue
+        if line in ("failures:", "successes:") or line.startswith("test result:"):
             current = None
         elif match := START.match(line):
             current, why, take_next = match.group(1), "", False

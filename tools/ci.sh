@@ -17,6 +17,10 @@ reuse_version=6.3.0
 
 lint() {
     local files
+    if ! command -v shellcheck >/dev/null || ! python3 -c 'import ensurepip' 2>/dev/null; then
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends shellcheck python3-venv >/dev/null
+    fi
     mapfile -t files < <(git ls-files '*.sh')
     shellcheck -x "${files[@]}"
     python3 -m unittest discover -s checker
