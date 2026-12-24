@@ -1,0 +1,24 @@
+version = 1
+SPDX-PackageName = "Early Riser"
+SPDX-PackageDownloadLocation = "https://github.com/edycutjong/earlyriser"
+
+# When more than one entry matches a file, the last one wins.
+
+# Our own code: the checker, the bench, the installer, the tools, the results.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Edy Cu"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Changes to virtax's host module, which is GPL-2.0-only.
+[[annotations]]
+path = "patches/module/**"
+SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Edy Cu"]
+SPDX-License-Identifier = "GPL-2.0-only"
+
+# Changes to virtax's storage server and worker, which are under PolyForm
+# Noncommercial 1.0.0 with the Virtax Small Company Exception.
+[[annotations]]
+path = ["patches/storage/**", "patches/worker/**"]
+SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Edy Cu"]
+SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"

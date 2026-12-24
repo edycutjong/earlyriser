@@ -1,0 +1,9 @@
+# virtax's source, built modules and test programs: made by tools/, never committed
+/work/
+target/
+*.ko
+*.o
+__pycache__/
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,12 @@
+Early Riser
+Copyright (c) 2026 Edy Cu
+
+Early Riser changes Virtax and contains none of Virtax's files whole. The patch
+files under patches/ quote lines of the files they change.
+
+Virtax: Copyright (c) 2026 Azin Tech Operating Company B.V.
+https://github.com/boxd-sh/virtax
+
+Required Notice: Copyright (c) 2026 Azin Tech Operating Company B.V.
+
+Which licence each file here is under: REUSE.toml, and LICENSES/ for the texts.
