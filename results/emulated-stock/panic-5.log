@@ -1,0 +1,39 @@
+[   88.759863] Kernel panic - not syncing: corrupted stack end detected inside scheduler
+[   88.761442] CPU: 0 UID: 0 PID: 1862 Comm: virtax-cpu-0 Tainted: G           OE       7.0.0-48-generic #48-Ubuntu PREEMPT(lazy)
+[   88.762625] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   88.762981] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org 04/01/2014
+[   88.763736] Call Trace:
+[   88.764513]  <TASK>
+[   88.765039]  show_stack+0x49/0x60
+[   88.765560]  dump_stack_lvl+0x5f/0x90
+[   88.765748]  dump_stack+0x10/0x18
+[   88.765915]  vpanic+0x17e/0x3c0
+[   88.766071]  panic+0x67/0x70
+[   88.766260]  __schedule+0x633/0x640
+[   88.766435]  preempt_schedule+0x4c/0x80
+[   88.766614]  preempt_schedule_thunk+0x16/0x30
+[   88.766844]  _raw_spin_unlock_irqrestore+0x42/0x60
+[   88.767101]  sched_move_task+0x149/0x270
+[   88.767293]  sched_autogroup_exit_task+0x13/0x20
+[   88.767543]  do_exit+0x22a/0x4a0
+[   88.767808]  __x64_sys_exit+0x1b/0x20
+[   88.768019]  x64_sys_call+0x2384/0x2390
+[   88.768298]  do_syscall_64+0x105/0x580
+[   88.768544]  ? __vm_munmap+0xd9/0x190
+[   88.768759]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   88.769105]  ? do_syscall_64+0x140/0x580
+[   88.769304]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   88.769577]  ? do_syscall_64+0x140/0x580
+[   88.769823]  ? exc_page_fault+0x94/0x1e0
+[   88.770075]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   88.770395] RIP: 0033:0x7fe9c54a3f09
+[   88.770889] Code: Unable to access opcode bytes at 0x7fe9c54a3edf.
+[   88.771184] RSP: 002b:00007fe9c45f7be0 EFLAGS: 00000246 ORIG_RAX: 000000000000003c
+[   88.771981] RAX: ffffffffffffffda RBX: 00007fe9c45f86c0 RCX: 00007fe9c54a3f09
+[   88.772297] RDX: 00007fe9c55dc6e8 RSI: 0000000000201000 RDI: 0000000000000000
+[   88.772725] RBP: 00007fe9c45f7cb0 R08: 0000000000000001 R09: c932f4165625c0cd
+[   88.773188] R10: 0000000000000008 R11: 0000000000000246 R12: 00007fe9c45f86c0
+[   88.773580] R13: 00007fe9c4bf8b30 R14: 00007fe9c45f8ce4 R15: 0000000000000002
+[   88.774012]  </TASK>
+[   88.775958] Kernel Offset: 0x1f800000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[   88.783611] ---[ end Kernel panic - not syncing: corrupted stack end detected inside scheduler ]---

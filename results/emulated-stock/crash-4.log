@@ -1,0 +1,6 @@
+EMULATED: an x86-64 processor in software. What happens is real virtax; how fast it happens says nothing.
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+module source 5b7bd35a4814320595fe3b185d9e370b0499db61b681d5a56c6b6036241926d8
+before: the module holds 0.0 MiB in memory, 0.0 MiB put away, 0 layers, 0 regions
+a command inside the machine says: Linux 6.18.66,hello from a virtax machine
+Connection timed out during banner exchange

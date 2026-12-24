@@ -12,23 +12,22 @@ fill=${1:-200}
 port=$((${EARLYRISER_EMULATED_PORT:-22623} + 1))
 
 echo "EMULATED: an x86-64 processor in software. What happens is real virtax; how fast it happens says nothing."
-# What a run made is taken away again, also when it fails, so that the next one starts as this one did. What can't be
-# is named, and tried again by the next run.
+# What a run made is taken away again, also when a step fails. Not when the emulated server crashes: then what is left
+# has to be removed by hand (vx machine list, host list, network list, disk list).
 clean() {
     "$machine" ssh 'bash -s' <<'INSIDE'
 [ -f ~/virtax/sleeper ] || exit 0
 . ~/virtax/environment
 . ~/virtax/sleeper
-left=0
-away() { timeout 300 vx "$@" </dev/null >~/virtax/removed.log 2>&1 || { echo "vx $* failed: $(tail -n 2 ~/virtax/removed.log | paste -sd' ' -)"; left=1; }; }
-[ -z "${M:-}" ] || away machine stop "$M" --force --wait
-[ -z "${host:-}" ] || away host remove "$host"
-if [ -n "${M:-}" ]; then away machine remove "$M" --disks all; elif [ -n "${boot:-}" ]; then away disk remove "$boot"; fi
-[ -z "${net:-}" ] || away network remove "$net"
-[ "$left" = 1 ] || rm ~/virtax/sleeper
+{
+    [ -z "${M:-}" ] || timeout 300 vx machine stop "$M" --force --wait
+    [ -z "${host:-}" ] || timeout 300 vx host remove "$host"
+    [ -z "${M:-}" ] || timeout 300 vx machine remove "$M" --disks all
+    [ -z "${net:-}" ] || timeout 300 vx network remove "$net"
+} </dev/null >~/virtax/removed.log 2>&1 || { echo "not all of it could be removed:"; cat ~/virtax/removed.log; }
+rm ~/virtax/sleeper
 INSIDE
 }
-clean # what an earlier run could not
 trap clean EXIT
 "$machine" ssh "FILL=$fill bash -s" <<'INSIDE'
 set -euo pipefail
@@ -50,7 +49,6 @@ steps() {
     net=$(vx network create --name demo --json | jq -r .id)
     echo "net=$net" >~/virtax/sleeper
     boot=$(vx disk from-image docker.io/library/busybox:1.37 --json | jq -r .id)
-    echo "boot=$boot" >>~/virtax/sleeper
     vx disk wait "$boot" >/dev/null
     M=$(vx machine create "$boot" --name sleeper --memory 512MiB --net "eth0=$net" --wait --json -- \
         sh -c 'mkdir -p /www && echo "the sleeper answers" >/www/index.html && exec httpd -f -p 8080 -h /www' | jq -r .id)

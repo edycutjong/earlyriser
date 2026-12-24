@@ -1,0 +1,37 @@
+[  122.648790] Kernel panic - not syncing: corrupted stack end detected inside scheduler
+[  122.650063] CPU: 0 UID: 0 PID: 2008 Comm: virtax-cpu-0 Tainted: G           OE       7.0.0-48-generic #48-Ubuntu PREEMPT(lazy)
+[  122.650968] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  122.651389] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org 04/01/2014
+[  122.652028] Call Trace:
+[  122.652478]  <TASK>
+[  122.652812]  show_stack+0x49/0x60
+[  122.653245]  dump_stack_lvl+0x5f/0x90
+[  122.653424]  dump_stack+0x10/0x18
+[  122.653577]  vpanic+0x17e/0x3c0
+[  122.653726]  panic+0x67/0x70
+[  122.653867]  __schedule+0x633/0x640
+[  122.654034]  preempt_schedule+0x4c/0x80
+[  122.654205]  preempt_schedule_thunk+0x16/0x30
+[  122.654410]  _raw_spin_unlock_irqrestore+0x42/0x60
+[  122.654627]  sched_move_task+0x149/0x270
+[  122.654814]  sched_autogroup_exit_task+0x13/0x20
+[  122.655103]  do_exit+0x22a/0x4a0
+[  122.655300]  __x64_sys_exit+0x1b/0x20
+[  122.655479]  x64_sys_call+0x2384/0x2390
+[  122.655663]  do_syscall_64+0x105/0x580
+[  122.655936]  ? do_syscall_64+0x140/0x580
+[  122.656255]  ? do_syscall_64+0x140/0x580
+[  122.656569]  ? do_syscall_64+0x140/0x580
+[  122.656817]  ? sysvec_apic_timer_interrupt+0x54/0xd0
+[  122.657118]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  122.657439] RIP: 0033:0x7ad4d64a3f09
+[  122.657942] Code: Unable to access opcode bytes at 0x7ad4d64a3edf.
+[  122.658243] RSP: 002b:00007ad4d55f7be0 EFLAGS: 00000246 ORIG_RAX: 000000000000003c
+[  122.659015] RAX: ffffffffffffffda RBX: 00007ad4d55f86c0 RCX: 00007ad4d64a3f09
+[  122.659338] RDX: 00007ad4d65dc6e8 RSI: 0000000000201000 RDI: 0000000000000000
+[  122.659659] RBP: 00007ad4d55f7cb0 R08: 0000000000000001 R09: 697a6ec0cf4c22f0
+[  122.659976] R10: 0000000000000008 R11: 0000000000000246 R12: 00007ad4d55f86c0
+[  122.660292] R13: 00007ad4d5bf8b30 R14: 00007ad4d55f8ce4 R15: 0000000000000002
+[  122.660683]  </TASK>
+[  122.662616] Kernel Offset: 0x11600000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[  122.670471] ---[ end Kernel panic - not syncing: corrupted stack end detected inside scheduler ]---

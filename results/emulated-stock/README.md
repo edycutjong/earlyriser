@@ -26,8 +26,11 @@ x86-64 and virtax 0.1.20 unless said otherwise.
 | 11.2.0 | 4 threads, server started again | no answer from the machine after its first wake, then the server panicked | `no-answer.log`, `panic-3.log` |
 | 11.2.0 | 4 threads, server started again | a complete run; the script didn't yet compare the memory after the web request | `sleep-and-wake-1.log` |
 | 11.2.0 | 4 threads, server started again | the complete run described above | `sleep-and-wake.log` |
+| 11.2.0 | 4 threads, server started again | the server panicked before the first sleep | `crash-4.log`, `panic-4.log` |
+| 11.2.0 | 4 threads, server started again, the machine of the run before still there | the server panicked while a machine was made | `crash-5.log`, `panic-5.log` |
+| 11.2.0 | 4 threads, server started again, the same machine still there | the server panicked soon after its own start | `panic-6.log` |
 
-- The three panics are the same: `corrupted stack end detected inside scheduler`, in a thread of virtax's `vmm` that ran a
+- The six panics are the same: `corrupted stack end detected inside scheduler`, in a thread of virtax's `vmm` that ran a
   virtual processor, as it ends. The cause isn't known. It may be the emulator, the kernel or virtax, and nothing here
   can tell which.
 - No wake gave wrong bytes: it gave the right ones or no answer. In `22-wakes.log` the last cycle is headed `WRONG BYTES`
