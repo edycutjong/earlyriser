@@ -1,8 +1,9 @@
 Early Riser
 Copyright (c) 2026 Edy Cu
 
-Early Riser changes Virtax and contains none of Virtax's files whole. The patch
-files under patches/ quote lines of the files they change.
+Early Riser changes Virtax and contains none of Virtax's files whole, apart from the
+licence texts in LICENSES/. The patch files under patches/ quote lines of the files they change, and the logs under
+results/ are what Virtax's programs and tests printed.
 
 Virtax: Copyright (c) 2026 Azin Tech Operating Company B.V.
 https://github.com/boxd-sh/virtax

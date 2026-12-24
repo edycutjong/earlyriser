@@ -19,7 +19,8 @@ checker/their-tests.sh      # loads the module and runs virtax's own tests on it
 ```
 
 These tests need no KVM: they show what the module does with memory, not that a virtax machine runs. For that there is
-`emulated/`: unmodified virtax on an emulated processor, slow and not stable, good for behaviour only.
+`emulated/`: unmodified virtax on a processor that QEMU emulates. That setup is slow and not stable, and good for
+behaviour only.
 
 ## Licences
 
