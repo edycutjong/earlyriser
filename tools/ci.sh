@@ -1,0 +1,71 @@
+#!/bin/bash
+# What continuous integration runs, and what can be run by hand on any Ubuntu 26.04 machine: the workflow only calls
+# this. Each step fails on its own.
+#
+# usage: tools/ci.sh lint | leaks | module [--quick]
+#   lint     shell and Python, the licence of every file, each patch under the licence of what it changes
+#   leaks    secrets in the files and in the whole history; addresses, home folders and keys in the files
+#   module   builds the module with the patches applied, loads it, and runs virtax's own suite on it
+#            (--quick: a part of the suite, a few minutes)
+set -euo pipefail
+# shellcheck source=common.sh
+. "$(dirname "$0")/common.sh"
+cd "$root"
+
+gitleaks_version=8.30.1
+reuse_version=6.3.0
+
+lint() {
+    local files
+    mapfile -t files < <(git ls-files '*.sh')
+    shellcheck -x "${files[@]}"
+    python3 -m unittest discover -s checker
+    python3 -m compileall -q tools checker
+    python3 -m venv "$work/venv"
+    "$work/venv/bin/pip" install --quiet "reuse==$reuse_version"
+    "$work/venv/bin/reuse" lint --quiet || { "$work/venv/bin/reuse" lint; return 1; }
+    tools/source.sh
+    tools/patch-licences.py
+    say "lint: ${#files[@]} shell scripts, the Python tests, licences and patches are fine"
+}
+
+leaks() {
+    local machine sum archive
+    case "$(uname -m)" in
+    x86_64) machine=x64 sum=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+    aarch64) machine=arm64 sum=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
+    esac
+    archive=$work/gitleaks-$gitleaks_version.tar.gz
+    mkdir -p "$work/bin"
+    [ -f "$archive" ] || curl -fsSL --retry 3 -o "$archive" \
+        "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks_version/gitleaks_${gitleaks_version}_linux_$machine.tar.gz"
+    echo "$sum  $archive" | sha256sum --check --quiet
+    tar -xzf "$archive" -C "$work/bin" gitleaks
+    "$work/bin/gitleaks" git --no-banner --redact --log-opts=--all .
+    # What is no secret by its form and still has no business here: a home folder, a private key's path, an address
+    # that is not one of documentation, of this machine or of a private network.
+    if git grep -nIE '/(Users|home)/[a-z]+/|\.pem\b|id_(rsa|ed25519)' -- ':!tools/ci.sh' ':!LICENSES'; then
+        die "a home folder or a key's path is in the files above"
+    fi
+    if git grep -nIoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' -- ':!LICENSES' |
+        grep -vE ':(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|0\.0\.0\.0|1\.1\.1\.1|8\.8\.8\.8|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)'; then
+        die "an address is in the files above"
+    fi
+    say "leaks: none in the files, none in $(git rev-list --all --count) commits"
+}
+
+module() {
+    local filters=()
+    # The parts of the suite that a change to looking pages up would break first, without the long runs.
+    [ "${1:-}" != --quick ] || filters=(bringing:: faults:: layers:: laying:: merge:: reading:: release:: removal::)
+    tools/toolchain.sh
+    tools/source.sh
+    tools/build-module.sh
+    checker/their-tests.sh --into "$work/ci-their-tests" "${filters[@]}"
+}
+
+case "${1:-}" in
+lint | leaks) "$1" ;;
+module) module "${2:-}" ;;
+*) die "usage: tools/ci.sh lint | leaks | module [--quick]" ;;
+esac
