@@ -1,0 +1,21 @@
+[package]
+name = "earlyriser-checker"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Drives virtax's memory module with random schedules and compares every byte with a plain copy"
+
+[[bin]]
+name = "checker"
+path = "src/main.rs"
+
+[dependencies]
+libc = "=0.2.191"
+
+[profile.release]
+debug = 1
+panic = "abort"
+
+# Its own workspace: nothing here is built with virtax's.
+[workspace]
