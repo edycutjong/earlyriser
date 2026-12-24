@@ -1,3 +1,5 @@
+[Header added by hand: 24 December 2026, qemu-system-aarch64 9.0.2 -cpu max,pauth-impdef=on, virtax 0.1.19 installed; QEMU's own output as it
+ ended, when the first virtax machine was started]
 **
 ERROR:../target/arm/internals.h:923:regime_is_user: code should not be reached
 Bail out! ERROR:../target/arm/internals.h:923:regime_is_user: code should not be reached

@@ -14,7 +14,7 @@ way; they are "idle" here, never "ok".
 usage: checker/suite_table.py LOG
            a table: test, result, first line of a panic
        checker/suite_table.py LOG --check [--against TABLE] [FILTER...]
-           what is wrong with the run; exits 1 if anything is. With a table, a test that did not pass there may
+           what is wrong with the run; exits 1 if anything is. With a table, a test that failed there may
            fail here too; anything else may not. With filters, only the table's tests that have one in their name
            are expected.
 """
@@ -111,9 +111,10 @@ def problems(run, before=None, filters=()):
     """What is wrong with a run, one line each; before is the table of an earlier one."""
     before = {name: was for name, was in (before or {}).items() if not filters or any(part in name for part in filters)}
     wrong = run.incomplete()
+    wrong += [f"no test has {part} in its name" for part in filters if not any(part in name for name in run.tests)]
     for name, (result, why) in run.tests.items():
         was = before.get(name)
-        if result not in GOOD and (was in (None, *GOOD) or result == "unfinished"):
+        if result not in GOOD and (result, was) != ("FAILED", "FAILED"):
             wrong.append(f"{name}: {result}{f', was {was}' if was else ''} {why}".rstrip())
     wrong += [f"{name}: missing, was {was}" for name, was in before.items() if name not in run.tests]
     return wrong

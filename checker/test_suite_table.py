@@ -105,6 +105,14 @@ class Check(unittest.TestCase):
         run = Run(whole(("a::a", "ok"), ("a::b", "FAILED"), passed=1, failed=1))
         self.assertTrue(problems(run, before))
 
+    def test_a_table_of_a_run_that_died_excuses_nothing(self):
+        self.assertTrue(problems(Run(whole(("a::a", "FAILED"), passed=0, failed=1)), {"a::a": "unfinished"}))
+
+    def test_a_filter_that_matches_nothing_beside_one_that_does(self):
+        run = Run(whole(("a::a", "ok"), passed=1))
+        self.assertEqual(problems(run, None, ["a::"]), [])
+        self.assertEqual(problems(run, None, ["a::", "typo"]), ["no test has typo in its name"])
+
     def test_a_new_test_that_fails(self):
         run = Run(whole(("a::a", "ok"), ("new::a", "FAILED"), passed=1, failed=1))
         self.assertTrue(problems(run, {"a::a": "ok"}))

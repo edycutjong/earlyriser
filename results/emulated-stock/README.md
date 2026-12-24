@@ -14,8 +14,11 @@ EMULATED: behaviour only; nothing virtax does is timed. virtax 0.1.20 as release
 
 ## Every try
 
+x86-64 and virtax 0.1.20 unless said otherwise.
+
 | QEMU | Processors | What happened | Log |
 |---|---|---|---|
+| 9.0.2, arm64 server, virtax 0.1.19 | not noted | QEMU aborted when the first machine started | `arm64.log` |
 | 9.0.2 | 4 threads | one complete run; in a later run the server panicked | `panic-1.log` |
 | 9.0.2 | 4 threads, server started again | the server panicked in the first sleep and wake | `panic-2.log` |
 | 11.2.0 | 4 threads | 22 sleeps and wakes, each with the right bytes; after wake 23 the machine restarted itself and the command got no answer | `22-wakes.log` |

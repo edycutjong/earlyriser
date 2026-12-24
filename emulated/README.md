@@ -21,5 +21,5 @@ with 11.2.0. Every try is in [`results/emulated-stock`](../results/emulated-stoc
 about a change until unmodified virtax has been through the same, and a run without a crash is no proof.
 
 All of it was on macOS, Apple silicon. An arm64 server can't be emulated this way so far: QEMU 9.0.2 itself aborted at an
-assertion of its own (`regime_is_user: code should not be reached`) when the first machine started
- (`results/emulated-stock/arm64.log`, with virtax 0.1.19).
+assertion of its own (`regime_is_user: code should not be reached`) when the first machine started; the end of its output
+is in `results/emulated-stock/arm64.log`.
