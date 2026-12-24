@@ -12,12 +12,13 @@ emulated/machine.sh stop
 ```
 
 **What it is good for:** seeing what virtax does, and what a change to it does.
-**What it is not good for:** speed. Every instruction is translated in software. No time from here is quoted anywhere in
-this repository.
+**What it is not good for:** speed. Every instruction is translated in software. The waits named above are for whoever
+runs the scripts; nothing virtax does is timed here.
 
-**It is not stable.** Unmodified virtax ran, slept and woke here, and the emulated server also crashed, with QEMU 9.0.2 and
+**This setup is not stable.** Unmodified virtax ran, slept and woke here, and the emulated server also crashed for a
+reason we don't know, with QEMU 9.0.2 and
 with 11.2.0. Every try is in [`results/emulated-stock`](../results/emulated-stock/README.md). So a crash here says nothing
 about a change until unmodified virtax has been through the same, and a run without a crash is no proof.
 
-All of it was on macOS, Apple silicon. An emulated arm64 server (`-cpu max`, QEMU 9.0.2) stopped with
-`regime_is_user: code should not be reached` when the first virtax machine started.
+All of it was on macOS, Apple silicon. An arm64 server can't be emulated this way so far: QEMU 9.0.2 itself aborted at an
+assertion of its own (`regime_is_user: code should not be reached`) when the first machine started; its output wasn't kept.
