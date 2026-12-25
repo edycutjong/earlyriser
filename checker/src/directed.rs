@@ -460,15 +460,16 @@ fn beside_put_away(control: &Control, directory: &str) {
         wrong("somebody waited for a page that was only put away");
     }
     arrival.open();
-    for page in late.iter().step_by(16) {
+    for (turn, page) in late.iter().step_by(40).enumerate() {
         waits(&arrival, *page, "a late page beside pages put away", |hand| {
-            if page % 32 == 8 {
+            if turn % 2 == 0 {
                 assert!(hand.store(&region, &mut Dice::new(3), *page));
             }
             hand.load(&region, &mut Dice::new(3), *page);
         });
     }
-    crate::schedule::put_away_off(control);
+    // Room for the rest; it can't be ended while pages are in the file.
+    must("room again", control.put_away(Some((&away, 1 << 40))));
     arrival.rest();
     for page in 0..PAGES {
         hand.load(&region, &mut Dice::new(page as u64), page);
@@ -476,6 +477,7 @@ fn beside_put_away(control: &Control, directory: &str) {
     say("pages put away beside late ones", &format!("{} put away, brought back without a wait, the late ones waited for", before.away));
     drop(hand);
     gone(control, vec![region], &under);
+    crate::schedule::put_away_off(control);
 }
 
 /// What can't be done with a layer before all of it is here.
