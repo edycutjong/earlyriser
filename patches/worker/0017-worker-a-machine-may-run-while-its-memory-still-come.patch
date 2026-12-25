@@ -18,11 +18,11 @@ and so does everything with the setting off.
  worker/bin/src/waiting.rs               |   3 +
  worker/bin/src/work.rs                  | 112 ++-
  worker/bin/src/work/alter.rs            |   3 +
- worker/bin/src/work/coming_in.rs        | 907 ++++++++++++++++++++++++
+ worker/bin/src/work/coming_in.rs        | 911 ++++++++++++++++++++++++
  worker/bin/src/work/tests.rs            | 127 +++-
  worker/bin/src/work/tests/early_wake.rs | 545 ++++++++++++++
  worker/bin/src/work/used_before.rs      | 262 +++++++
- 10 files changed, 1953 insertions(+), 20 deletions(-)
+ 10 files changed, 1957 insertions(+), 20 deletions(-)
  create mode 100644 worker/bin/src/work/coming_in.rs
  create mode 100644 worker/bin/src/work/tests/early_wake.rs
  create mode 100644 worker/bin/src/work/used_before.rs
@@ -359,10 +359,10 @@ index d819928af8dc..77307cfa7afb 100644
                  Plug::Block(disk) => vmm::plug_request::Plug::Block(vmm::PlugBlock {
 diff --git a/worker/bin/src/work/coming_in.rs b/worker/bin/src/work/coming_in.rs
 new file mode 100644
-index 000000000000..3fa9fb3ebc09
+index 000000000000..11cecc61d5d7
 --- /dev/null
 +++ b/worker/bin/src/work/coming_in.rs
-@@ -0,0 +1,907 @@
+@@ -0,0 +1,911 @@
 +//! Memory that still comes from the pool while the machine it is of runs.
 +//!
 +//! With `early_wake` set, a machine that starts from a point is made as soon
@@ -495,12 +495,13 @@ index 000000000000..3fa9fb3ebc09
 +        if self.list_coming_in().await {
 +            return;
 +        }
-+        let shared = Arc::clone(self);
++        let shared = Arc::downgrade(self);
 +        tokio::spawn(async move {
 +            loop {
 +                tokio::time::sleep(LISTED_AGAIN).await;
-+                if shared.list_coming_in().await {
-+                    return;
++                match shared.upgrade() {
++                    Some(shared) if !shared.list_coming_in().await => {}
++                    _ => return,
 +                }
 +            }
 +        });
@@ -518,7 +519,10 @@ index 000000000000..3fa9fb3ebc09
 +                }
 +                let mut coming = lock(&self.coming_in);
 +                for layer in layers {
-+                    coming.layers.entry(layer).or_default();
++                    // One brought since this worker started has its own bring.
++                    if !lock(&self.bringing).contains_key(&layer) {
++                        coming.layers.entry(layer).or_default();
++                    }
 +                }
 +                coming.listed = true;
 +            }
@@ -987,6 +991,27 @@ index 000000000000..3fa9fb3ebc09
 +}
 +
 +impl<C: Cluster, P: Processes> super::Hand<C, P> {
++    /// Waits until `done`, which the host module says or the task that looks at
++    /// the layers. A word on the storage server's link has it look at once;
++    /// not all that counts comes with one, so it looks every so often too.
++    async fn looking(&self, what: &str, done: impl Fn() -> bool) -> anyhow::Result<()> {
++        let mut heard = self.parts.link.heard.changes();
++        let began = Instant::now();
++        loop {
++            heard.mark_unchanged();
++            if done() {
++                return Ok(());
++            }
++            if began.elapsed() >= BRINGING {
++                bail!("waited {} seconds for {what}", BRINGING.as_secs());
++            }
++            tokio::select! {
++                _ = heard.changed() => {}
++                () = tokio::time::sleep(LOOKING) => {}
++            }
++        }
++    }
++
 +    /// Has the storage server bring the layers under `regions` for `id` to run
 +    /// over while they come. True once the host module knows the pages of each,
 +    /// or has them; false when the machine is to wait for all of them, as it
@@ -1134,13 +1159,9 @@ index 000000000000..3fa9fb3ebc09
 +        };
 +        super::saying(
 +            id,
-+            self.waiting(
-+                BRINGING,
-+                "all of its memory to be here",
-+                |_| false,
-+                Wakes::OnWhatIsHeard,
-+                || left().is_none_or(|left| left == 0),
-+            ),
++            self.looking("all of its memory to be here", || {
++                left().is_none_or(|left| left == 0)
++            }),
 +            || {
 +                format!(
 +                    "all of its memory comes from the pool before it runs, for want of room here: {} GiB are still to come",
@@ -1175,28 +1196,11 @@ index 000000000000..3fa9fb3ebc09
 +                matches!(&now, Ok(Some(now)) if now.stage == Stage::Filling) || now.is_err()
 +            })
 +        };
-+        let waited = self.waiting(
-+            BRINGING,
-+            "the pages of its memory to be known",
-+            |_| false,
-+            Wakes::OnWhatIsHeard,
-+            || refused().is_some() || !unknown(),
-+        );
-+        // The task that looks at the layers takes the failures: its word comes
-+        // with no change of what is heard.
-+        let refused_meanwhile = async {
-+            while refused().is_none() {
-+                tokio::time::sleep(LOOKING).await;
-+            }
-+        };
 +        super::saying(
 +            id,
-+            async {
-+                tokio::select! {
-+                    waited = waited => waited,
-+                    () = refused_meanwhile => Ok(()),
-+                }
-+            },
++            self.looking("the pages of its memory to be known", || {
++                refused().is_some() || !unknown()
++            }),
 +            || String::from("the list of its memory's pages is being read from the pool"),
 +        )
 +        .await?;
