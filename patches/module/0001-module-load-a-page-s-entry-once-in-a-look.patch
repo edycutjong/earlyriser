@@ -1,0 +1,246 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:09:24 +0700
+Subject: [PATCH] module: load a page's entry once in a look
+
+A look for a page in a layer loaded the entry twice: first for the page, then,
+with no page there, for the slot it is put away in. When another machine over
+the same layer brought the page back between the two, the look found neither
+and took the page for missing. It went on to the older layer, or to zeros, and
+the machine read those.
+
+`store.look` says what the entry is from one load, and every place that asked
+twice asks it. When a page isn't in its slot any more by the time it is
+brought back, the look is done again and never taken for "not in this layer";
+a merge finds its pages the same way.
+---
+ worker/kernel/c/store.c       | 14 ++++++++++++++
+ worker/kernel/c/virtax.h      |  1 +
+ worker/kernel/zig/Layer.zig   | 19 +++++++++++++++----
+ worker/kernel/zig/fault.zig   | 22 +++++++++++++++-------
+ worker/kernel/zig/kernel.zig  | 15 +++++++++++++++
+ worker/kernel/zig/merge.zig   |  9 +++------
+ worker/kernel/zig/read.zig    | 22 ++++++++++++----------
+ worker/kernel/zig/storage.zig |  8 +++++---
+ 8 files changed, 80 insertions(+), 30 deletions(-)
+
+diff --git a/worker/kernel/c/store.c b/worker/kernel/c/store.c
+index a4023942b18e..13516f161904 100644
+--- a/worker/kernel/c/store.c
++++ b/worker/kernel/c/store.c
+@@ -165,6 +165,20 @@ struct page *virtax_store_get(struct xarray *store, u64 index)
+ 	return xa_is_value(entry) ? NULL : entry;
+ }
+ 
++/*
++ * What the entry is, from one load of it: its page, or the number of its slot
++ * in `slot` (0 when it has neither). A look that asks for the page first and
++ * for the slot second loads the entry twice, and finds neither when the page
++ * is brought back in between, by a machine that shares the layer.
++ */
++struct page *virtax_store_look(struct xarray *store, u64 index, u64 *slot)
++{
++	void *entry = xa_load(store, index);
++
++	*slot = virtax_slot_of(entry);
++	return xa_is_value(entry) ? NULL : entry;
++}
++
+ static struct page *virtax_store_get_held(struct xarray *store, u64 index, u64 *slot)
+ {
+ 	struct page *page = NULL;
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index 60da3e6147c7..2d9c92cc0274 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -98,6 +98,7 @@ void *virtax_store_new(void);
+ void virtax_store_free(struct xarray *store);
+ struct page *virtax_store_get(struct xarray *store, u64 index);
+ u64 virtax_store_slot(struct xarray *store, u64 index);
++struct page *virtax_store_look(struct xarray *store, u64 index, u64 *slot);
+ bool virtax_store_absent(struct xarray *store, u64 index);
+ struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed);
+ int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 86b90d536a2c..4742c254cfb4 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -173,11 +173,22 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+     return found;
+ }
+ 
++/// How often a page put away is looked for again when it was not in its slot
++/// any more. The evictor holds the bucket of every region over the layer, so
++/// once is enough; more often than this is a mistake of ours, and is told.
++const most_looks = 100;
++
+ fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
+-    if (kernel.store.get(layer.store, index)) |page| return page;
+-    const slot = kernel.store.slot(layer.store, index);
+-    if (slot == 0) return null;
+-    return Away.bring(layer, index, slot - 1);
++    for (0..most_looks) |_| {
++        switch (kernel.store.look(layer.store, index)) {
++            .page => |page| return page,
++            // Null: the entry changed since the look. It has the page still,
++            // elsewhere, so this never means that the layer has none.
++            .slot => |slot| if (try Away.bring(layer, index, slot - 1)) |page| return page,
++            .empty => return null,
++        }
++    }
++    return error.Unreadable;
+ }
+ 
+ fn fromFile(layer: *Layer, index: u64) Error!?*kernel.Page {
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index 93105b0d30cf..837b4302cc2a 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -32,9 +32,11 @@ fn needed(region: *Region, index: u64, write: bool) u64 {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        if (kernel.store.get(layer.store, index) != null) return if (write and !first) 1 else 0;
+-        if (kernel.store.slot(layer.store, index) != 0) return if (write and !first) 2 else 1;
+-        first = false;
++        switch (kernel.store.look(layer.store, index)) {
++            .page => return if (write and !first) 1 else 0,
++            .slot => return if (write and !first) 2 else 1,
++            .empty => first = false,
++        }
+     }
+     return 1;
+ }
+@@ -44,8 +46,11 @@ fn resident(chain: *const Chain, index: u64) ?*kernel.Page {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        if (kernel.store.get(layer.store, index)) |page| return page;
+-        if (kernel.store.slot(layer.store, index) != 0) return null;
++        switch (kernel.store.look(layer.store, index)) {
++            .page => |page| return page,
++            .slot => return null,
++            .empty => {},
++        }
+         if (layer.origin == .file and !kernel.store.isAbsent(layer.store, index)) return null;
+     }
+     return null;
+@@ -57,8 +62,11 @@ fn bringing(region: *Region, index: u64) bool {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        if (kernel.store.get(layer.store, index) != null) return false;
+-        if (kernel.store.slot(layer.store, index) != 0) return true;
++        switch (kernel.store.look(layer.store, index)) {
++            .page => return false,
++            .slot => return true,
++            .empty => {},
++        }
+     }
+     return false;
+ }
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index 804ddcdf6b12..0b7533da134e 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -80,6 +80,21 @@ pub const store = struct {
+     extern fn virtax_store_next(of: *Store, index: *u64) bool;
+     extern fn virtax_store_export(of: *Store, to: *File) c_int;
+     extern fn virtax_store_slot(of: *Store, index: u64) u64;
++    extern fn virtax_store_look(of: *Store, index: u64, slot: *u64) ?*Page;
++
++    /// What a store has at an index: a page in memory, or the slot it is put
++    /// away in (as the store says it: slot + 1), or neither, all from one
++    /// load of the entry. `get` and then `slot` are two loads: a page brought
++    /// back between them, through another region over the same layer, is in
++    /// neither answer, and would be taken for missing.
++    pub const Found = union(enum) { page: *Page, slot: u64, empty };
++
++    pub fn look(of: *Store, index: u64) Found {
++        var at: u64 = 0;
++        if (virtax_store_look(of, index, &at)) |found| return .{ .page = found };
++        return if (at != 0) .{ .slot = at } else .empty;
++    }
++
+     extern fn virtax_store_put_away(of: *Store, index: u64, page: *Page, slot: u64) bool;
+     extern fn virtax_store_restore(of: *Store, index: u64, slot: u64, page: *Page) bool;
+     pub const restore = virtax_store_restore;
+diff --git a/worker/kernel/zig/merge.zig b/worker/kernel/zig/merge.zig
+index 213d9bc57379..46437a9b9101 100644
+--- a/worker/kernel/zig/merge.zig
++++ b/worker/kernel/zig/merge.zig
+@@ -2,7 +2,6 @@ const std = @import("std");
+ const abi = @import("abi.zig");
+ const kernel = @import("kernel.zig");
+ const freeze = @import("freeze.zig");
+-const Away = @import("Away.zig");
+ const Chain = @import("Chain.zig");
+ const Layer = @import("Layer.zig");
+ const Region = @import("Region.zig");
+@@ -55,11 +54,9 @@ fn gather(into: *Layer, from: *Layer) Layer.Error!void {
+     var index: u64 = 0;
+     while (kernel.store.next(from.store, &index)) : (index += 1) {
+         if (kernel.store.get(into.store, index) != null) continue;
+-        const page = kernel.store.get(from.store, index) orelse brought: {
+-            const slot = kernel.store.slot(from.store, index);
+-            if (slot == 0) continue;
+-            break :brought (try Away.bring(from, index, slot - 1)) orelse continue;
+-        };
++        // `lookup` rather than a look of its own, so that a page brought back
++        // meanwhile is never left out of the merged layer.
++        const page = (try from.lookup(index)) orelse continue;
+         kernel.page.get(page);
+         _ = (try into.keep(index, page)) orelse return error.OutOfMemory;
+     }
+diff --git a/worker/kernel/zig/read.zig b/worker/kernel/zig/read.zig
+index 160f4e296ba0..ed47214d6ef8 100644
+--- a/worker/kernel/zig/read.zig
++++ b/worker/kernel/zig/read.zig
+@@ -30,16 +30,18 @@ fn seen(chain: *const Chain, index: u64, bounce: *?*kernel.Page, away: *?Away_)
+         level -= 1;
+         const layer = chain.layers[level];
+         if (index >= layer.pages) continue;
+-        if (kernel.store.get(layer.store, index)) |page| {
+-            kernel.page.get(page);
+-            return page;
+-        }
+-        const slot = kernel.store.slot(layer.store, index);
+-        if (slot != 0) {
+-            // Read later with the group's other pages put away, by runs.
+-            away.* = .{ .store = layer.store, .slot = slot };
+-            _ = try spare(bounce);
+-            return null;
++        switch (kernel.store.look(layer.store, index)) {
++            .page => |page| {
++                kernel.page.get(page);
++                return page;
++            },
++            .slot => |slot| {
++                // Read later with the group's other pages put away, by runs.
++                away.* = .{ .store = layer.store, .slot = slot };
++                _ = try spare(bounce);
++                return null;
++            },
++            .empty => {},
+         }
+         if (layer.origin != .file or kernel.store.isAbsent(layer.store, index)) continue;
+         const into = try spare(bounce);
+diff --git a/worker/kernel/zig/storage.zig b/worker/kernel/zig/storage.zig
+index 564f4926b78a..6f930795638d 100644
+--- a/worker/kernel/zig/storage.zig
++++ b/worker/kernel/zig/storage.zig
+@@ -74,9 +74,11 @@ export fn virtax_storage_pages(layer: *Layer, first: u64, count: u64, bounces: [
+     var listed: usize = 0;
+     for (0..many) |offset| {
+         const index = first + offset;
+-        if (index >= layer.pages or kernel.store.get(layer.store, index) != null) continue;
+-        const slot = kernel.store.slot(layer.store, index);
+-        if (slot == 0) continue;
++        if (index >= layer.pages) continue;
++        const slot = switch (kernel.store.look(layer.store, index)) {
++            .slot => |slot| slot,
++            .page, .empty => continue,
++        };
+         indices[listed] = index;
+         slots[listed] = slot;
+         into[listed] = bounces[offset];

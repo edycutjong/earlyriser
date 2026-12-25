@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:10:57 +0700
+Subject: [PATCH] worker: the module's interface is number 3
+
+The module, the storage server and the worker are swapped as one set.
+---
+ worker/kernel/src/abi.rs | 2 +-
+ worker/kernel/src/lib.rs | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/worker/kernel/src/abi.rs b/worker/kernel/src/abi.rs
+index 22c05008ac6b..e9eeb0c8917c 100644
+--- a/worker/kernel/src/abi.rs
++++ b/worker/kernel/src/abi.rs
+@@ -2,7 +2,7 @@ pub const NAME_SIZE: usize = 64;
+ pub const PATH_SIZE: usize = 4096;
+ pub const MOST_LAYERS: usize = 64;
+ /// The number of this ABI, as abi.h and abi.zig say it.
+-pub const VERSION: u32 = 2;
++pub const VERSION: u32 = 3;
+ 
+ pub type Name = [u8; NAME_SIZE];
+ pub type Path = [u8; PATH_SIZE];
+diff --git a/worker/kernel/src/lib.rs b/worker/kernel/src/lib.rs
+index 83dba445c13b..213da711fc23 100644
+--- a/worker/kernel/src/lib.rs
++++ b/worker/kernel/src/lib.rs
+@@ -35,7 +35,7 @@ const COPIES_OUTSIDE_LOCKS: &str = "/sys/module/virtax_host/parameters/copies_ou
+ pub const ABI_PARAMETER: &str = "/sys/module/virtax_host/parameters/abi";
+ const MODULE: &str = "/sys/module/virtax_host";
+ 
+-/// The numbers of the module's ABI this build can use: 2, and 1, which has
++/// The numbers of the module's ABI this build can use: 3, and 1, which has
+ /// no regions listing ([`Control::regions`] says None) and lays past keep
+ /// with no bound (no [`NoRoom`]).
+ pub const KNOWN_ABIS: &[u32] = &[1, abi::VERSION];

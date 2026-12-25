@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:25:40 +0700
+Subject: [PATCH] module: a kernel worker is not served a page while a layer is
+ arriving
+
+KVM sends a kernel worker for a page that is not there at once. It asks to
+write even where the guest read, and the end of the machine waits for it. So it
+waits a second at most for a late page and is then told no; the processor
+faults again itself. `late_copies` counts the pages a worker made a machine's
+own meanwhile, which stays 0.
+---
+ worker/kernel/c/late.c       | 30 ++++++++++++++++++++++++++++++
+ worker/kernel/c/virtax.h     |  1 +
+ worker/kernel/zig/fault.zig  | 28 +++++++++++++++++++++-------
+ worker/kernel/zig/kernel.zig |  4 +++-
+ 4 files changed, 55 insertions(+), 8 deletions(-)
+
+diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
+index d45417dbe16c..25de22b86f5f 100644
+--- a/worker/kernel/c/late.c
++++ b/worker/kernel/c/late.c
+@@ -260,6 +260,10 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+  * 1 comes back later: KVM's first try, which may drop nothing.
+  * 2 looks in from another process (/proc/pid/mem, a debugger): it must not
+  *   hold up the machine it looks at, so it gets an error.
++ * 4 is a kernel worker, as KVM sends one to fetch a page while the processor
++ *   goes on, at its first try, and 5 is one that tried before or can't let go of
++ *   its lock: see `meets` in fault.zig. It sleeps a second at most, since it
++ *   gets no signal, and the end of its machine waits for it.
+  * 3 can't let go of the memory lock. Were it to wait, the next to want that
+  *   lock for writing would wait behind it, and every fault behind that one: an
+  *   error as well, counted and told, since a machine's own programs have no
+@@ -271,6 +275,12 @@ u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most)
+ 
+ 	*state = TASK_KILLABLE;
+ 	*most = 0;
++	if (current->flags & PF_WQ_WORKER) {
++		*state = TASK_IDLE;
++		*most = HZ;
++		return (flags & (FAULT_FLAG_ALLOW_RETRY | FAULT_FLAG_RETRY_NOWAIT | FAULT_FLAG_TRIED)) ==
++			       FAULT_FLAG_ALLOW_RETRY ? 4 : 5;
++	}
+ 	if (flags & FAULT_FLAG_REMOTE)
+ 		return 2;
+ 	if (!(flags & FAULT_FLAG_ALLOW_RETRY))
+@@ -297,6 +307,26 @@ void virtax_late_turned_away(void *of)
+ 		     current->comm);
+ }
+ 
++/* A kernel worker made a machine a page of its own while pages may still come: `meets` never lets one. */
++static atomic64_t virtax_late_copies = ATOMIC64_INIT(0);
++
++static int virtax_late_copies_told(char *buffer, const struct kernel_param *parameter)
++{
++	return sysfs_emit(buffer, "%lld\n", atomic64_read(&virtax_late_copies));
++}
++
++static const struct kernel_param_ops virtax_late_copies_operations = {
++	.get = virtax_late_copies_told,
++};
++module_param_cb(late_copies, &virtax_late_copies_operations, NULL, 0444);
++MODULE_PARM_DESC(late_copies, "pages a kernel worker made machines their own while a layer of theirs was arriving: always 0 (read only)");
++
++void virtax_late_copied(void)
++{
++	if (current->flags & PF_WQ_WORKER)
++		atomic64_inc(&virtax_late_copies);
++}
++
+ /* A page that was mapped is late: it can't be, since a page that is here stays here. */
+ void virtax_late_under_a_mapping(void)
+ {
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index 80ca4e7614d6..8f4d6db1cb67 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -57,6 +57,7 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most);
+ int virtax_late_wanted(void *of, struct virtax_wanted *wanted);
+ u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most);
+ void virtax_late_turned_away(void *of);
++void virtax_late_copied(void);
+ void virtax_late_under_a_mapping(void);
+ void virtax_late_enter(void);
+ void virtax_late_leave(void);
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index 59457a28ae5e..2d38c9a7080b 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -14,6 +14,7 @@ fn served(region: *Region, index: u64, fault: *kernel.VmFault, write: bool, curr
+         return kernel.page.insert(fault, page, false);
+     }
+     const own = try chain.owned(index);
++    if (own.displaced != null and @atomicLoad(bool, &chain.early, .monotonic) and chain.isArriving()) kernel.late.copied();
+     region.markWritten(index);
+     const stale = if (current) |mapped|
+         mapped != own.page
+@@ -100,6 +101,17 @@ const Met = union(enum) {
+ /// Whether the page is late, and what its caller does then; null when the fault
+ /// goes on. Under the index's bucket lock, and before anything is brought back,
+ /// made or waited for on the page's behalf.
++///
++/// A kernel worker is KVM's, sent to fetch a page while the processor goes on.
++/// While a layer may still get pages it is never served one that the machine
++/// hasn't got as its own, for two reasons. It always asks to write, even where
++/// the machine only read, so each page would become a copy of the machine's own.
++/// And the end of its machine waits for it, while it gets no signal and is sent
++/// round again by every retry. So it waits a second at most for a late page, at
++/// its first try, and gets an error at its next, or at once where there is
++/// nothing to wait for: an error only while it holds its lock, as only a retry
++/// says that the lock is gone. KVM takes the error for an answer, and the
++/// processor faults itself, to read or to write as the machine meant it.
+ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.Page) ?Met {
+     const chain = @atomicLoad(*Chain, &region.chain, .acquire);
+     if (!@atomicLoad(bool, &chain.early, .monotonic)) return null;
+@@ -107,8 +119,12 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+         @atomicStore(bool, &chain.early, false, .monotonic);
+         return null;
+     }
+-    const found = chain.find(index) orelse return null;
+-    if (!found.late) return null;
++    var state: u32 = 0;
++    var most: u64 = 0;
++    const caller = kernel.late.caller(fault, &state, &most);
++    const works = current == null and (caller == .works_first or caller == .works_again);
++    const found = chain.find(index) orelse return if (works) .{ .answer = -E.IO } else null;
++    if (!found.late) return if (works and found.level + 1 != chain.depth) .{ .answer = -E.IO } else null;
+     const layer = found.layer;
+     const declared = layer.known() orelse return .{ .answer = -E.IO };
+     if (current != null) {
+@@ -117,14 +133,12 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+         region.zap(index, 1);
+         return .{ .answer = @intCast(kernel.fault.nopage()) };
+     }
+-    var state: u32 = 0;
+-    var most: u64 = 0;
+-    const caller = kernel.late.caller(fault, &state, &most);
+     if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
+     return switch (caller) {
+-        .waits => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
++        .waits, .works_first => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
+         .comes_back => .{ .answer = @intCast(kernel.fault.retry()) },
+-        .looks_in, .holds_on => {
++        .looks_in, .works_again => .{ .answer = -E.IO },
++        .holds_on => {
+             kernel.late.turnedAway(declared.late);
+             return .{ .answer = -E.IO };
+         },
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index cf5e3399e84f..fc7d69f3d88c 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -235,6 +235,7 @@ pub const late = struct {
+     extern fn virtax_late_leave() void;
+     extern fn virtax_late_caller(fault: *VmFault, state: *u32, most: *u64) u32;
+     extern fn virtax_late_turned_away(of: *Late) void;
++    extern fn virtax_late_copied() void;
+     extern fn virtax_late_under_a_mapping() void;
+     extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
+     pub const new = virtax_late_new;
+@@ -250,10 +251,11 @@ pub const late = struct {
+     pub const enter = virtax_late_enter;
+     pub const leave = virtax_late_leave;
+     pub const turnedAway = virtax_late_turned_away;
++    pub const copied = virtax_late_copied;
+     pub const underMapping = virtax_late_under_a_mapping;
+ 
+     /// What a caller that needs a late page can do (virtax_late_caller).
+-    pub const Caller = enum(u32) { waits = 0, comes_back = 1, looks_in = 2, holds_on = 3 };
++    pub const Caller = enum(u32) { waits = 0, comes_back = 1, looks_in = 2, holds_on = 3, works_first = 4, works_again = 5 };
+     pub fn caller(fault_: *VmFault, state: *u32, most: *u64) Caller {
+         return @fromBackingInt(@intCast(virtax_late_caller(fault_, state, most)));
+     }

@@ -1,0 +1,834 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:17:35 +0700
+Subject: [PATCH] module: a place to wait for a late page, and to ask what is
+ waited for
+
+c/late.c keeps, for each layer whose pages were declared, who waits for a page
+of it. A waiter holds only a reference to the layer; the argument why no
+wake-up is lost stands at the wait. A handle that hands the layer in asks which
+pages are waited for (WANTED), and may give the layer up (FAIL), which ends the
+waits. So does a minute without anybody handing it in, added up since the last
+page came.
+
+Nothing waits yet: no region can be made over a layer that is not whole.
+---
+ worker/kernel/Kbuild           |   2 +-
+ worker/kernel/c/abi.h          |  22 +++
+ worker/kernel/c/late.c         | 345 +++++++++++++++++++++++++++++++++
+ worker/kernel/c/main.c         |   1 +
+ worker/kernel/c/storage.c      |  21 ++
+ worker/kernel/c/virtax.h       |  20 ++
+ worker/kernel/zig/Declared.zig |  12 +-
+ worker/kernel/zig/Layer.zig    |  39 ++++
+ worker/kernel/zig/abi.zig      |  20 +-
+ worker/kernel/zig/kernel.zig   |  23 +++
+ worker/kernel/zig/storage.zig  |  53 ++++-
+ 11 files changed, 552 insertions(+), 6 deletions(-)
+ create mode 100644 worker/kernel/c/late.c
+
+diff --git a/worker/kernel/Kbuild b/worker/kernel/Kbuild
+index ee2d3f7b12d0..3092193e2124 100644
+--- a/worker/kernel/Kbuild
++++ b/worker/kernel/Kbuild
+@@ -1,6 +1,6 @@
+ obj-m := virtax_host.o
+ virtax_host-y := c/main.o c/parallel.o c/heap.o c/lock.o c/store.o c/page.o c/file.o c/inode.o \
+-		c/fault.o c/control.o c/memory.o c/storage.o c/away.o zig.o
++		c/fault.o c/control.o c/memory.o c/storage.o c/away.o c/late.o zig.o
+ ccflags-$(VIRTAX_TEST_HOOKS) += -DVIRTAX_TEST_HOOKS
+ 
+ # The Zig, as the C it writes out (host.c through zig.c), with zig.h and the
+diff --git a/worker/kernel/c/abi.h b/worker/kernel/c/abi.h
+index c072fd1696fc..9eadf103b2f5 100644
+--- a/worker/kernel/c/abi.h
++++ b/worker/kernel/c/abi.h
+@@ -28,6 +28,18 @@ struct virtax_runs {
+ 	u64 count;
+ };
+ 
++struct virtax_wanted {
++	u64 pages;
++	u64 capacity;
++	u64 count;
++	u64 timeout_ms;
++};
++
++struct virtax_fail {
++	u32 reason;
++	u32 reserved;
++};
++
+ /*
+  * mode VIRTAX_TAKE_OPEN takes the memory open: write() may go on laying into
+  * its regions until the taker seals it (VIRTAX_MEMORY_SEAL), which a vmm
+@@ -65,8 +77,18 @@ struct virtax_release {
+  * (VIRTAX_CONTROL_CREATE_EARLY). Whoever goes on with a hand-in that was cut
+  * off declares the same again. LACKS lists the declared pages that are not
+  * here, as VIRTAX_STORAGE_PAGES lists the pages of a layer read out.
++ *
++ * WANTED tells which pages are waited for, their numbers at `pages`, those this
++ * handle was not told yet, and sleeps up to `timeout_ms` until there is one.
++ * FAIL gives the layer up: it will never be whole, and whoever needs a page of
++ * it that isn't here gets an error. CALLED_OFF is refused with -EBUSY while a
++ * region is over the layer; DAMAGED never is.
+  */
++#define VIRTAX_FAIL_DAMAGED 1
++#define VIRTAX_FAIL_CALLED_OFF 2
+ #define VIRTAX_STORAGE_DECLARE _IOWR(VIRTAX_KIND, 5, struct virtax_runs)
++#define VIRTAX_STORAGE_WANTED _IOWR(VIRTAX_KIND, 6, struct virtax_wanted)
+ #define VIRTAX_STORAGE_LACKS _IOWR(VIRTAX_KIND, 7, struct virtax_runs)
++#define VIRTAX_STORAGE_FAIL _IOWR(VIRTAX_KIND, 8, struct virtax_fail)
+ 
+ #endif
+diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
+new file mode 100644
+index 000000000000..9de22224f931
+--- /dev/null
++++ b/worker/kernel/c/late.c
+@@ -0,0 +1,345 @@
++#include <linux/ktime.h>
++#include <linux/list.h>
++#include <linux/sched.h>
++#include <linux/sched/signal.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/uaccess.h>
++#include <linux/wait.h>
++
++#include "abi.h"
++#include "virtax.h"
++
++/*
++ * Pages that are late.
++ *
++ * A layer that is brought from elsewhere may be used before all of it is here
++ * (VIRTAX_STORAGE_DECLARE says which pages will come). Looking for a page in it
++ * then has three answers: here, not in this layer, and late. Late ends the
++ * search: it never goes on to an older layer and never becomes the zero page.
++ * Whoever needs the page waits here until it is laid.
++ *
++ * A waiter holds none of the module's locks and not its process's memory lock:
++ * only a reference to the layer. So no freeze, no merge and no other machine
++ * waits for it.
++ */
++struct virtax_late {
++	/* A leaf: no other lock of the module is taken under it, and nobody sleeps with it. */
++	spinlock_t lock;
++	struct list_head waiters;
++	/* Whoever hands the layer in, asking what is waited for. */
++	wait_queue_head_t asking;
++	/*
++	 * The number of the handle that hands the layer in, one more at each
++	 * open: a waiter remembers which was told of it, so that the next is told
++	 * again. (A handle's address could come back for another.)
++	 */
++	u64 filler;
++	u64 waiting;
++	u64 waits;
++	u64 waited_ns;
++	u64 longest_ns;
++	/* When the last page came, and when one was last refused for room or memory (ms, 0: never). */
++	u64 page_at;
++	u64 refused_at;
++	/* Since when no handle is open; 0 while one is. */
++	u64 closed_at;
++	/* How long none was before that, added up since the last page came. */
++	u64 without;
++};
++
++/* On its waiter's stack; linked and unlinked under the lock, which whoever wakes it holds. */
++struct virtax_waiter {
++	struct list_head at;
++	struct task_struct *task;
++	u64 index;
++	u64 told;
++};
++
++static unsigned long late_limit_ms = 60000;
++module_param(late_limit_ms, ulong, 0600);
++MODULE_PARM_DESC(late_limit_ms, "how long pages may be waited for with nobody handing their layer in, added up since the last page came, before the layer is given up");
++static unsigned long late_room_ms = 30000;
++module_param(late_room_ms, ulong, 0600);
++MODULE_PARM_DESC(late_room_ms, "how long that time does not run after a page was refused for lack of room or memory");
++
++/* The tasks between entering a wait and having left it, of every layer. */
++static atomic_t virtax_late_inside = ATOMIC_INIT(0);
++static DECLARE_WAIT_QUEUE_HEAD(virtax_late_left);
++static bool virtax_late_leaving;
++static bool virtax_late_ever;
++
++static u64 virtax_late_now(void)
++{
++	return ktime_get_ns() / NSEC_PER_MSEC;
++}
++
++/* Made by the first handle that declares the layer's pages, which is open. */
++void *virtax_late_new(void)
++{
++	struct virtax_late *late = kzalloc(sizeof(*late), GFP_KERNEL);
++
++	if (!late)
++		return NULL;
++	spin_lock_init(&late->lock);
++	INIT_LIST_HEAD(&late->waiters);
++	init_waitqueue_head(&late->asking);
++	late->filler = 1;
++	return late;
++}
++
++void virtax_late_free(void *of)
++{
++	kfree(of);
++}
++
++/* For how long nobody has been handing the layer in, as the limit counts it. Under the lock. */
++static u64 virtax_late_without(struct virtax_late *late)
++{
++	u64 now = virtax_late_now();
++	u64 from = late->closed_at;
++
++	if (!from)
++		return late->without;
++	if (late->refused_at)
++		from = max(from, late->refused_at + READ_ONCE(late_room_ms));
++	return late->without + (now > from ? now - from : 0);
++}
++
++/* A handle was opened. It stops the clock but doesn't set it back: only a page that comes does. */
++void virtax_late_opened(void *of)
++{
++	struct virtax_late *late = of;
++
++	spin_lock(&late->lock);
++	late->without = virtax_late_without(late);
++	late->closed_at = 0;
++	late->filler++;
++	spin_unlock(&late->lock);
++}
++
++void virtax_late_closed(void *of)
++{
++	struct virtax_late *late = of;
++
++	spin_lock(&late->lock);
++	late->closed_at = virtax_late_now();
++	spin_unlock(&late->lock);
++}
++
++/* A write into the layer found no room, or no memory. */
++void virtax_late_refused(void *of)
++{
++	struct virtax_late *late = of;
++
++	spin_lock(&late->lock);
++	late->refused_at = virtax_late_now();
++	spin_unlock(&late->lock);
++}
++
++bool virtax_late_over(void *of)
++{
++	struct virtax_late *late = of;
++	bool over;
++
++	spin_lock(&late->lock);
++	over = virtax_late_without(late) > READ_ONCE(late_limit_ms);
++	spin_unlock(&late->lock);
++	return over;
++}
++
++/* Pages were laid into the layer, `count` from `first`: their entries are there for everybody to see. */
++void virtax_late_laid(void *of, u64 first, u64 count)
++{
++	struct virtax_late *late = of;
++	struct virtax_waiter *waiter;
++
++	spin_lock(&late->lock);
++	late->page_at = virtax_late_now();
++	late->without = 0;
++	list_for_each_entry(waiter, &late->waiters, at)
++		if (waiter->index >= first && waiter->index - first < count)
++			wake_up_process(waiter->task);
++	spin_unlock(&late->lock);
++}
++
++/* Whatever the waiters wait for won't come: each looks again and finds out. */
++void virtax_late_wake(void *of)
++{
++	struct virtax_late *late = of;
++	struct virtax_waiter *waiter;
++
++	spin_lock(&late->lock);
++	list_for_each_entry(waiter, &late->waiters, at)
++		wake_up_process(waiter->task);
++	spin_unlock(&late->lock);
++}
++
++/*
++ * Waits until the page isn't missing any more (virtax_layer_missing), with
++ * nothing held but a reference to the layer; the caller faults again whatever
++ * ended it. In the task state given, and for `most` jiffies at most, or 0 for
++ * as long as it takes.
++ *
++ * No wake-up is lost:
++ *
++ *	waiter					whoever lays the page
++ *	W1 looks: late				F1 the entry is in the store
++ *	W2 lets go of the bucket		F2 takes the lock
++ *	W3 the lock: links itself		F3 wakes those linked for it
++ *	W4 sets its state, looks again		F4 lets go of the lock
++ *	W5 still missing: sleeps, then W4
++ *	W6 the lock: unlinks itself
++ *
++ * F2 after W3: F3 finds the waiter linked, and wakes it. If that is before W5,
++ * the wake sets the state W4 set back to running, and the sleep returns at
++ * once. F2 before W3: the lock puts F1 before W4, which sees the page. There is
++ * no third case. A layer given up is the same, its mark in the place of F1. The
++ * look of W4 is loads only, since the state is set: nothing sleeps or allocates.
++ *
++ * The sleep is a second at most, not for a wake-up that might be lost, but so
++ * that somebody notices that nobody hands the layer in any more: nothing else
++ * would.
++ */
++void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
++{
++	struct virtax_late *late = of;
++	struct virtax_waiter waiter = { .task = current, .index = index };
++	u64 started = ktime_get_ns();
++	u64 took;
++
++	spin_lock(&late->lock);
++	list_add_tail(&waiter.at, &late->waiters);
++	late->waiting++;
++	late->waits++;
++	spin_unlock(&late->lock);
++	wake_up_interruptible(&late->asking);
++
++	for (;;) {
++		long left = most ? most : HZ;
++
++		set_current_state(state);
++		if (READ_ONCE(virtax_late_leaving) || !virtax_layer_missing(layer, index) ||
++		    signal_pending_state(state, current))
++			break;
++		left = schedule_timeout(left);
++		if (most) {
++			most = left;
++			if (!left)
++				break;
++		} else if (!left && virtax_late_over(late)) {
++			/* Running, and holding nothing: this takes the module's lock. */
++			virtax_layer_given_up(layer);
++		}
++	}
++	__set_current_state(TASK_RUNNING);
++
++	took = ktime_get_ns() - started;
++	spin_lock(&late->lock);
++	list_del(&waiter.at);
++	late->waiting--;
++	late->waited_ns += took;
++	late->longest_ns = max(late->longest_ns, took);
++	spin_unlock(&late->lock);
++}
++
++/* Whether somebody waits whom the handle that asks was not told of. */
++static bool virtax_late_untold(struct virtax_late *late)
++{
++	struct virtax_waiter *waiter;
++	bool found = false;
++
++	spin_lock(&late->lock);
++	list_for_each_entry(waiter, &late->waiters, at)
++		if (waiter->told != late->filler) {
++			found = true;
++			break;
++		}
++	spin_unlock(&late->lock);
++	return found;
++}
++
++#define VIRTAX_TOLD_AT_ONCE 64
++
++/*
++ * The numbers of the pages waited for that this handle was not told yet, the
++ * longest waited for first; sleeps, holding nothing, until there is one or
++ * the time is over. Two who wait for one page are told once if they are found
++ * together, and may be told twice if not.
++ */
++int virtax_late_wanted(void *of, struct virtax_wanted *wanted)
++{
++	struct virtax_late *late = of;
++	u64 __user *to = (u64 __user *)(uintptr_t)wanted->pages;
++	u64 some[VIRTAX_TOLD_AT_ONCE];
++
++	wanted->count = 0;
++	if (!wanted->capacity)
++		return -EINVAL;
++	if (wait_event_interruptible_timeout(late->asking, virtax_late_untold(late),
++					     msecs_to_jiffies(min_t(u64, wanted->timeout_ms, 3600 * MSEC_PER_SEC))) < 0)
++		return -EINTR;
++	while (wanted->count < wanted->capacity) {
++		u64 most = min_t(u64, VIRTAX_TOLD_AT_ONCE, wanted->capacity - wanted->count);
++		struct virtax_waiter *waiter;
++		u64 many = 0;
++		u64 at;
++
++		spin_lock(&late->lock);
++		list_for_each_entry(waiter, &late->waiters, at) {
++			if (waiter->told == late->filler)
++				continue;
++			for (at = 0; at < many && some[at] != waiter->index; at++)
++				;
++			if (at == many) {
++				if (many == most)
++					break;
++				some[many++] = waiter->index;
++			}
++			waiter->told = late->filler;
++		}
++		spin_unlock(&late->lock);
++		if (!many)
++			break;
++		if (copy_to_user(to + wanted->count, some, many * sizeof(*some))) {
++			/* They were not told after all: as if by another handle, all are told again. */
++			spin_lock(&late->lock);
++			late->filler++;
++			spin_unlock(&late->lock);
++			return -EFAULT;
++		}
++		wanted->count += many;
++		cond_resched();
++	}
++	return 0;
++}
++
++/*
++ * Around a wait, from before the fault's lock is dropped: from then on nothing
++ * of the task's holds the module, and its file may be closed while it waits.
++ */
++void virtax_late_enter(void)
++{
++	atomic_inc(&virtax_late_inside);
++	WRITE_ONCE(virtax_late_ever, true);
++}
++
++void virtax_late_leave(void)
++{
++	if (atomic_dec_and_test(&virtax_late_inside))
++		wake_up_all(&virtax_late_left);
++}
++
++/*
++ * As the module goes: ends every wait (each looks within a second), waits until
++ * the last has left, and then until every task has been scheduled out of its
++ * own accord, by which time the last has also left the module's code.
++ */
++void virtax_late_stop(void)
++{
++	WRITE_ONCE(virtax_late_leaving, true);
++	if (!READ_ONCE(virtax_late_ever))
++		return;
++	wait_event(virtax_late_left, !atomic_read(&virtax_late_inside));
++	synchronize_rcu_tasks();
++}
+diff --git a/worker/kernel/c/main.c b/worker/kernel/c/main.c
+index 2cec428ef7bc..e0d00967eed8 100644
+--- a/worker/kernel/c/main.c
++++ b/worker/kernel/c/main.c
+@@ -77,6 +77,7 @@ static void __exit virtax_host_exit(void)
+ 	misc_deregister(&virtax_storage_device);
+ 	misc_deregister(&virtax_memory_device);
+ 	misc_deregister(&virtax_control_device);
++	virtax_late_stop();
+ 	virtax_host_forget();
+ 	virtax_inodes_exit();
+ 	virtax_pages_exit();
+diff --git a/worker/kernel/c/storage.c b/worker/kernel/c/storage.c
+index 5e7d08604a90..8e4596cf26b5 100644
+--- a/worker/kernel/c/storage.c
++++ b/worker/kernel/c/storage.c
+@@ -91,6 +91,8 @@ static long virtax_storage_declared_by(struct virtax_handle *handle, unsigned lo
+ static long virtax_storage_unlocked_ioctl(struct file *file, unsigned int command, unsigned long argument)
+ {
+ 	struct virtax_handle *handle = READ_ONCE(file->private_data);
++	struct virtax_wanted wanted;
++	struct virtax_fail fail;
+ 	struct virtax_runs runs;
+ 	long answer;
+ 
+@@ -132,6 +134,25 @@ static long virtax_storage_unlocked_ioctl(struct file *file, unsigned int comman
+ 		    copy_to_user((void __user *)argument, &runs, sizeof(runs)))
+ 			return -EFAULT;
+ 		return answer;
++	case VIRTAX_STORAGE_WANTED:
++		if (!handle || !handle->incoming)
++			return -EINVAL;
++		if (copy_from_user(&wanted, (void __user *)argument, sizeof(wanted)))
++			return -EFAULT;
++		/* Without `finishing`, so that pages are laid while it sleeps. */
++		answer = virtax_storage_wanted(handle->layer, &wanted);
++		if (!answer && copy_to_user((void __user *)argument, &wanted, sizeof(wanted)))
++			return -EFAULT;
++		return answer;
++	case VIRTAX_STORAGE_FAIL:
++		if (!handle || !handle->incoming)
++			return -EINVAL;
++		if (copy_from_user(&fail, (void __user *)argument, sizeof(fail)))
++			return -EFAULT;
++		down_write(&handle->finishing);
++		answer = virtax_storage_fail(handle->layer, fail.reason);
++		up_write(&handle->finishing);
++		return answer;
+ 	default:
+ 		return -ENOTTY;
+ 	}
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index 8df9a78673c4..cb5e38d41e6c 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -9,6 +9,8 @@
+ #include <linux/version.h>
+ #include <linux/xarray.h>
+ 
++struct virtax_wanted;
++
+ #define VIRTAX_CAN_INSERT (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+ #define VIRTAX_CAN_ORDER_FOLIOS (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
+ 
+@@ -37,8 +39,26 @@ int virtax_storage_finish(void *layer);
+ void *virtax_storage_said(void *layer, u64 from, u64 count, u64 *pages, int *answer);
+ int virtax_storage_declare(void *layer, void *said);
+ int virtax_storage_lacks(void *layer, u64 to, u64 capacity, u64 *count);
++int virtax_storage_wanted(void *layer, struct virtax_wanted *wanted);
++int virtax_storage_fail(void *layer, u32 reason);
+ void virtax_host_forget(void);
+ 
++bool virtax_layer_missing(void *layer, u64 index);
++void virtax_layer_given_up(void *layer);
++void *virtax_late_new(void);
++void virtax_late_free(void *of);
++void virtax_late_opened(void *of);
++void virtax_late_closed(void *of);
++void virtax_late_refused(void *of);
++bool virtax_late_over(void *of);
++void virtax_late_laid(void *of, u64 first, u64 count);
++void virtax_late_wake(void *of);
++void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most);
++int virtax_late_wanted(void *of, struct virtax_wanted *wanted);
++void virtax_late_enter(void);
++void virtax_late_leave(void);
++void virtax_late_stop(void);
++
+ u64 virtax_held_pages(void);
+ #define VIRTAX_RUN_PAGES 64
+ 
+diff --git a/worker/kernel/zig/Declared.zig b/worker/kernel/zig/Declared.zig
+index 52b8be6d5586..3b01e2fdbd3b 100644
+--- a/worker/kernel/zig/Declared.zig
++++ b/worker/kernel/zig/Declared.zig
+@@ -18,6 +18,8 @@ bits: [*]u64,
+ pages: u64,
+ /// How many of them were declared.
+ count: u64,
++/// Who waits for them.
++late: *kernel.late.Late,
+ 
+ pub fn has(declared: *const Declared, index: u64) bool {
+     if (index >= declared.pages) return false;
+@@ -29,6 +31,7 @@ fn words(pages: u64) u64 {
+ }
+ 
+ pub fn free(declared: *Declared) void {
++    kernel.late.free(declared.late);
+     kernel.heap.free(declared.bits);
+     kernel.heap.free(declared);
+ }
+@@ -40,11 +43,16 @@ pub fn read(from: u64, count: u64, pages: u64, answer: *c_int) ?*Declared {
+     answer.* = -E.INVAL;
+     if (count > pages) return null;
+     answer.* = -E.NOMEM;
+-    const declared = kernel.heap.make(Declared) orelse return null;
++    const late = kernel.late.new() orelse return null;
++    const declared = kernel.heap.make(Declared) orelse {
++        kernel.late.free(late);
++        return null;
++    };
+     declared.* = .{ .bits = kernel.heap.words(words(pages)) orelse {
++        kernel.late.free(late);
+         kernel.heap.free(declared);
+         return null;
+-    }, .pages = pages, .count = 0 };
++    }, .pages = pages, .count = 0, .late = late };
+     answer.* = declared.fill(from, count);
+     if (answer.* == 0) return declared;
+     declared.free();
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 8967b2609e54..7748dd89c1c2 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -30,6 +30,9 @@ declared: ?*Declared,
+ /// outlives a hand-in that is cut off; raised only as an empty entry becomes a
+ /// page, which it does once: an entry is never empty again.
+ arrived: u64,
++/// Why it will never be whole, once that is known: whoever needs a page of it
++/// that isn't here gets an error. Set under the module's lock, never unset.
++failed: abi.Reason,
+ under: u32,
+ refs: u32,
+ next: ?*Layer,
+@@ -72,6 +75,7 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
+         .touched = touched,
+         .declared = null,
+         .arrived = 0,
++        .failed = .none,
+         .under = 0,
+         .refs = 1,
+         .next = all,
+@@ -108,9 +112,43 @@ pub fn declares(layer: *const Layer, index: u64) bool {
+     return declared.has(index);
+ }
+ 
++pub fn whyFailed(layer: *const Layer) abi.Reason {
++    return @atomicLoad(abi.Reason, &layer.failed, .acquire);
++}
++
++/// Gives the layer up and wakes whoever waits for a page of it. Under the
++/// module's lock.
++pub fn fail(layer: *Layer, reason: abi.Reason) void {
++    @atomicStore(abi.Reason, &layer.failed, reason, .release);
++    if (layer.known()) |declared| kernel.late.wake(declared.late);
++}
++
++/// Whether to go on waiting for a page: it is late still, and may yet come.
++/// Loads only, as the waiter's state is set already.
++export fn virtax_layer_missing(layer: *const Layer, index: u64) callconv(.c) bool {
++    return layer.isListed() and layer.whyFailed() == .none and layer.look(index) == .late;
++}
++
++/// Somebody who waits found that nobody has handed the layer in for too long.
++/// Looked at again under the module's lock, which a handle is opened under.
++export fn virtax_layer_given_up(layer: *Layer) callconv(.c) void {
++    kernel.lock.hold();
++    defer kernel.lock.release();
++    const declared = layer.known() orelse return;
++    if (layer.isWhole() or layer.whyFailed() != .none or !kernel.late.isOver(declared.late)) return;
++    layer.fail(.too_late);
++}
++
++/// No region is over the layer any more; one that waited has lost its mapping,
++/// and looks again rather than wait for a layer nobody can find.
++fn wakeUnlisted(layer: *Layer) void {
++    if (layer.known()) |declared| kernel.late.wake(declared.late);
++}
++
+ pub fn unlist(layer: *Layer) void {
+     list.unlink(Layer, "next", &all, layer);
+     @atomicStore(bool, &layer.listed, false, .release);
++    layer.wakeUnlisted();
+     Away.unlisted(layer);
+     layer.put();
+ }
+@@ -120,6 +158,7 @@ pub fn unlist(layer: *Layer) void {
+ pub fn unlistLater(layer: *Layer) void {
+     list.unlink(Layer, "next", &all, layer);
+     @atomicStore(bool, &layer.listed, false, .release);
++    layer.wakeUnlisted();
+     Away.unlisted(layer);
+     layer.putLater();
+ }
+diff --git a/worker/kernel/zig/abi.zig b/worker/kernel/zig/abi.zig
+index d9201805e7a2..c33884f49313 100644
+--- a/worker/kernel/zig/abi.zig
++++ b/worker/kernel/zig/abi.zig
+@@ -207,6 +207,22 @@ pub const Runs = extern struct {
+     count: u64,
+ };
+ 
++pub const Wanted = extern struct {
++    pages: u64,
++    capacity: u64,
++    count: u64,
++    timeout_ms: u64,
++};
++
++/// Why a layer will never be whole. `too_late` is the module's own: nobody
++/// handed the layer in for too long.
++pub const Reason = enum(u32) { none = 0, damaged = 1, called_off = 2, too_late = 3 };
++
++pub const Fail = extern struct {
++    reason: Reason,
++    reserved: u32,
++};
++
+ pub const Take = extern struct {
+     memory: Name,
+     size: u64,
+@@ -253,11 +269,13 @@ pub const storage = struct {
+     pub const pages = readWrite(3, Runs);
+     pub const finish = plain(4);
+     pub const declare = readWrite(5, Runs);
++    pub const wanted = readWrite(6, Wanted);
+     pub const lacks = readWrite(7, Runs);
++    pub const fail = readWrite(8, Fail);
+ };
+ 
+ comptime {
+-    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, Open, Runs, Take }) |T| {
++    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, Open, Runs, Wanted, Fail, Take }) |T| {
+         if (@sizeOf(T) >= 1 << 14) @compileError("an ioctl argument must stay under 16 KiB");
+     }
+ }
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index 542c31c0215f..4570398d0263 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -219,6 +219,29 @@ pub const fault = struct {
+     pub const nopage = virtax_fault_nopage;
+ };
+ 
++/// Waiting for pages that are late, and telling whoever brings them (late.c).
++pub const late = struct {
++    pub const Late = opaque {};
++    extern fn virtax_late_new() ?*Late;
++    extern fn virtax_late_free(of: *Late) void;
++    extern fn virtax_late_opened(of: *Late) void;
++    extern fn virtax_late_closed(of: *Late) void;
++    extern fn virtax_late_refused(of: *Late) void;
++    extern fn virtax_late_over(of: *Late) bool;
++    extern fn virtax_late_laid(of: *Late, first: u64, count: u64) void;
++    extern fn virtax_late_wake(of: *Late) void;
++    extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
++    pub const new = virtax_late_new;
++    pub const free = virtax_late_free;
++    pub const opened = virtax_late_opened;
++    pub const closed = virtax_late_closed;
++    pub const refused = virtax_late_refused;
++    pub const isOver = virtax_late_over;
++    pub const laid = virtax_late_laid;
++    pub const wake = virtax_late_wake;
++    pub const wanted = virtax_late_wanted;
++};
++
+ /// The module's test hooks (VIRTAX_MODULE_TEST_HOOKS): each answers as a
+ /// module without them would, unless a test set it.
+ pub const hooks = struct {
+diff --git a/worker/kernel/zig/storage.zig b/worker/kernel/zig/storage.zig
+index 6ebd55e61f29..323c7af9e233 100644
+--- a/worker/kernel/zig/storage.zig
++++ b/worker/kernel/zig/storage.zig
+@@ -16,6 +16,7 @@ export fn virtax_storage_open(name: *const abi.Name, incoming: bool, layer: **La
+     if (incoming) {
+         if (found.origin != .received or found.isWhole()) return -E.PERM;
+         if (@cmpxchgStrong(bool, &found.filling, false, true, .acq_rel, .monotonic) != null) return -E.BUSY;
++        if (found.known()) |declared| kernel.late.opened(declared.late);
+     } else {
+         if (found.is == .own) return @backingInt(abi.Failure.not_shared);
+         if (!found.isWhole()) return -E.BUSY;
+@@ -27,7 +28,15 @@ export fn virtax_storage_open(name: *const abi.Name, incoming: bool, layer: **La
+ }
+ 
+ export fn virtax_storage_close(layer: *Layer, incoming: bool) callconv(.c) void {
+-    if (incoming) @atomicStore(bool, &layer.filling, false, .release);
++    if (incoming) {
++        if (layer.known()) |declared| kernel.late.closed(declared.late);
++        @atomicStore(bool, &layer.filling, false, .release);
++        // Pages of the layer may be put away only from now on. The away thread
++        // looked while they could not, and sleeps until it is woken: not woken
++        // here, it would leave the next hand-in as little room as this one had,
++        // which was refused, and so on without an end.
++        if (layer.known() != null and Away.limited()) Away.nudge();
++    }
+     layer.put();
+ }
+ 
+@@ -153,6 +162,10 @@ export fn virtax_storage_declare(layer: *Layer, said: *Declared) callconv(.c) c_
+         said.free();
+         return -E.PERM;
+     }
++    if (layer.whyFailed() != .none) {
++        said.free();
++        return -E.IO;
++    }
+     if (layer.known()) |before| {
+         defer said.free();
+         return if (said.same(before)) 0 else -E.INVAL;
+@@ -196,19 +209,25 @@ export fn virtax_storage_is_declared(layer: *Layer) callconv(.c) bool {
+ /// declared is refused: a mistake of whoever hands the layer in is an error,
+ /// not a change nobody sees.
+ export fn virtax_storage_ready_once(layer: *Layer, first: u64, count: u64, pages: [*]*kernel.Page, fresh: [*]bool) callconv(.c) c_int {
++    const declared = layer.known() orelse return -E.INVAL;
++    if (layer.whyFailed() != .none) return -E.IO;
+     var need: u64 = 0;
+     for (0..count) |at| {
+         if (!layer.declares(first + at)) return -E.INVAL;
+         fresh[at] = kernel.store.look(layer.store, first + at) == .empty;
+         if (fresh[at]) need += 1;
+     }
+-    if (need != 0 and Away.limited() and !Away.roomWithin(need, Away.room_bound_ms)) return -E.NOSPC;
++    if (need != 0 and Away.limited() and !Away.roomWithin(need, Away.room_bound_ms)) {
++        kernel.late.refused(declared.late);
++        return -E.NOSPC;
++    }
+     for (0..count) |at| {
+         if (!fresh[at]) continue;
+         pages[at] = kernel.page.new() orelse {
+             for (0..at) |made| {
+                 if (fresh[made]) kernel.page.put(pages[made]);
+             }
++            kernel.late.refused(declared.late);
+             return -E.NOMEM;
+         };
+     }
+@@ -218,11 +237,14 @@ export fn virtax_storage_ready_once(layer: *Layer, first: u64, count: u64, pages
+ /// Lays the new pages of such a write, their bytes copied in; those that were
+ /// not laid, because one came meanwhile, stay the caller's to free.
+ export fn virtax_storage_lay_once(layer: *Layer, first: u64, count: u64, pages: [*]*kernel.Page, fresh: [*]bool) callconv(.c) c_int {
++    const declared = layer.known() orelse return -E.INVAL;
+     var laid: u64 = 0;
+     const answer = kernel.store.layOnce(layer.store, first, count, pages, fresh, &laid);
++    if (answer == -E.NOMEM) kernel.late.refused(declared.late);
+     if (laid == 0) return answer;
+     for (0..count) |at| layer.touch(first + at);
+     _ = @atomicRmw(u64, &layer.arrived, .Add, laid, .acq_rel);
++    kernel.late.laid(declared.late, first, count);
+     return answer;
+ }
+ 
+@@ -230,9 +252,36 @@ export fn virtax_storage_lay_once(layer: *Layer, first: u64, count: u64, pages:
+ /// once each of them has come; until then the answer is an error, and the
+ /// hand-in may go on. Under the handle's `finishing`, held for writing.
+ export fn virtax_storage_finish(layer: *Layer) callconv(.c) c_int {
++    if (layer.whyFailed() != .none) return -E.IO;
+     if (layer.known()) |declared| {
+         if (@atomicLoad(u64, &layer.arrived, .acquire) != declared.count) return -E.NODATA;
+     }
+     layer.markWhole();
+     return 0;
+ }
++
++/// Which pages of the layer are waited for. With no lock held.
++export fn virtax_storage_wanted(layer: *Layer, wanted: *abi.Wanted) callconv(.c) c_int {
++    const declared = layer.known() orelse return -E.INVAL;
++    return kernel.late.wanted(declared.late, wanted);
++}
++
++/// The layer will never be whole. A hand-in may only be called off while no
++/// region is over the layer; the module's lock, under which regions are made,
++/// keeps that so until the layer is marked. Under the handle's `finishing`,
++/// held for writing.
++export fn virtax_storage_fail(layer: *Layer, given: u32) callconv(.c) c_int {
++    const reason: abi.Reason = switch (given) {
++        1 => .damaged,
++        2 => .called_off,
++        else => return -E.INVAL,
++    };
++    if (layer.known() == null) return -E.INVAL;
++    kernel.lock.hold();
++    defer kernel.lock.release();
++    if (layer.isWhole()) return -E.PERM;
++    if (layer.whyFailed() != .none) return 0;
++    if (reason == .called_off and layer.under != 0) return -E.BUSY;
++    layer.fail(reason);
++    return 0;
++}

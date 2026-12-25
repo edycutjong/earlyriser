@@ -1,0 +1,419 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:10:56 +0700
+Subject: [PATCH] module: say which pages a layer will have before they come
+
+DECLARE on a handle that hands a layer in takes the list of the pages that
+will come: whole pages, in order, none twice. LACKS lists those that are not
+here, for whoever goes on with a hand-in that was cut off. Nothing uses the
+list yet.
+
+The interface's number becomes 3. The calls that were there keep their numbers
+and structs.
+---
+ worker/kernel/c/abi.h          |  13 +++-
+ worker/kernel/c/heap.c         |   5 ++
+ worker/kernel/c/storage.c      |  34 ++++++++++
+ worker/kernel/c/virtax.h       |   4 ++
+ worker/kernel/zig/Declared.zig | 113 +++++++++++++++++++++++++++++++++
+ worker/kernel/zig/Layer.zig    |  16 +++++
+ worker/kernel/zig/abi.zig      |   4 +-
+ worker/kernel/zig/kernel.zig   |   2 +
+ worker/kernel/zig/storage.zig  |  51 +++++++++++++++
+ 9 files changed, 240 insertions(+), 2 deletions(-)
+ create mode 100644 worker/kernel/zig/Declared.zig
+
+diff --git a/worker/kernel/c/abi.h b/worker/kernel/c/abi.h
+index c611746e9b09..c072fd1696fc 100644
+--- a/worker/kernel/c/abi.h
++++ b/worker/kernel/c/abi.h
+@@ -13,7 +13,7 @@
+  * makes it one more in all three. The module will not load when abi.zig
+  * says another, and programs refuse a module whose number they do not know.
+  */
+-#define VIRTAX_ABI 2
++#define VIRTAX_ABI 3
+ 
+ struct virtax_open {
+ 	char layer[VIRTAX_NAME_SIZE];
+@@ -57,5 +57,16 @@ struct virtax_release {
+ #define VIRTAX_STORAGE_INCOMING _IOWR(VIRTAX_KIND, 2, struct virtax_open)
+ #define VIRTAX_STORAGE_PAGES _IOWR(VIRTAX_KIND, 3, struct virtax_runs)
+ #define VIRTAX_STORAGE_FINISH _IO(VIRTAX_KIND, 4)
++/*
++ * On a layer being handed in. DECLARE says which pages will come, `capacity`
++ * runs of them at `runs`, whole pages and in order, and answers how many pages
++ * that is in `count`: from then on these pages come, and no others, and a
++ * region may be made over the layer before they are here
++ * (VIRTAX_CONTROL_CREATE_EARLY). Whoever goes on with a hand-in that was cut
++ * off declares the same again. LACKS lists the declared pages that are not
++ * here, as VIRTAX_STORAGE_PAGES lists the pages of a layer read out.
++ */
++#define VIRTAX_STORAGE_DECLARE _IOWR(VIRTAX_KIND, 5, struct virtax_runs)
++#define VIRTAX_STORAGE_LACKS _IOWR(VIRTAX_KIND, 7, struct virtax_runs)
+ 
+ #endif
+diff --git a/worker/kernel/c/heap.c b/worker/kernel/c/heap.c
+index c757ef7e2d69..5e4f28361fa4 100644
+--- a/worker/kernel/c/heap.c
++++ b/worker/kernel/c/heap.c
+@@ -18,6 +18,11 @@ int virtax_copy_to_user(u64 to, const void *from, size_t size)
+ 	return copy_to_user((void __user *)(uintptr_t)to, from, size) ? -EFAULT : 0;
+ }
+ 
++int virtax_copy_from_user(void *to, u64 from, size_t size)
++{
++	return copy_from_user(to, (const void __user *)(uintptr_t)from, size) ? -EFAULT : 0;
++}
++
+ #ifdef VIRTAX_TEST_HOOKS
+ /*
+  * For the module's tests: the next so many listings of a layer's runs find
+diff --git a/worker/kernel/c/storage.c b/worker/kernel/c/storage.c
+index 73788ed1baaa..3251822fcadc 100644
+--- a/worker/kernel/c/storage.c
++++ b/worker/kernel/c/storage.c
+@@ -68,6 +68,26 @@ static long virtax_storage_bind(struct file *file, unsigned long argument, bool
+ 	return copy_to_user((void __user *)argument, &open, sizeof(open)) ? -EFAULT : 0;
+ }
+ 
++static long virtax_storage_declared_by(struct virtax_handle *handle, unsigned long argument)
++{
++	struct virtax_runs runs;
++	void *said;
++	int answer;
++
++	if (copy_from_user(&runs, (void __user *)argument, sizeof(runs)))
++		return -EFAULT;
++	/* The list is read before `finishing` is taken: a copy from the caller may fault, and wait. */
++	said = virtax_storage_said(handle->layer, runs.runs, runs.capacity, &runs.count, &answer);
++	if (!said)
++		return answer;
++	down_write(&handle->finishing);
++	answer = virtax_storage_declare(handle->layer, said);
++	up_write(&handle->finishing);
++	if (!answer && copy_to_user((void __user *)argument, &runs, sizeof(runs)))
++		return -EFAULT;
++	return answer;
++}
++
+ static long virtax_storage_unlocked_ioctl(struct file *file, unsigned int command, unsigned long argument)
+ {
+ 	struct virtax_handle *handle = READ_ONCE(file->private_data);
+@@ -97,6 +117,20 @@ static long virtax_storage_unlocked_ioctl(struct file *file, unsigned int comman
+ 		virtax_storage_finish(handle->layer);
+ 		up_write(&handle->finishing);
+ 		return 0;
++	case VIRTAX_STORAGE_DECLARE:
++		if (!handle || !handle->incoming)
++			return -EINVAL;
++		return virtax_storage_declared_by(handle, argument);
++	case VIRTAX_STORAGE_LACKS:
++		if (!handle || !handle->incoming)
++			return -EINVAL;
++		if (copy_from_user(&runs, (void __user *)argument, sizeof(runs)))
++			return -EFAULT;
++		answer = virtax_storage_lacks(handle->layer, runs.runs, runs.capacity, &runs.count);
++		if ((answer == 0 || answer == -ENOSPC) &&
++		    copy_to_user((void __user *)argument, &runs, sizeof(runs)))
++			return -EFAULT;
++		return answer;
+ 	default:
+ 		return -ENOTTY;
+ 	}
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index 2d9c92cc0274..d5615635fc32 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -31,6 +31,9 @@ int virtax_storage_ready(void *layer, u64 first, u64 count, struct page **pages,
+ int virtax_storage_lay(void *layer, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
+ 		       u64 bytes, u64 *laid);
+ void virtax_storage_finish(void *layer);
++void *virtax_storage_said(void *layer, u64 from, u64 count, u64 *pages, int *answer);
++int virtax_storage_declare(void *layer, void *said);
++int virtax_storage_lacks(void *layer, u64 to, u64 capacity, u64 *count);
+ void virtax_host_forget(void);
+ 
+ u64 virtax_held_pages(void);
+@@ -88,6 +91,7 @@ void virtax_parallel(void (*run)(void *context, u32 part, u32 parts), void *cont
+ void *virtax_alloc(size_t size);
+ void virtax_free(void *pointer);
+ int virtax_copy_to_user(u64 to, const void *from, size_t size);
++int virtax_copy_from_user(void *to, u64 from, size_t size);
+ void virtax_lock(void);
+ void virtax_unlock(void);
+ struct mutex *virtax_buckets_new(u32 count);
+diff --git a/worker/kernel/zig/Declared.zig b/worker/kernel/zig/Declared.zig
+new file mode 100644
+index 000000000000..52b8be6d5586
+--- /dev/null
++++ b/worker/kernel/zig/Declared.zig
+@@ -0,0 +1,113 @@
++//! Which pages a layer that is being handed in will have, said before they
++//! come: one bit a page. The list is exact and never changes, so a page that
++//! is in it and not in the layer yet is late, and one that is not in it will
++//! never be in this layer.
++
++const std = @import("std");
++const abi = @import("abi.zig");
++const kernel = @import("kernel.zig");
++const runs = @import("runs.zig");
++
++const E = kernel.E;
++const page_size = kernel.page_size;
++
++const Declared = @This();
++
++bits: [*]u64,
++/// Pages the bits have room for: the layer's.
++pages: u64,
++/// How many of them were declared.
++count: u64,
++
++pub fn has(declared: *const Declared, index: u64) bool {
++    if (index >= declared.pages) return false;
++    return declared.bits[index / 64] >> @intCast(index % 64) & 1 != 0;
++}
++
++fn words(pages: u64) u64 {
++    return @max(1, (pages + 63) / 64);
++}
++
++pub fn free(declared: *Declared) void {
++    kernel.heap.free(declared.bits);
++    kernel.heap.free(declared);
++}
++
++/// The list as the caller gives it, `count` runs at `from`, for a layer of
++/// `pages`: whole pages, in order, none empty, none twice, none past the end.
++/// With no lock held, since the copies may fault.
++pub fn read(from: u64, count: u64, pages: u64, answer: *c_int) ?*Declared {
++    answer.* = -E.INVAL;
++    if (count > pages) return null;
++    answer.* = -E.NOMEM;
++    const declared = kernel.heap.make(Declared) orelse return null;
++    declared.* = .{ .bits = kernel.heap.words(words(pages)) orelse {
++        kernel.heap.free(declared);
++        return null;
++    }, .pages = pages, .count = 0 };
++    answer.* = declared.fill(from, count);
++    if (answer.* == 0) return declared;
++    declared.free();
++    return null;
++}
++
++const at_once = 128;
++
++fn fill(declared: *Declared, from: u64, count: u64) c_int {
++    const some = kernel.heap.many(abi.Pages, at_once) orelse return -E.NOMEM;
++    defer kernel.heap.free(some);
++    var told: u64 = 0;
++    var end: u64 = 0;
++    while (told < count) {
++        // Said as u64: @min takes the smallest type that holds the constant.
++        const many: u64 = @min(at_once, count - told);
++        if (kernel.heap.copyFromUser(some, from + told * @sizeOf(abi.Pages), many * @sizeOf(abi.Pages)) != 0) return -E.FAULT;
++        for (some[0..many]) |run| {
++            if (run.from % page_size != 0 or run.size % page_size != 0 or run.size == 0) return -E.INVAL;
++            const first = run.from / page_size;
++            const length = run.size / page_size;
++            if (first < end or first > declared.pages or length > declared.pages - first) return -E.INVAL;
++            declared.set(first, length);
++            end = first + length;
++        }
++        told += many;
++        kernel.page.resched();
++    }
++    return 0;
++}
++
++fn set(declared: *Declared, first: u64, length: u64) void {
++    var at = first;
++    const end = first + length;
++    while (at < end) {
++        const here = @min(64 - at % 64, end - at);
++        const mask = if (here == 64) ~@as(u64, 0) else ((@as(u64, 1) << @intCast(here)) - 1) << @intCast(at % 64);
++        declared.bits[at / 64] |= mask;
++        at += here;
++    }
++    declared.count += length;
++}
++
++pub fn same(declared: *const Declared, other: *const Declared) bool {
++    if (declared.pages != other.pages or declared.count != other.count) return false;
++    return std.mem.eql(u64, declared.bits[0..words(declared.pages)], other.bits[0..words(other.pages)]);
++}
++
++/// The next page declared from `index` on.
++pub fn next(declared: *const Declared, index: *u64) bool {
++    return nextBit(declared.bits, declared.pages, index);
++}
++
++/// The next bit set from `index` on, of the first `pages`.
++pub fn nextBit(bits: [*]const u64, pages: u64, index: *u64) bool {
++    var at = index.*;
++    while (at < pages) {
++        const rest = @atomicLoad(u64, &bits[at / 64], .monotonic) >> @intCast(at % 64);
++        if (rest != 0) {
++            index.* = at + @ctz(rest);
++            return index.* < pages;
++        }
++        at = (at / 64 + 1) * 64;
++    }
++    return false;
++}
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 4742c254cfb4..b2bddc3974d1 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -2,6 +2,7 @@ const abi = @import("abi.zig");
+ const kernel = @import("kernel.zig");
+ const list = @import("list.zig");
+ const Away = @import("Away.zig");
++const Declared = @import("Declared.zig");
+ 
+ const Layer = @This();
+ 
+@@ -18,6 +19,9 @@ whole: bool,
+ filling: bool,
+ listed: bool,
+ touched: [*]u64,
++/// The pages the layer will have, once whoever hands it in has said so
++/// ([`declare`]); published once and never changed.
++declared: ?*Declared,
+ under: u32,
+ refs: u32,
+ next: ?*Layer,
+@@ -58,6 +62,7 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
+         .filling = false,
+         .listed = true,
+         .touched = touched,
++        .declared = null,
+         .under = 0,
+         .refs = 1,
+         .next = all,
+@@ -80,9 +85,20 @@ fn free(layer: *Layer) void {
+     kernel.store.free(layer.store);
+     if (layer.file) |file| kernel.file.close(file);
+     kernel.heap.free(layer.touched);
++    if (layer.declared) |declared| declared.free();
+     kernel.heap.free(layer);
+ }
+ 
++pub fn known(layer: *const Layer) ?*Declared {
++    return @atomicLoad(?*Declared, &layer.declared, .acquire);
++}
++
++/// Whether the page is one that was said to come.
++pub fn declares(layer: *const Layer, index: u64) bool {
++    const declared = layer.known() orelse return false;
++    return declared.has(index);
++}
++
+ pub fn unlist(layer: *Layer) void {
+     list.unlink(Layer, "next", &all, layer);
+     @atomicStore(bool, &layer.listed, false, .release);
+diff --git a/worker/kernel/zig/abi.zig b/worker/kernel/zig/abi.zig
+index 5bec876e1d57..d9201805e7a2 100644
+--- a/worker/kernel/zig/abi.zig
++++ b/worker/kernel/zig/abi.zig
+@@ -2,7 +2,7 @@ pub const name_size = 64;
+ pub const path_size = 4096;
+ pub const most_layers = 64;
+ /// The number of this ABI, as abi.h and src/abi.rs say it.
+-pub const version: u32 = 2;
++pub const version: u32 = 3;
+ 
+ pub const Name = [name_size]u8;
+ pub const Path = [path_size]u8;
+@@ -252,6 +252,8 @@ pub const storage = struct {
+     pub const incoming = readWrite(2, Open);
+     pub const pages = readWrite(3, Runs);
+     pub const finish = plain(4);
++    pub const declare = readWrite(5, Runs);
++    pub const lacks = readWrite(7, Runs);
+ };
+ 
+ comptime {
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index 0b7533da134e..df90814a86c7 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -32,6 +32,8 @@ pub const heap = struct {
+     extern fn virtax_copy_to_user(to: u64, from: *const anyopaque, size: usize) c_int;
+     pub const free = virtax_free;
+     pub const copyToUser = virtax_copy_to_user;
++    extern fn virtax_copy_from_user(to: *anyopaque, from: u64, size: usize) c_int;
++    pub const copyFromUser = virtax_copy_from_user;
+ 
+     pub fn make(comptime T: type) ?*T {
+         return @ptrCast(@alignCast(virtax_alloc(@sizeOf(T)) orelse return null));
+diff --git a/worker/kernel/zig/storage.zig b/worker/kernel/zig/storage.zig
+index 6f930795638d..72e617f2ff1c 100644
+--- a/worker/kernel/zig/storage.zig
++++ b/worker/kernel/zig/storage.zig
+@@ -3,6 +3,7 @@ const kernel = @import("kernel.zig");
+ const names = @import("names.zig");
+ const runs = @import("runs.zig");
+ const Away = @import("Away.zig");
++const Declared = @import("Declared.zig");
+ const Layer = @import("Layer.zig");
+ 
+ const E = kernel.E;
+@@ -134,6 +135,56 @@ export fn virtax_storage_lay(layer: *Layer, first: u64, count: u64, pages: [*]*k
+     return answer;
+ }
+ 
++/// The list of the pages the layer will have, `count` runs at `from`, read
++/// and checked; `pages` says how many. With no lock held.
++export fn virtax_storage_said(layer: *Layer, from: u64, count: u64, pages: *u64, answer: *c_int) callconv(.c) ?*Declared {
++    const said = Declared.read(from, count, layer.pages, answer) orelse return null;
++    pages.* = said.count;
++    return said;
++}
++
++/// Makes the list read the layer's, or frees it. Said again, by the next to
++/// hand the layer in, the list must be the same. A layer that has pages
++/// already was handed in without a list, where a page may be there in part:
++/// it can't be declared any more. Under the handle's `finishing`, held for
++/// writing, so that no write is under way.
++export fn virtax_storage_declare(layer: *Layer, said: *Declared) callconv(.c) c_int {
++    if (layer.isWhole()) {
++        said.free();
++        return -E.PERM;
++    }
++    if (layer.known()) |before| {
++        defer said.free();
++        return if (said.same(before)) 0 else -E.INVAL;
++    }
++    var any: u64 = 0;
++    if (kernel.store.next(layer.store, &any)) {
++        said.free();
++        return -E.BUSY;
++    }
++    @atomicStore(?*Declared, &layer.declared, said, .release);
++    return 0;
++}
++
++/// The runs of declared pages the layer hasn't got: what is still to be
++/// handed in.
++export fn virtax_storage_lacks(layer: *Layer, to: u64, capacity: u64, count: *u64) callconv(.c) c_int {
++    const declared = layer.known() orelse return -E.INVAL;
++    const gathered = kernel.heap.many(abi.Pages, runs.Writer.gathered) orelse return -E.NOMEM;
++    defer kernel.heap.free(gathered);
++    var writer: runs.Writer = .{ .to = to, .capacity = capacity, .held = gathered[0..runs.Writer.gathered] };
++    var failed: c_int = 0;
++    var index: u64 = 0;
++    while (failed == 0 and !layer.isWhole() and declared.next(&index)) : (index += 1) {
++        if (kernel.store.look(layer.store, index) == .empty) writer.add(index, 1);
++        failed = writer.drain();
++        if (index % 1024 == 0) kernel.page.resched();
++    }
++    if (failed == 0) failed = writer.finish();
++    count.* = writer.count;
++    return failed;
++}
++
+ export fn virtax_storage_finish(layer: *Layer) callconv(.c) void {
+     layer.markWhole();
+ }

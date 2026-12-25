@@ -1,0 +1,428 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:25:15 +0700
+Subject: [PATCH] module: a region may be made over layers still arriving, and
+ waits for a late page
+
+CREATE_EARLY makes a region over layers whose pages were declared and are not
+all here. A fault that finds its page late lets go of every lock, waits for the
+page and is made again. Who can't do that gets an error or is asked to come
+back: KVM's first try, a look from another process, and a caller that holds on
+to the memory lock (virtax_late_caller says which is which).
+
+It is decided before the wait for room, since a late page needs none. The module
+waits, as it is removed, until every such wait has left its code.
+
+A region made by CREATE is served as before: one flag is looked at.
+---
+ worker/kernel/c/late.c        | 60 +++++++++++++++++++++
+ worker/kernel/c/virtax.h      |  3 ++
+ worker/kernel/zig/Chain.zig   | 30 +++++++++++
+ worker/kernel/zig/Region.zig  |  3 +-
+ worker/kernel/zig/abi.zig     |  3 ++
+ worker/kernel/zig/control.zig | 21 ++++++--
+ worker/kernel/zig/fault.zig   | 98 ++++++++++++++++++++++++++++++++---
+ worker/kernel/zig/kernel.zig  | 17 ++++++
+ worker/kernel/zig/merge.zig   |  1 +
+ 9 files changed, 222 insertions(+), 14 deletions(-)
+
+diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
+index 9de22224f931..d45417dbe16c 100644
+--- a/worker/kernel/c/late.c
++++ b/worker/kernel/c/late.c
+@@ -39,6 +39,8 @@ struct virtax_late {
+ 	u64 waits;
+ 	u64 waited_ns;
+ 	u64 longest_ns;
++	/* Callers that could not let go of their memory lock, and got an error. */
++	u64 turned_away;
+ 	/* When the last page came, and when one was last refused for room or memory (ms, 0: never). */
+ 	u64 page_at;
+ 	u64 refused_at;
+@@ -243,6 +245,64 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+ 	spin_unlock(&late->lock);
+ }
+ 
++/*
++ * What the caller of a fault that finds its page late can do, and how it
++ * sleeps (virtax_late_wait):
++ *
++ * 0 waits, with its lock dropped, and faults again (FAULT_FLAG_ALLOW_RETRY).
++ *   Where the fault says that a signal may end it, any does: a processor is
++ *   paused by one, and must not have to wait for a disk. Unless this is a
++ *   repeat with the signal still there: then the kernel itself copies from or
++ *   to the page for somebody, comes back at once whatever we answer
++ *   (fault_signal_pending counts ordinary signals for faults from user code
++ *   only), and would spin until the page comes; it sleeps a tenth of a second
++ *   that only a deadly signal ends.
++ * 1 comes back later: KVM's first try, which may drop nothing.
++ * 2 looks in from another process (/proc/pid/mem, a debugger): it must not
++ *   hold up the machine it looks at, so it gets an error.
++ * 3 can't let go of the memory lock. Were it to wait, the next to want that
++ *   lock for writing would wait behind it, and every fault behind that one: an
++ *   error as well, counted and told, since a machine's own programs have no
++ *   such caller.
++ */
++u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most)
++{
++	unsigned int flags = vmf->flags;
++
++	*state = TASK_KILLABLE;
++	*most = 0;
++	if (flags & FAULT_FLAG_REMOTE)
++		return 2;
++	if (!(flags & FAULT_FLAG_ALLOW_RETRY))
++		return 3;
++	if (flags & FAULT_FLAG_RETRY_NOWAIT)
++		return 1;
++	if (flags & FAULT_FLAG_INTERRUPTIBLE) {
++		if ((flags & FAULT_FLAG_TRIED) && signal_pending(current))
++			*most = max(HZ / 10, 1);
++		else
++			*state = TASK_INTERRUPTIBLE;
++	}
++	return 0;
++}
++
++void virtax_late_turned_away(void *of)
++{
++	struct virtax_late *late = of;
++
++	spin_lock(&late->lock);
++	late->turned_away++;
++	spin_unlock(&late->lock);
++	pr_warn_once("virtax_host: %s needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)\n",
++		     current->comm);
++}
++
++/* A page that was mapped is late: it can't be, since a page that is here stays here. */
++void virtax_late_under_a_mapping(void)
++{
++	WARN_ONCE(1, "virtax_host: a page that is mapped is late\n");
++}
++
+ /* Whether somebody waits whom the handle that asks was not told of. */
+ static bool virtax_late_untold(struct virtax_late *late)
+ {
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index cb5e38d41e6c..80ca4e7614d6 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -55,6 +55,9 @@ void virtax_late_laid(void *of, u64 first, u64 count);
+ void virtax_late_wake(void *of);
+ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most);
+ int virtax_late_wanted(void *of, struct virtax_wanted *wanted);
++u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most);
++void virtax_late_turned_away(void *of);
++void virtax_late_under_a_mapping(void);
+ void virtax_late_enter(void);
+ void virtax_late_leave(void);
+ void virtax_late_stop(void);
+diff --git a/worker/kernel/zig/Chain.zig b/worker/kernel/zig/Chain.zig
+index 73f1a49e2b75..3ad90e4293e3 100644
+--- a/worker/kernel/zig/Chain.zig
++++ b/worker/kernel/zig/Chain.zig
+@@ -5,6 +5,10 @@ const Layer = @import("Layer.zig");
+ const Chain = @This();
+ 
+ depth: u32,
++/// Whether a layer of it may not be whole: only then does a fault look for late
++/// pages. Set as the region is made, handed on by a freeze and a merge, unset
++/// by the first fault that finds every layer whole, which they then stay.
++early: bool,
+ layers: [abi.most_layers]*Layer,
+ 
+ pub fn top(chain: *const Chain) *Layer {
+@@ -20,6 +24,32 @@ pub fn below(chain: *const Chain, index: u64, depth: u32) Layer.Error!?*kernel.P
+     return null;
+ }
+ 
++pub fn isArriving(chain: *const Chain) bool {
++    for (chain.layers[0..chain.depth]) |layer| {
++        if (!layer.isWhole()) return true;
++    }
++    return false;
++}
++
++/// The layer that ends the search for a page, and what it has there, without
++/// bringing anything back, making a page or reading a file; null where every
++/// layer has nothing, or where a file's page nobody has read yet decides.
++pub const Found = struct { layer: *Layer, level: u32, late: bool };
++
++pub fn find(chain: *const Chain, index: u64) ?Found {
++    var level = chain.depth;
++    while (level > 0) {
++        level -= 1;
++        const layer = chain.layers[level];
++        switch (layer.look(index)) {
++            .page, .slot => return .{ .layer = layer, .level = level, .late = false },
++            .late => return .{ .layer = layer, .level = level, .late = true },
++            .empty => if (layer.origin == .file and index < layer.pages and !kernel.store.isAbsent(layer.store, index)) return null,
++        }
++    }
++    return null;
++}
++
+ pub const Owned = struct { page: *kernel.Page, displaced: ?*kernel.Page };
+ 
+ pub fn owned(chain: *const Chain, index: u64) Layer.Error!Owned {
+diff --git a/worker/kernel/zig/Region.zig b/worker/kernel/zig/Region.zig
+index bb6c614f89f0..bf7fd48cd282 100644
+--- a/worker/kernel/zig/Region.zig
++++ b/worker/kernel/zig/Region.zig
+@@ -39,7 +39,7 @@ pub fn find(wanted: *const abi.Name) ?*Region {
+     return list.find(Region, all, wanted);
+ }
+ 
+-pub fn create(under: []const *Layer, name: abi.Name, pages: u64) error{OutOfMemory}!*Region {
++pub fn create(under: []const *Layer, name: abi.Name, pages: u64, early: bool) error{OutOfMemory}!*Region {
+     const words = (pages + 63) / 64;
+     const chain = kernel.heap.make(Chain) orelse return error.OutOfMemory;
+     errdefer kernel.heap.free(chain);
+@@ -51,6 +51,7 @@ pub fn create(under: []const *Layer, name: abi.Name, pages: u64) error{OutOfMemo
+     errdefer kernel.heap.free(region);
+     const own = Layer.create(name, .own, .kept, pages) orelse return error.OutOfMemory;
+     chain.depth = @intCast(under.len + 1);
++    chain.early = early;
+     @memcpy(chain.layers[0..under.len], under);
+     chain.layers[under.len] = own;
+     for (chain.layers[0..chain.depth]) |layer| {
+diff --git a/worker/kernel/zig/abi.zig b/worker/kernel/zig/abi.zig
+index c33884f49313..ef2c00c376ec 100644
+--- a/worker/kernel/zig/abi.zig
++++ b/worker/kernel/zig/abi.zig
+@@ -19,6 +19,7 @@ pub const Failure = enum(u32) {
+     layer_incomplete = 8,
+     not_together = 9,
+     no_room = 10,
++    layer_failed = 11,
+ };
+ 
+ pub const Is = enum(u32) {
+@@ -257,6 +258,8 @@ pub const control = struct {
+     pub const read = readWrite(14, Read);
+     pub const write = readWrite(15, Write);
+     pub const regions = readWrite(16, Regions);
++    /// As `create`, but a layer may be one that is still being handed in.
++    pub const create_early = readWrite(17, Create);
+ };
+ 
+ pub const memory = struct {
+diff --git a/worker/kernel/zig/control.zig b/worker/kernel/zig/control.zig
+index d0d43a6a6e08..d35106fffc02 100644
+--- a/worker/kernel/zig/control.zig
++++ b/worker/kernel/zig/control.zig
+@@ -46,7 +46,9 @@ fn receiveLayer(argument: *abi.Receive) c_int {
+     return done(argument);
+ }
+ 
+-fn createRegion(argument: *abi.Create) c_int {
++/// `early`: a layer may be one that is still being handed in, if its pages were
++/// declared. Under the module's lock, as a layer given up is marked.
++fn createRegion(argument: *abi.Create, early: bool) c_int {
+     if (argument.size == 0 or argument.size % page_size != 0 or argument.depth >= abi.most_layers) return -E.INVAL;
+     if (!names.isValid(&argument.own)) return -E.INVAL;
+     if (Layer.find(&argument.own) != null) return failed(argument, .layer_exists);
+@@ -58,12 +60,20 @@ fn createRegion(argument: *abi.Create) c_int {
+         };
+         if (layer.is == .own) return -E.INVAL;
+         if (!layer.isWhole()) {
+-            argument.missing = name.*;
+-            return failed(argument, .layer_incomplete);
++            const failure: abi.Failure = if (!early or layer.known() == null)
++                .layer_incomplete
++            else if (layer.whyFailed() != .none)
++                .layer_failed
++            else
++                .none;
++            if (failure != .none) {
++                argument.missing = name.*;
++                return failed(argument, failure);
++            }
+         }
+         under[index] = layer;
+     }
+-    const region = Region.create(under[0..argument.depth], argument.own, argument.size / page_size) catch return -E.NOMEM;
++    const region = Region.create(under[0..argument.depth], argument.own, argument.size / page_size, early) catch return -E.NOMEM;
+     region.describe(&argument.region);
+     return done(argument);
+ }
+@@ -287,7 +297,8 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
+     kernel.lock.hold();
+     const answer = switch (command) {
+         abi.control.import => importLayer(@ptrCast(@alignCast(argument))),
+-        abi.control.create => createRegion(@ptrCast(@alignCast(argument))),
++        abi.control.create => createRegion(@ptrCast(@alignCast(argument)), false),
++        abi.control.create_early => createRegion(@ptrCast(@alignCast(argument)), true),
+         abi.control.@"export" => exportLayer(@ptrCast(@alignCast(argument))),
+         abi.control.map => mapRegion(@ptrCast(@alignCast(argument))),
+         abi.control.freeze => freezeRegion(@ptrCast(@alignCast(argument))),
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index 92a9598066ce..59457a28ae5e 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -88,11 +88,79 @@ fn around(memory: *Memory, region: *Region, offset: u64, index: u64, fault: *ker
+     }
+ }
+ 
++const most_tries = 100;
++
++/// What a fault does that can't be served now: `answer` it, or `wait` for a
++/// page of the layer and then have it made again.
++const Met = union(enum) {
++    answer: c_int,
++    wait: struct { layer: *Layer, late: *kernel.late.Late, state: u32, most: u64 },
++};
++
++/// Whether the page is late, and what its caller does then; null when the fault
++/// goes on. Under the index's bucket lock, and before anything is brought back,
++/// made or waited for on the page's behalf.
++fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.Page) ?Met {
++    const chain = @atomicLoad(*Chain, &region.chain, .acquire);
++    if (!@atomicLoad(bool, &chain.early, .monotonic)) return null;
++    if (!chain.isArriving()) {
++        @atomicStore(bool, &chain.early, false, .monotonic);
++        return null;
++    }
++    const found = chain.find(index) orelse return null;
++    if (!found.late) return null;
++    const layer = found.layer;
++    const declared = layer.known() orelse return .{ .answer = -E.IO };
++    if (current != null) {
++        // page_mkwrite: as for room below, the access faults again through ->fault.
++        kernel.late.underMapping();
++        region.zap(index, 1);
++        return .{ .answer = @intCast(kernel.fault.nopage()) };
++    }
++    var state: u32 = 0;
++    var most: u64 = 0;
++    const caller = kernel.late.caller(fault, &state, &most);
++    if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
++    return switch (caller) {
++        .waits => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
++        .comes_back => .{ .answer = @intCast(kernel.fault.retry()) },
++        .looks_in, .holds_on => {
++            kernel.late.turnedAway(declared.late);
++            return .{ .answer = -E.IO };
++        },
++    };
++}
++
++/// Lets go of the bucket and does what was met. A wait is always answered with
++/// a retry, never with an error: the lock is dropped, and only a retry says so.
++fn settle(met: Met, region: *Region, bucket: u32, index: u64, fault: *kernel.VmFault) c_int {
++    switch (met) {
++        .answer => |answer| {
++            kernel.lock.releaseBucket(region.table, bucket);
++            return answer;
++        },
++        .wait => |wait| {
++            // From here on the region may go, and with it the last file that
++            // holds the module: the layer is held, and the wait is counted.
++            kernel.late.enter();
++            wait.layer.hold();
++            kernel.lock.releaseBucket(region.table, bucket);
++            kernel.fault.release(fault);
++            kernel.late.wait(wait.layer, wait.late, index, wait.state, wait.most);
++            wait.layer.put();
++            kernel.late.leave();
++            return @intCast(kernel.fault.retry());
++        },
++    }
++}
++
+ export fn virtax_fault(memory: *Memory, offset: u64, fault: *kernel.VmFault, write: bool, current: ?*kernel.Page) callconv(.c) c_int {
+     var index: u64 = 0;
+     const region = memory.locate(offset, &index) orelse return -E.FAULT;
+     const bucket = Region.bucketOf(index);
+     kernel.lock.holdBucket(region.table, bucket);
++    // Before the wait for room: a late page needs none.
++    if (meets(region, index, fault, current)) |met| return settle(met, region, bucket, index, fault);
+     if (Away.limited()) {
+         const need = needed(region, index, write);
+         if (need != 0) {
+@@ -118,15 +186,29 @@ export fn virtax_fault(memory: *Memory, offset: u64, fault: *kernel.VmFault, wri
+                 }
+             }
+             kernel.lock.holdBucket(region.table, bucket);
++            // The page given back meanwhile, what is below may be late.
++            if (meets(region, index, fault, current)) |met| return settle(met, region, bucket, index, fault);
+         }
+     }
+-    defer kernel.lock.releaseBucket(region.table, bucket);
+     const brought = bringing(region, index);
+-    const answer = served(region, index, fault, write, current) catch |failure| return switch (failure) {
+-        error.OutOfMemory => -E.NOMEM,
+-        // No region is over a layer that isn't whole.
+-        error.Unreadable, error.Late => -E.IO,
+-    };
+-    if (brought) around(memory, region, offset, index, fault);
+-    return @intCast(answer);
++    var tries: u32 = 0;
++    while (true) : (tries += 1) {
++        const answer: c_int = if (served(region, index, fault, write, current)) |served_| @intCast(served_) else |failure| switch (failure) {
++            // Seen only now: a file above the late page had to be read first to
++            // know that it has none. It is known now, so this is met; or the
++            // page came meanwhile, and is served.
++            error.Late => {
++                if (meets(region, index, fault, current)) |met| return settle(met, region, bucket, index, fault);
++                // Only without the memory to note that the file has none.
++                if (tries < most_tries) continue;
++                kernel.lock.releaseBucket(region.table, bucket);
++                return -E.NOMEM;
++            },
++            error.OutOfMemory => -E.NOMEM,
++            error.Unreadable => -E.IO,
++        };
++        if (brought and answer >= 0) around(memory, region, offset, index, fault);
++        kernel.lock.releaseBucket(region.table, bucket);
++        return answer;
++    }
+ }
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index 4570398d0263..cf5e3399e84f 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -230,6 +230,12 @@ pub const late = struct {
+     extern fn virtax_late_over(of: *Late) bool;
+     extern fn virtax_late_laid(of: *Late, first: u64, count: u64) void;
+     extern fn virtax_late_wake(of: *Late) void;
++    extern fn virtax_late_wait(layer: *anyopaque, of: *Late, index: u64, state: u32, most: u64) void;
++    extern fn virtax_late_enter() void;
++    extern fn virtax_late_leave() void;
++    extern fn virtax_late_caller(fault: *VmFault, state: *u32, most: *u64) u32;
++    extern fn virtax_late_turned_away(of: *Late) void;
++    extern fn virtax_late_under_a_mapping() void;
+     extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
+     pub const new = virtax_late_new;
+     pub const free = virtax_late_free;
+@@ -240,6 +246,17 @@ pub const late = struct {
+     pub const laid = virtax_late_laid;
+     pub const wake = virtax_late_wake;
+     pub const wanted = virtax_late_wanted;
++    pub const wait = virtax_late_wait;
++    pub const enter = virtax_late_enter;
++    pub const leave = virtax_late_leave;
++    pub const turnedAway = virtax_late_turned_away;
++    pub const underMapping = virtax_late_under_a_mapping;
++
++    /// What a caller that needs a late page can do (virtax_late_caller).
++    pub const Caller = enum(u32) { waits = 0, comes_back = 1, looks_in = 2, holds_on = 3 };
++    pub fn caller(fault_: *VmFault, state: *u32, most: *u64) Caller {
++        return @fromBackingInt(@intCast(virtax_late_caller(fault_, state, most)));
++    }
+ };
+ 
+ /// The module's test hooks (VIRTAX_MODULE_TEST_HOOKS): each answers as a
+diff --git a/worker/kernel/zig/merge.zig b/worker/kernel/zig/merge.zig
+index 46437a9b9101..faea154c003b 100644
+--- a/worker/kernel/zig/merge.zig
++++ b/worker/kernel/zig/merge.zig
+@@ -36,6 +36,7 @@ pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Layer.Error
+     }
+     const chain = kernel.heap.make(Chain) orelse return error.OutOfMemory;
+     chain.depth = old.depth - count + 1;
++    chain.early = old.early;
+     @memcpy(chain.layers[0..at], old.layers[0..at]);
+     chain.layers[at] = merged;
+     @memcpy(chain.layers[at + 1 .. chain.depth], old.layers[at + count .. old.depth]);

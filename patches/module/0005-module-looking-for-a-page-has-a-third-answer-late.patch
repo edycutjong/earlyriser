@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:14:16 +0700
+Subject: [PATCH] module: looking for a page has a third answer, late
+
+A page that was declared and is not in the layer yet is late: the search for it
+ends there. It never goes on to an older layer and never ends at the zero page.
+One place decides it, Layer.look, which every search now asks instead of the
+store.
+
+Nothing waits yet, and no region can be made over a layer that is not whole.
+---
+ worker/kernel/zig/Layer.zig   | 32 ++++++++++++++++++++++++++++++--
+ worker/kernel/zig/control.zig |  7 ++++++-
+ worker/kernel/zig/fault.zig   | 16 ++++++++++------
+ worker/kernel/zig/read.zig    | 27 +++++++++++++++++----------
+ 4 files changed, 63 insertions(+), 19 deletions(-)
+
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 742598e8fd44..8967b2609e54 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -7,7 +7,11 @@ const Declared = @import("Declared.zig");
+ const Layer = @This();
+ 
+ pub const Origin = enum { file, received, kept };
+-pub const Error = error{ OutOfMemory, Unreadable };
++/// `Late`: the page is one that will come and has not. It ends every search for
++/// the page: it is never "not in this layer", so nothing older is ever read in
++/// its place, and never zeros. An error, so that every caller has to say what
++/// it does about it.
++pub const Error = error{ OutOfMemory, Unreadable, Late };
+ 
+ name: abi.Name,
+ is: abi.Is,
+@@ -199,13 +203,37 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+ /// once is enough; more often than this is a mistake of ours, and is told.
+ const most_looks = 100;
+ 
++/// What the layer has at an index, from one load of its entry and without
++/// bringing anything back or making a page. `late` is a page that will come and
++/// has not; `empty` means that the layer has none, or, of a file, that nobody
++/// has read it yet.
++pub const Look = union(enum) { page: *kernel.Page, slot: u64, late, empty };
++
++/// Every search for a page asks this, not the store: which of the last two an
++/// empty entry is, is decided here only.
++///
++/// `whole` is read before the store. A layer that was whole then had every page
++/// laid before, and an entry is never empty again once it had a page, so an
++/// empty one means that the layer has none. Read after it, the last page could
++/// land and the layer become whole between the two loads, and the page would be
++/// taken for missing.
++pub fn look(layer: *const Layer, index: u64) Look {
++    const whole = layer.isWhole();
++    return switch (kernel.store.look(layer.store, index)) {
++        .page => |page| .{ .page = page },
++        .slot => |slot| .{ .slot = slot },
++        .empty => if (!whole and layer.declares(index)) .late else .empty,
++    };
++}
++
+ fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
+     for (0..most_looks) |_| {
+-        switch (kernel.store.look(layer.store, index)) {
++        switch (layer.look(index)) {
+             .page => |page| return page,
+             // Null: the entry changed since the look. It has the page still,
+             // elsewhere, so this never means that the layer has none.
+             .slot => |slot| if (try Away.bring(layer, index, slot - 1)) |page| return page,
++            .late => return error.Late,
+             .empty => return null,
+         }
+     }
+diff --git a/worker/kernel/zig/control.zig b/worker/kernel/zig/control.zig
+index 47bcfe2ac93f..d0d43a6a6e08 100644
+--- a/worker/kernel/zig/control.zig
++++ b/worker/kernel/zig/control.zig
+@@ -72,6 +72,9 @@ fn exportLayer(argument: *abi.Export) c_int {
+     if (!names.isValidPath(&argument.to)) return -E.INVAL;
+     const layer = Layer.find(&argument.layer) orelse return failed(argument, .no_such_layer);
+     if (layer.is != .shared) return failed(argument, .not_shared);
++    // An empty entry is a hole in the file, read as zeros. A layer handed in is
++    // never `.shared`; this says so where it matters.
++    if (!layer.isWhole()) return failed(argument, .layer_incomplete);
+     var size: u64 = 0;
+     const file = kernel.file.open(@ptrCast(&argument.to), true, &size) orelse return -E.NOENT;
+     defer kernel.file.close(file);
+@@ -122,7 +125,8 @@ fn mergeLayers(argument: *abi.Merge) c_int {
+     }
+     merge.region(region, at, argument.count, argument.as) catch |failure| return switch (failure) {
+         error.OutOfMemory => -E.NOMEM,
+-        error.Unreadable => -E.IO,
++        // Only whole layers are merged: none of their pages is late.
++        error.Unreadable, error.Late => -E.IO,
+     };
+     region.describe(&argument.region);
+     return done(argument);
+@@ -241,6 +245,7 @@ fn readPages(argument: *abi.Read) c_int {
+     kernel.lock.release();
+     defer region.unpin();
+     const answer = read.pages(region, argument.from / kernel.page_size, argument.size / kernel.page_size, argument.buffer, argument.zeros, argument.capacity, &argument.count);
++    if (answer == read.late) return failed(argument, .layer_incomplete);
+     if (answer != 0) return answer;
+     return done(argument);
+ }
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index 837b4302cc2a..92a9598066ce 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -32,9 +32,11 @@ fn needed(region: *Region, index: u64, write: bool) u64 {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        switch (kernel.store.look(layer.store, index)) {
++        switch (layer.look(index)) {
+             .page => return if (write and !first) 1 else 0,
+             .slot => return if (write and !first) 2 else 1,
++            // Nothing is brought or made for a page that isn't here.
++            .late => return 0,
+             .empty => first = false,
+         }
+     }
+@@ -46,9 +48,10 @@ fn resident(chain: *const Chain, index: u64) ?*kernel.Page {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        switch (kernel.store.look(layer.store, index)) {
++        switch (layer.look(index)) {
+             .page => |page| return page,
+-            .slot => return null,
++            // A neighbour that is late isn't waited for, nor is one further down shown for it.
++            .slot, .late => return null,
+             .empty => {},
+         }
+         if (layer.origin == .file and !kernel.store.isAbsent(layer.store, index)) return null;
+@@ -62,8 +65,8 @@ fn bringing(region: *Region, index: u64) bool {
+     while (level > 0) {
+         level -= 1;
+         const layer = chain.layers[level];
+-        switch (kernel.store.look(layer.store, index)) {
+-            .page => return false,
++        switch (layer.look(index)) {
++            .page, .late => return false,
+             .slot => return true,
+             .empty => {},
+         }
+@@ -121,7 +124,8 @@ export fn virtax_fault(memory: *Memory, offset: u64, fault: *kernel.VmFault, wri
+     const brought = bringing(region, index);
+     const answer = served(region, index, fault, write, current) catch |failure| return switch (failure) {
+         error.OutOfMemory => -E.NOMEM,
+-        error.Unreadable => -E.IO,
++        // No region is over a layer that isn't whole.
++        error.Unreadable, error.Late => -E.IO,
+     };
+     if (brought) around(memory, region, offset, index, fault);
+     return @intCast(answer);
+diff --git a/worker/kernel/zig/read.zig b/worker/kernel/zig/read.zig
+index ed47214d6ef8..4e338e31040a 100644
+--- a/worker/kernel/zig/read.zig
++++ b/worker/kernel/zig/read.zig
+@@ -10,7 +10,11 @@ const page_size = kernel.page_size;
+ 
+ const group = 64;
+ 
+-const Error = error{ OutOfMemory, Unreadable };
++/// What `pages` answers when one of them is late: the call doesn't wait, and
++/// nothing it copied counts. No error number of the kernel's is above 0.
++pub const late: c_int = 1;
++
++const Error = error{ OutOfMemory, Unreadable, Late };
+ 
+ fn spare(bounce: *?*kernel.Page) Error!*kernel.Page {
+     if (bounce.*) |page| return page;
+@@ -30,7 +34,7 @@ fn seen(chain: *const Chain, index: u64, bounce: *?*kernel.Page, away: *?Away_)
+         level -= 1;
+         const layer = chain.layers[level];
+         if (index >= layer.pages) continue;
+-        switch (kernel.store.look(layer.store, index)) {
++        switch (layer.look(index)) {
+             .page => |page| {
+                 kernel.page.get(page);
+                 return page;
+@@ -41,6 +45,7 @@ fn seen(chain: *const Chain, index: u64, bounce: *?*kernel.Page, away: *?Away_)
+                 _ = try spare(bounce);
+                 return null;
+             },
++            .late => return error.Late,
+             .empty => {},
+         }
+         if (layer.origin != .file or kernel.store.isAbsent(layer.store, index)) continue;
+@@ -77,6 +82,14 @@ const Scratch = struct {
+ /// Reads the group's pages put away, each run of them from one store in
+ /// one read where it can (Away.readAway), the rest one by one; each lands
+ /// in its bounce and is held. Under the group's bucket lock.
++fn answered(failure: Error) c_int {
++    return switch (failure) {
++        error.OutOfMemory => -E.NOMEM,
++        error.Unreadable => -E.IO,
++        error.Late => late,
++    };
++}
++
+ fn readAways(scratch: *Scratch, first: u64, looked: u64) Error!void {
+     var at: u64 = 0;
+     while (at < looked) {
+@@ -141,18 +154,12 @@ pub fn pages(region: *Region, first: u64, count: u64, buffer: u64, zeros: u64, c
+         while (index + looked < group_end) : (looked += 1) {
+             scratch.aways[looked] = null;
+             held[looked] = seen(chain, index + looked, &bounces[looked], &scratch.aways[looked]) catch |failure| {
+-                failed = switch (failure) {
+-                    error.OutOfMemory => -E.NOMEM,
+-                    error.Unreadable => -E.IO,
+-                };
++                failed = answered(failure);
+                 break;
+             };
+         }
+         if (failed == 0) readAways(scratch, index, looked) catch |failure| {
+-            failed = switch (failure) {
+-                error.OutOfMemory => -E.NOMEM,
+-                error.Unreadable => -E.IO,
+-            };
++            failed = answered(failure);
+         };
+         kernel.lock.releaseBucket(region.table, bucket);
+         for (held[0..looked], bounces[0..looked], index..) |found, bounce, at| {

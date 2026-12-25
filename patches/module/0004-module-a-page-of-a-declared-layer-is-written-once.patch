@@ -1,0 +1,290 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:11:23 +0700
+Subject: [PATCH] module: a page of a declared layer is written once
+
+Machines will run over a layer that is still being handed in, so a page of it
+may be mapped the moment it is laid. A write into a declared layer copies each
+page into a new one first and lays it only where none is; a page that is there,
+in memory or put away, is never written again, neither with the same bytes nor
+by a copy that fails halfway. Parts of pages are refused, and so are pages that
+were not declared.
+
+FINISH answers -ENODATA until every declared page has come, and the hand-in may
+go on after that. Pages that came are counted in the layer, so the count
+outlives a handle.
+---
+ worker/kernel/c/storage.c     | 66 +++++++++++++++++++++++++++++++++--
+ worker/kernel/c/store.c       | 34 ++++++++++++++++++
+ worker/kernel/c/virtax.h      |  7 +++-
+ worker/kernel/zig/Layer.zig   |  5 +++
+ worker/kernel/zig/kernel.zig  |  3 ++
+ worker/kernel/zig/storage.zig | 50 +++++++++++++++++++++++++-
+ 6 files changed, 160 insertions(+), 5 deletions(-)
+
+diff --git a/worker/kernel/c/storage.c b/worker/kernel/c/storage.c
+index 3251822fcadc..5e7d08604a90 100644
+--- a/worker/kernel/c/storage.c
++++ b/worker/kernel/c/storage.c
+@@ -113,10 +113,11 @@ static long virtax_storage_unlocked_ioctl(struct file *file, unsigned int comman
+ 		if (!handle || !handle->incoming)
+ 			return -EINVAL;
+ 		down_write(&handle->finishing);
+-		handle->finished = true;
+-		virtax_storage_finish(handle->layer);
++		answer = virtax_storage_finish(handle->layer);
++		if (!answer)
++			handle->finished = true;
+ 		up_write(&handle->finishing);
+-		return 0;
++		return answer;
+ 	case VIRTAX_STORAGE_DECLARE:
+ 		if (!handle || !handle->incoming)
+ 			return -EINVAL;
+@@ -217,6 +218,57 @@ struct virtax_laying {
+ 	bool fresh[VIRTAX_LAID_AT_ONCE];
+ };
+ 
++/*
++ * A write into a layer whose pages were declared, over which machines may run
++ * already: whole pages only, since a page is seen the moment it is laid; each
++ * copied into a new page and laid only where none is (write once). The bytes
++ * of a page that is there are not even read. How many bytes were dealt with,
++ * or an error when none were. Under `finishing`, held for reading.
++ */
++static ssize_t virtax_storage_write_once(void *layer, const char __user *from, size_t count, u64 position,
++					 struct virtax_laying *run)
++{
++	size_t done = 0;
++	int failed = 0;
++
++	if (!PAGE_ALIGNED(position) || !PAGE_ALIGNED(count))
++		return -EINVAL;
++	while (done < count && !failed) {
++		u64 first = (position + done) >> PAGE_SHIFT;
++		u64 wanted = min_t(u64, VIRTAX_LAID_AT_ONCE, (count - done) >> PAGE_SHIFT);
++		u64 copied;
++		u64 page;
++		int answer = virtax_storage_ready_once(layer, first, wanted, run->pages, run->fresh);
++
++		if (answer) {
++			failed = answer == -ENOSPC ? -EFBIG : answer;
++			break;
++		}
++		for (copied = 0; copied < wanted; copied++) {
++			if (run->fresh[copied] &&
++			    virtax_page_from_user(run->pages[copied],
++						  (u64)(uintptr_t)from + done + copied * PAGE_SIZE)) {
++				failed = -EFAULT;
++				break;
++			}
++		}
++		/* Only pages whose bytes are all copied are laid. */
++		answer = virtax_storage_lay_once(layer, first, copied, run->pages, run->fresh);
++		for (page = 0; page < wanted; page++) {
++			if (run->fresh[page])
++				put_page(run->pages[page]);
++		}
++		if (answer) {
++			/* Which of them were laid isn't told: the write is made again, and those are left alone. */
++			failed = answer;
++			break;
++		}
++		done += copied * PAGE_SIZE;
++		cond_resched();
++	}
++	return done ? done : failed;
++}
++
+ /*
+  * Copies the caller's bytes into pages outside any lock of the layer, a run
+  * at a time, then lays the run's new pages into the layer in one pass (each
+@@ -240,6 +292,14 @@ static ssize_t virtax_storage_write(struct file *file, const char __user *from,
+ 		kfree(run);
+ 		return -EPERM;
+ 	}
++	if (virtax_storage_is_declared(handle->layer)) {
++		failed = virtax_storage_write_once(handle->layer, from, count, *position, run);
++		up_read(&handle->finishing);
++		kfree(run);
++		if (failed > 0)
++			*position += failed;
++		return failed;
++	}
+ 	while (done < count) {
+ 		u64 at = *position + done;
+ 		u64 offset = at & (PAGE_SIZE - 1);
+diff --git a/worker/kernel/c/store.c b/worker/kernel/c/store.c
+index 13516f161904..587f37e87063 100644
+--- a/worker/kernel/c/store.c
++++ b/worker/kernel/c/store.c
+@@ -311,6 +311,40 @@ int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **p
+ 	return failed;
+ }
+ 
++/*
++ * As virtax_store_lay, for a layer that machines may run over already: a page
++ * is laid only where the entry is empty. Where a page is, in memory or put
++ * away, a machine may be reading it, so it is left as it is, and the fresh one
++ * stays the caller's, with its `fresh` set. `*laid` counts the pages laid.
++ */
++int virtax_store_lay_once(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh,
++			  u64 *laid)
++{
++	XA_STATE(xas, store, first);
++	u64 at = 0;
++	u64 counted = 0;
++
++	do {
++		xas_lock(&xas);
++		for (; at < count; at++) {
++			if (!fresh[at])
++				continue;
++			xas_set(&xas, first + at);
++			if (xas_load(&xas))
++				continue;
++			xas_store(&xas, pages[at]);
++			if (xas_error(&xas))
++				break;
++			fresh[at] = false;
++			counted++;
++		}
++		xas_unlock(&xas);
++	} while (xas_nomem(&xas, GFP_KERNEL));
++	virtax_holds(store, counted);
++	*laid = counted;
++	return at < count ? xas_error(&xas) ?: -ENOMEM : 0;
++}
++
+ /*
+  * Puts the page in the slot's place. The store's reference to the page goes
+  * to the caller, which keeps the page until the slot's batch is written
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index d5615635fc32..8df9a78673c4 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -30,7 +30,10 @@ struct page *virtax_storage_page(void *layer, u64 index, struct page *bounce);
+ int virtax_storage_ready(void *layer, u64 first, u64 count, struct page **pages, bool *fresh, u64 *ready);
+ int virtax_storage_lay(void *layer, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
+ 		       u64 bytes, u64 *laid);
+-void virtax_storage_finish(void *layer);
++bool virtax_storage_is_declared(void *layer);
++int virtax_storage_ready_once(void *layer, u64 first, u64 count, struct page **pages, bool *fresh);
++int virtax_storage_lay_once(void *layer, u64 first, u64 count, struct page **pages, bool *fresh);
++int virtax_storage_finish(void *layer);
+ void *virtax_storage_said(void *layer, u64 from, u64 count, u64 *pages, int *answer);
+ int virtax_storage_declare(void *layer, void *said);
+ int virtax_storage_lacks(void *layer, u64 to, u64 capacity, u64 *count);
+@@ -107,6 +110,8 @@ bool virtax_store_absent(struct xarray *store, u64 index);
+ struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed);
+ int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
+ 		     u64 bytes, u64 *laid);
++int virtax_store_lay_once(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh,
++			  u64 *laid);
+ bool virtax_store_put_away(struct xarray *store, u64 index, struct page *page, u64 slot);
+ struct page *virtax_store_bring(struct xarray *store, u64 index, u64 slot, struct page *page, bool *brought);
+ struct page *virtax_store_take(struct xarray *store, u64 index);
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index b2bddc3974d1..742598e8fd44 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -22,6 +22,10 @@ touched: [*]u64,
+ /// The pages the layer will have, once whoever hands it in has said so
+ /// ([`declare`]); published once and never changed.
+ declared: ?*Declared,
++/// How many of them have come. Kept here, not in the handle, so that it
++/// outlives a hand-in that is cut off; raised only as an empty entry becomes a
++/// page, which it does once: an entry is never empty again.
++arrived: u64,
+ under: u32,
+ refs: u32,
+ next: ?*Layer,
+@@ -63,6 +67,7 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
+         .listed = true,
+         .touched = touched,
+         .declared = null,
++        .arrived = 0,
+         .under = 0,
+         .refs = 1,
+         .next = all,
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index df90814a86c7..542c31c0215f 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -10,6 +10,7 @@ pub const E = struct {
+     pub const INVAL = 22;
+     pub const NOTTY = 25;
+     pub const NOSPC = 28;
++    pub const NODATA = 61;
+     pub const INTR = 4;
+ };
+ 
+@@ -77,6 +78,8 @@ pub const store = struct {
+     extern fn virtax_store_offer(of: *Store, index: u64, offered: *Page, failed: *c_int) ?*Page;
+     extern fn virtax_store_lay(of: *Store, first: u64, count: u64, pages: [*]*Page, fresh: [*]bool, offset: u64, bytes: u64, laid: *u64) c_int;
+     pub const lay = virtax_store_lay;
++    extern fn virtax_store_lay_once(of: *Store, first: u64, count: u64, pages: [*]*Page, fresh: [*]bool, laid: *u64) c_int;
++    pub const layOnce = virtax_store_lay_once;
+     extern fn virtax_store_mark_absent(of: *Store, index: u64) void;
+     extern fn virtax_store_take(of: *Store, index: u64) ?*Page;
+     extern fn virtax_store_next(of: *Store, index: *u64) bool;
+diff --git a/worker/kernel/zig/storage.zig b/worker/kernel/zig/storage.zig
+index 72e617f2ff1c..6ebd55e61f29 100644
+--- a/worker/kernel/zig/storage.zig
++++ b/worker/kernel/zig/storage.zig
+@@ -185,6 +185,54 @@ export fn virtax_storage_lacks(layer: *Layer, to: u64, capacity: u64, count: *u6
+     return failed;
+ }
+ 
+-export fn virtax_storage_finish(layer: *Layer) callconv(.c) void {
++export fn virtax_storage_is_declared(layer: *Layer) callconv(.c) bool {
++    return layer.known() != null;
++}
++
++/// Pages for a write into a layer whose pages were declared, `count` from
++/// `first`: a new one (`fresh[i]`) wherever the layer has none yet, with room
++/// made for all of them at once. A machine may run over the layer, so a page
++/// that is there is not given out to be written again. A page that was not
++/// declared is refused: a mistake of whoever hands the layer in is an error,
++/// not a change nobody sees.
++export fn virtax_storage_ready_once(layer: *Layer, first: u64, count: u64, pages: [*]*kernel.Page, fresh: [*]bool) callconv(.c) c_int {
++    var need: u64 = 0;
++    for (0..count) |at| {
++        if (!layer.declares(first + at)) return -E.INVAL;
++        fresh[at] = kernel.store.look(layer.store, first + at) == .empty;
++        if (fresh[at]) need += 1;
++    }
++    if (need != 0 and Away.limited() and !Away.roomWithin(need, Away.room_bound_ms)) return -E.NOSPC;
++    for (0..count) |at| {
++        if (!fresh[at]) continue;
++        pages[at] = kernel.page.new() orelse {
++            for (0..at) |made| {
++                if (fresh[made]) kernel.page.put(pages[made]);
++            }
++            return -E.NOMEM;
++        };
++    }
++    return 0;
++}
++
++/// Lays the new pages of such a write, their bytes copied in; those that were
++/// not laid, because one came meanwhile, stay the caller's to free.
++export fn virtax_storage_lay_once(layer: *Layer, first: u64, count: u64, pages: [*]*kernel.Page, fresh: [*]bool) callconv(.c) c_int {
++    var laid: u64 = 0;
++    const answer = kernel.store.layOnce(layer.store, first, count, pages, fresh, &laid);
++    if (laid == 0) return answer;
++    for (0..count) |at| layer.touch(first + at);
++    _ = @atomicRmw(u64, &layer.arrived, .Add, laid, .acq_rel);
++    return answer;
++}
++
++/// Everything is handed in. A layer whose pages were declared is whole only
++/// once each of them has come; until then the answer is an error, and the
++/// hand-in may go on. Under the handle's `finishing`, held for writing.
++export fn virtax_storage_finish(layer: *Layer) callconv(.c) c_int {
++    if (layer.known()) |declared| {
++        if (@atomicLoad(u64, &layer.arrived, .acquire) != declared.count) return -E.NODATA;
++    }
+     layer.markWhole();
++    return 0;
+ }

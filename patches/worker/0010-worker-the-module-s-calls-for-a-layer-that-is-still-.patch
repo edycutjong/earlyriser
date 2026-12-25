@@ -1,0 +1,583 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 07:11:29 +0700
+Subject: [PATCH] worker: the module's calls for a layer that is still coming
+ in
+
+What a layer will have is declared, what is waited for is asked, a hand-in is
+given up, a region is made over layers that are not all there, and how far
+each has come is told.
+---
+ worker/kernel/src/abi.rs      |  80 +++++++++++++++++++++++++-
+ worker/kernel/src/arriving.rs | 102 +++++++++++++++++++++++++++++++++
+ worker/kernel/src/control.rs  | 104 ++++++++++++++++++++++++++++++++--
+ worker/kernel/src/failures.rs |   8 +++
+ worker/kernel/src/lib.rs      |  25 +++++++-
+ worker/kernel/src/storage.rs  |  88 +++++++++++++++++++++++++++-
+ 6 files changed, 397 insertions(+), 10 deletions(-)
+ create mode 100644 worker/kernel/src/arriving.rs
+
+diff --git a/worker/kernel/src/abi.rs b/worker/kernel/src/abi.rs
+index e9eeb0c8917c..136cf75fee93 100644
+--- a/worker/kernel/src/abi.rs
++++ b/worker/kernel/src/abi.rs
+@@ -18,6 +18,7 @@ pub const REGION_IN_USE: u32 = 7;
+ pub const LAYER_INCOMPLETE: u32 = 8;
+ pub const NOT_TOGETHER: u32 = 9;
+ pub const NO_ROOM: u32 = 10;
++pub const LAYER_FAILED: u32 = 11;
+ 
+ pub const PROVIDED: u32 = 0;
+ pub const SHARED: u32 = 1;
+@@ -232,6 +233,76 @@ pub struct Regions {
+     pub total: u64,
+ }
+ 
++#[repr(C)]
++pub struct Wanted {
++    pub pages: u64,
++    pub capacity: u64,
++    pub count: u64,
++    pub timeout_ms: u64,
++}
++
++#[repr(C)]
++pub struct Fail {
++    pub reason: u32,
++    pub reserved: u32,
++}
++
++pub const DAMAGED: u32 = 1;
++pub const CALLED_OFF: u32 = 2;
++/// The module's own reason: nobody handed the layer in for too long.
++pub const TOO_LATE: u32 = 3;
++
++#[repr(C)]
++pub struct Arriving {
++    pub layer: Name,
++    pub at: u64,
++    pub total: u64,
++    pub declared: u64,
++    pub arrived: u64,
++    pub held: u64,
++    pub away: u64,
++    pub waiting: u64,
++    pub waits: u64,
++    pub waited_ns: u64,
++    pub longest_ns: u64,
++    pub since_page_ms: u64,
++    pub since_refused_ms: u64,
++    pub without_filler_ms: u64,
++    pub turned_away: u64,
++    pub under: u64,
++    pub met: u64,
++    pub met_capacity: u64,
++    pub met_count: u64,
++    pub declared_runs: u64,
++    pub declared_capacity: u64,
++    pub declared_count: u64,
++    pub state: u32,
++    pub reason: u32,
++    pub failure: u32,
++    pub reserved: u32,
++}
++
++pub const FILLING: u32 = 0;
++pub const KNOWN: u32 = 1;
++pub const WHOLE: u32 = 2;
++pub const FAILED: u32 = 3;
++
++#[repr(C)]
++pub struct Met {
++    pub region: Name,
++    pub faults: u64,
++}
++
++#[repr(C)]
++pub struct Used {
++    pub layer: Name,
++    pub runs: u64,
++    pub capacity: u64,
++    pub count: u64,
++    pub failure: u32,
++    pub reserved: u32,
++}
++
+ #[repr(C)]
+ pub struct Take {
+     pub memory: Name,
+@@ -259,6 +330,9 @@ nix::ioctl_readwrite!(merge, b'x', 13, Merge);
+ nix::ioctl_readwrite!(read, b'x', 14, Read);
+ nix::ioctl_readwrite!(write, b'x', 15, Write);
+ nix::ioctl_readwrite!(regions, b'x', 16, Regions);
++nix::ioctl_readwrite!(create_early, b'x', 17, Create);
++nix::ioctl_readwrite!(arriving, b'x', 18, Arriving);
++nix::ioctl_readwrite!(used, b'x', 19, Used);
+ nix::ioctl_readwrite!(take, b'x', 1, Take);
+ nix::ioctl_readwrite!(release, b'x', 2, Release);
+ nix::ioctl_none!(seal, b'x', 3);
+@@ -266,6 +340,10 @@ nix::ioctl_readwrite!(outgoing, b'x', 1, Open);
+ nix::ioctl_readwrite!(incoming, b'x', 2, Open);
+ nix::ioctl_readwrite!(pages, b'x', 3, Runs);
+ nix::ioctl_none!(finish, b'x', 4);
++nix::ioctl_readwrite!(declare, b'x', 5, Runs);
++nix::ioctl_readwrite!(wanted, b'x', 6, Wanted);
++nix::ioctl_readwrite!(lacks, b'x', 7, Runs);
++nix::ioctl_readwrite!(fail, b'x', 8, Fail);
+ 
+ /// # Safety
+ /// The type is made only of integers and arrays of them, so that all zeroes is a valid value.
+@@ -285,5 +363,5 @@ macro_rules! plain {
+ 
+ plain!(
+     Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove,
+-    Forget, PutAway, Held, Open, Runs, Take, Listed, Regions
++    Forget, PutAway, Held, Open, Runs, Take, Listed, Regions, Wanted, Fail, Arriving, Met, Used
+ );
+diff --git a/worker/kernel/src/arriving.rs b/worker/kernel/src/arriving.rs
+new file mode 100644
+index 000000000000..7ea099d842ae
+--- /dev/null
++++ b/worker/kernel/src/arriving.rs
+@@ -0,0 +1,102 @@
++use std::io;
++use std::time::Duration;
++
++use virtax_machine::Bytes;
++
++use crate::PAGE;
++use crate::abi;
++use crate::names::{MemoryLayerName, RegionName, decoded};
++
++/// Why a layer will never have all of its pages.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum GivenUp {
++    /// What was read for it is not what was written.
++    Damaged,
++    /// Nobody needs it any more.
++    CalledOff,
++    /// The module's own: pages were waited for, and nobody handed the layer in.
++    TooLate,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Stage {
++    /// Its pages were not declared.
++    Filling,
++    /// Its pages were declared, and are not all there.
++    Known,
++    Whole,
++    GivenUp(GivenUp),
++}
++
++/// How far a layer that is handed in has come.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct Arriving {
++    pub layer: MemoryLayerName,
++    pub stage: Stage,
++    /// The size of the memory it is a layer of.
++    pub size: Bytes,
++    pub declared: Bytes,
++    pub arrived: Bytes,
++    /// Of what arrived, what is put away now.
++    pub away: Bytes,
++    /// Who waits for a page now, and how often and how long anybody did.
++    pub waiting: u64,
++    pub waits: u64,
++    pub waited: Duration,
++    pub longest: Duration,
++    /// Since the last page came, or since the pages were declared.
++    pub since_page: Duration,
++    /// Since a page was last refused for lack of room or memory.
++    pub since_refused: Option<Duration>,
++    /// For how long nobody has handed it in, as the module's limit counts it.
++    pub without_filler: Duration,
++    /// Callers that could not wait and got an error.
++    pub turned_away: u64,
++    /// The regions over it.
++    pub under: u64,
++    /// The regions that needed a page that will never come, and how often.
++    pub met: Vec<(RegionName, u64)>,
++}
++
++impl Arriving {
++    pub(crate) fn decode(told: &abi::Arriving, met: &[abi::Met]) -> io::Result<Self> {
++        let bad = |what: &str, number: u32| {
++            io::Error::new(
++                io::ErrorKind::InvalidData,
++                format!("the host module says {what} {number} of a layer"),
++            )
++        };
++        let stage = match (told.state, told.reason) {
++            (abi::FILLING, _) => Stage::Filling,
++            (abi::KNOWN, _) => Stage::Known,
++            (abi::WHOLE, _) => Stage::Whole,
++            (abi::FAILED, abi::DAMAGED) => Stage::GivenUp(GivenUp::Damaged),
++            (abi::FAILED, abi::CALLED_OFF) => Stage::GivenUp(GivenUp::CalledOff),
++            (abi::FAILED, abi::TOO_LATE) => Stage::GivenUp(GivenUp::TooLate),
++            (abi::FAILED, reason) => return Err(bad("reason", reason)),
++            (state, _) => return Err(bad("state", state)),
++        };
++        Ok(Self {
++            layer: MemoryLayerName(decoded(&told.layer)),
++            stage,
++            size: Bytes(told.total * PAGE),
++            declared: Bytes(told.declared * PAGE),
++            arrived: Bytes(told.arrived * PAGE),
++            away: Bytes(told.away * PAGE),
++            waiting: told.waiting,
++            waits: told.waits,
++            waited: Duration::from_nanos(told.waited_ns),
++            longest: Duration::from_nanos(told.longest_ns),
++            since_page: Duration::from_millis(told.since_page_ms),
++            since_refused: (told.since_refused_ms != u64::MAX)
++                .then_some(Duration::from_millis(told.since_refused_ms)),
++            without_filler: Duration::from_millis(told.without_filler_ms),
++            turned_away: told.turned_away,
++            under: told.under,
++            met: met
++                .iter()
++                .map(|met| (RegionName(decoded(&met.region)), met.faults))
++                .collect(),
++        })
++    }
++}
+diff --git a/worker/kernel/src/control.rs b/worker/kernel/src/control.rs
+index eadada6c4ceb..2e310df85509 100644
+--- a/worker/kernel/src/control.rs
++++ b/worker/kernel/src/control.rs
+@@ -6,10 +6,11 @@ use std::path::Path;
+ use virtax_machine::{Bytes, HostFile};
+ 
+ use crate::abi::{self, Plain};
++use crate::arriving::Arriving;
+ use crate::failures::{
+-    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerInUse,
+-    LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared, NotTogether,
+-    RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
++    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerFailed,
++    LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared,
++    NotTogether, RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
+ };
+ use crate::names::{MemoryLayerName, MemoryName, RegionName, decoded};
+ use crate::pages::{Pages, counted, listed};
+@@ -72,6 +73,29 @@ impl Control {
+         size: Bytes,
+         over: &[MemoryLayerName],
+         own: &MemoryLayerName,
++    ) -> Result<Result<Region, CreateFailure>, Error<Unencodable>> {
++        self.create_with(abi::create, size, over, own)
++    }
++
++    /// As [`create`](Self::create), over layers of which some may still be
++    /// coming in, once their pages were declared
++    /// ([`Incoming::declare`](crate::Incoming::declare)): whoever needs a page
++    /// that isn't there yet waits for it.
++    pub fn create_early(
++        &self,
++        size: Bytes,
++        over: &[MemoryLayerName],
++        own: &MemoryLayerName,
++    ) -> Result<Result<Region, CreateFailure>, Error<Unencodable>> {
++        self.create_with(abi::create_early, size, over, own)
++    }
++
++    fn create_with(
++        &self,
++        how: unsafe fn(i32, *mut abi::Create) -> nix::Result<i32>,
++        size: Bytes,
++        over: &[MemoryLayerName],
++        own: &MemoryLayerName,
+     ) -> Result<Result<Region, CreateFailure>, Error<Unencodable>> {
+         if over.len() >= abi::MOST_LAYERS {
+             return Err(Error::Failed(Unencodable::Deep));
+@@ -83,8 +107,8 @@ impl Control {
+             *slot = layer.encode();
+         }
+         argument.own = own.encode();
+-        // SAFETY: the argument is the struct this ioctl takes, and lives through the call.
+-        unsafe { abi::create(self.0.as_raw_fd(), &mut *argument) }.map_err(io::Error::from)?;
++        // SAFETY: how is one of the two create ioctls, which take this struct; it lives through the call.
++        unsafe { how(self.0.as_raw_fd(), &mut *argument) }.map_err(io::Error::from)?;
+         Ok(match argument.failure {
+             abi::NONE => Ok(Region::decode(&argument.region)?),
+             abi::NO_SUCH_LAYER => Err(CreateFailure::NoSuchLayer(NoSuchLayer {
+@@ -93,6 +117,9 @@ impl Control {
+             abi::LAYER_INCOMPLETE => Err(CreateFailure::LayerIncomplete(LayerIncomplete {
+                 layer: MemoryLayerName(decoded(&argument.missing)),
+             })),
++            abi::LAYER_FAILED => Err(CreateFailure::LayerFailed(LayerFailed {
++                layer: MemoryLayerName(decoded(&argument.missing)),
++            })),
+             abi::LAYER_EXISTS => Err(CreateFailure::LayerExists(LayerExists {
+                 layer: own.clone(),
+             })),
+@@ -464,6 +491,73 @@ impl Control {
+         })
+     }
+ 
++    /// How far a layer that is handed in has come, and who waits for it.
++    pub fn arriving(&self, layer: &MemoryLayerName) -> io::Result<Result<Arriving, NoSuchLayer>> {
++        Ok(self
++            .ask_arriving(layer.encode(), 0)?
++            .ok_or_else(|| NoSuchLayer {
++                layer: layer.clone(),
++            }))
++    }
++
++    /// Every layer whose pages were declared and that isn't whole: still coming
++    /// in, or given up. A layer that becomes whole or goes while they are asked
++    /// for one after the other may hide another; ask again.
++    pub fn all_arriving(&self) -> io::Result<Vec<Arriving>> {
++        let mut all = Vec::new();
++        while let Some(one) = self.ask_arriving([0; abi::NAME_SIZE], all.len() as u64)? {
++            all.push(one);
++        }
++        Ok(all)
++    }
++
++    fn ask_arriving(&self, layer: abi::Name, at: u64) -> io::Result<Option<Arriving>> {
++        let mut capacity = 16;
++        loop {
++            let mut met: Vec<abi::Met> = (0..capacity).map(|_| *abi::Met::zeroed()).collect();
++            let mut argument = abi::Arriving::zeroed();
++            argument.layer = layer;
++            argument.at = at;
++            argument.met = met.as_mut_ptr().addr() as u64;
++            argument.met_capacity = met.len() as u64;
++            // SAFETY: the argument is the struct this ioctl takes and points at met, which has room for met_capacity of them; both live through the call.
++            let answer = unsafe { abi::arriving(self.0.as_raw_fd(), &mut *argument) };
++            let count = usize::try_from(counted(answer, argument.met_count)?)
++                .map_err(|_| io::ErrorKind::InvalidData)?;
++            match argument.failure {
++                abi::NONE => {}
++                abi::NO_SUCH_LAYER => return Ok(None),
++                other => return Err(unknown(other)),
++            }
++            if count > capacity {
++                capacity = count + count / 8 + 1;
++                continue;
++            }
++            met.truncate(count);
++            return Arriving::decode(&argument, &met).map(Some);
++        }
++    }
++
++    /// The pages of a layer that machines needed while it was coming in.
++    pub fn used(&self, layer: &MemoryLayerName) -> io::Result<Result<Vec<Pages>, NoSuchLayer>> {
++        listed(|runs| {
++            let mut argument = abi::Used::zeroed();
++            argument.layer = layer.encode();
++            argument.runs = runs.as_mut_ptr().addr() as u64;
++            argument.capacity = runs.len() as u64;
++            // SAFETY: the argument is the struct this ioctl takes and points at runs, which has room for capacity runs; both live through the call.
++            let answer = unsafe { abi::used(self.0.as_raw_fd(), &mut *argument) };
++            let count = counted(answer, argument.count)?;
++            match argument.failure {
++                abi::NONE => Ok(Ok(count)),
++                abi::NO_SUCH_LAYER => Ok(Err(NoSuchLayer {
++                    layer: layer.clone(),
++                })),
++                other => Err(unknown(other)),
++            }
++        })
++    }
++
+     pub fn remove(&self, region: &RegionName) -> io::Result<Result<RegionName, RemoveFailure>> {
+         let mut argument = abi::Remove::zeroed();
+         argument.region = region.encode();
+diff --git a/worker/kernel/src/failures.rs b/worker/kernel/src/failures.rs
+index da09c57dbc10..95b1d804d3f8 100644
+--- a/worker/kernel/src/failures.rs
++++ b/worker/kernel/src/failures.rs
+@@ -68,6 +68,12 @@ pub struct LayerIncomplete {
+     pub layer: MemoryLayerName,
+ }
+ 
++#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
++#[error("the layer was given up before all of its pages were there")]
++pub struct LayerFailed {
++    pub layer: MemoryLayerName,
++}
++
+ #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+ pub enum ExportFailure {
+     #[error(transparent)]
+@@ -83,6 +89,8 @@ pub enum CreateFailure {
+     #[error(transparent)]
+     LayerIncomplete(LayerIncomplete),
+     #[error(transparent)]
++    LayerFailed(LayerFailed),
++    #[error(transparent)]
+     LayerExists(LayerExists),
+ }
+ 
+diff --git a/worker/kernel/src/lib.rs b/worker/kernel/src/lib.rs
+index 213da711fc23..3bde79538791 100644
+--- a/worker/kernel/src/lib.rs
++++ b/worker/kernel/src/lib.rs
+@@ -1,4 +1,5 @@
+ mod abi;
++mod arriving;
+ mod control;
+ pub mod externs;
+ mod failures;
+@@ -13,11 +14,12 @@ use std::fs::{File, OpenOptions};
+ use std::io;
+ use std::path::Path;
+ 
++pub use arriving::{Arriving, GivenUp, Stage};
+ pub use control::{Control, Held, Keeping, Listed, Told};
+ pub use failures::{
+-    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerInUse,
+-    LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchMemory, NoSuchRegion, NotShared,
+-    NotTogether, OutgoingFailure, RegionInUse, RemoveFailure, Unencodable, WriteFailure,
++    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerFailed,
++    LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchMemory, NoSuchRegion,
++    NotShared, NotTogether, OutgoingFailure, RegionInUse, RemoveFailure, Unencodable, WriteFailure,
+ };
+ pub use memory::{Memory, Sealed};
+ pub use names::{BadName, MemoryLayerName, MemoryName, RegionName};
+@@ -212,6 +214,18 @@ mod tests {
+                 "write",
+                 nix::request_code_readwrite!(b'x', 15, size_of::<abi::Write>()),
+             ),
++            (
++                "create early",
++                nix::request_code_readwrite!(b'x', 17, size_of::<abi::Create>()),
++            ),
++            (
++                "arriving",
++                nix::request_code_readwrite!(b'x', 18, size_of::<abi::Arriving>()),
++            ),
++            (
++                "used",
++                nix::request_code_readwrite!(b'x', 19, size_of::<abi::Used>()),
++            ),
+         ];
+         let missing: Vec<_> = commands
+             .iter()
+@@ -251,5 +265,10 @@ mod tests {
+         assert_eq!(size_of::<abi::Held>(), 40);
+         assert_eq!(size_of::<abi::Open>(), 64 + 16);
+         assert_eq!(size_of::<abi::Runs>(), 24);
++        assert_eq!(size_of::<abi::Wanted>(), 32);
++        assert_eq!(size_of::<abi::Fail>(), 8);
++        assert_eq!(size_of::<abi::Arriving>(), 64 + 21 * 8 + 16);
++        assert_eq!(size_of::<abi::Met>(), 64 + 8);
++        assert_eq!(size_of::<abi::Used>(), 64 + 24 + 8);
+     }
+ }
+diff --git a/worker/kernel/src/storage.rs b/worker/kernel/src/storage.rs
+index b3a65db82ae8..17944fc67bca 100644
+--- a/worker/kernel/src/storage.rs
++++ b/worker/kernel/src/storage.rs
+@@ -3,14 +3,16 @@ use std::io;
+ use std::os::fd::AsRawFd;
+ use std::os::unix::fs::FileExt;
+ use std::path::{Path, PathBuf};
++use std::time::Duration;
+ 
+ use virtax_machine::Bytes;
+ 
+ use crate::abi::{self, Plain};
++use crate::arriving::GivenUp;
+ use crate::failures::{NoSuchLayer, NotShared, OutgoingFailure, unknown};
+ use crate::names::MemoryLayerName;
+ use crate::pages::{Pages, counted, listed};
+-use crate::{STORAGE, open_device};
++use crate::{PAGE, STORAGE, open_device};
+ 
+ pub struct Storage {
+     device: PathBuf,
+@@ -119,6 +121,90 @@ impl Incoming {
+         self.file.write_all_at(data, from)
+     }
+ 
++    /// Says which pages the layer will have, before they come: whole pages, in
++    /// order. From then on these are taken, and no others, each once: a page
++    /// that is there is left as it is. A region may be made over the layer at
++    /// once ([`Control::create_early`](crate::Control::create_early)). Whoever
++    /// goes on with a hand-in that was cut off says the same again.
++    pub fn declare(&self, pages: &[Pages]) -> io::Result<Bytes> {
++        let runs: Vec<abi::Pages> = pages
++            .iter()
++            .map(|pages| abi::Pages {
++                from: pages.from.0,
++                size: pages.size.0,
++            })
++            .collect();
++        let mut argument = abi::Runs {
++            runs: runs.as_ptr().addr() as u64,
++            capacity: runs.len() as u64,
++            count: 0,
++        };
++        // SAFETY: the argument is the struct this ioctl takes and points at runs, capacity of them, which it only reads; both live through the call.
++        unsafe { abi::declare(self.file.as_raw_fd(), &raw mut argument) }?;
++        Ok(Bytes(argument.count * PAGE))
++    }
++
++    /// The declared pages that are not there yet.
++    pub fn lacks(&self) -> io::Result<Vec<Pages>> {
++        let Ok(runs) = listed(|runs| {
++            let mut argument = abi::Runs {
++                runs: runs.as_mut_ptr().addr() as u64,
++                capacity: runs.len() as u64,
++                count: 0,
++            };
++            // SAFETY: the argument is the struct this ioctl takes and points at runs, which has room for capacity runs; both live through the call.
++            let answer = unsafe { abi::lacks(self.file.as_raw_fd(), &raw mut argument) };
++            counted(answer, argument.count).map(Ok::<u64, std::convert::Infallible>)
++        })?;
++        Ok(runs)
++    }
++
++    /// Where the pages are that somebody waits for and this handle was not told
++    /// of yet, at most `most` of them, whoever has waited longest first; waits
++    /// up to `patience` for the first. A page may be told twice.
++    pub fn wanted(&self, most: usize, patience: Duration) -> io::Result<Vec<Bytes>> {
++        let mut pages = vec![0u64; most];
++        let mut argument = abi::Wanted {
++            pages: pages.as_mut_ptr().addr() as u64,
++            capacity: pages.len() as u64,
++            count: 0,
++            timeout_ms: u64::try_from(patience.as_millis()).unwrap_or(u64::MAX),
++        };
++        // SAFETY: the argument is the struct this ioctl takes and points at pages, which has room for capacity numbers; both live through the call.
++        unsafe { abi::wanted(self.file.as_raw_fd(), &raw mut argument) }?;
++        pages.truncate(usize::try_from(argument.count).map_err(|_| io::ErrorKind::InvalidData)?);
++        Ok(pages.into_iter().map(|page| Bytes(page * PAGE)).collect())
++    }
++
++    /// Gives the layer up: whoever needs a page of it that isn't there gets an
++    /// error. Refused (EBUSY) for one that is called off while a region is over
++    /// it.
++    pub fn give_up(&self, why: GivenUp) -> io::Result<()> {
++        let mut argument = abi::Fail {
++            reason: match why {
++                GivenUp::Damaged => abi::DAMAGED,
++                GivenUp::CalledOff => abi::CALLED_OFF,
++                // Only the module can say that; it refuses it.
++                GivenUp::TooLate => abi::TOO_LATE,
++            },
++            reserved: 0,
++        };
++        // SAFETY: the argument is the struct this ioctl takes, and lives through the call.
++        unsafe { abi::fail(self.file.as_raw_fd(), &raw mut argument) }?;
++        Ok(())
++    }
++
++    /// Finishes a layer whose pages were declared, or says false when some are
++    /// still missing ([`lacks`](Self::lacks)): the hand-in then goes on.
++    pub fn finish_declared(&self) -> io::Result<bool> {
++        // SAFETY: finish takes no argument.
++        match unsafe { abi::finish(self.file.as_raw_fd()) } {
++            Ok(_) => Ok(true),
++            Err(nix::errno::Errno::ENODATA) => Ok(false),
++            Err(other) => Err(other.into()),
++        }
++    }
++
+     pub fn finish(self) -> io::Result<()> {
+         // SAFETY: finish takes no argument.
+         unsafe { abi::finish(self.file.as_raw_fd()) }?;

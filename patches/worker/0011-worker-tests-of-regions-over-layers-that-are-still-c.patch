@@ -1,0 +1,518 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 07:11:29 +0700
+Subject: [PATCH] worker: tests of regions over layers that are still coming in
+
+---
+ worker/kernel/tests/memory/arriving.rs | 489 +++++++++++++++++++++++++
+ worker/kernel/tests/memory/main.rs     |   1 +
+ 2 files changed, 490 insertions(+)
+ create mode 100644 worker/kernel/tests/memory/arriving.rs
+
+diff --git a/worker/kernel/tests/memory/arriving.rs b/worker/kernel/tests/memory/arriving.rs
+new file mode 100644
+index 000000000000..33af9e0f9c2a
+--- /dev/null
++++ b/worker/kernel/tests/memory/arriving.rs
+@@ -0,0 +1,489 @@
++//! Regions over layers that are still coming in: whoever needs a page that isn't there yet waits for it, and gets
++//! that page and no other.
++
++use std::time::{Duration, Instant};
++
++use virtax_host_module::{
++    Arriving, Control, CreateFailure, ForgetFailure, GivenUp, Incoming, LayerFailed,
++    LayerIncomplete, Memory, MemoryLayerName, PAGE, Pages, Region, Stage, Storage,
++};
++use virtax_machine::Bytes;
++
++use crate::common::{
++    Base, PAGES, base_page, forgotten, freeze, frozen_layer, layer, memory, own, pages, removed,
++    stamped,
++};
++use crate::mapping::{Address, Mapping};
++
++const BYTE: u8 = 0xd7;
++
++fn runs(of: &[(u64, u64)]) -> Vec<Pages> {
++    of.iter()
++        .map(|(first, count)| Pages {
++            from: Bytes(first * PAGE),
++            size: Bytes(count * PAGE),
++        })
++        .collect()
++}
++
++fn span(first: u64, count: u64) -> Pages {
++    Pages {
++        from: Bytes(first * PAGE),
++        size: Bytes(count * PAGE),
++    }
++}
++
++/// A layer of which these pages were declared and none has come.
++fn declared(
++    control: &Control,
++    storage: &Storage,
++    name: &str,
++    of: &[(u64, u64)],
++) -> (MemoryLayerName, Incoming) {
++    let coming = layer(&format!("{name}-{}", std::process::id()));
++    control
++        .receive(&coming, Bytes(PAGES * PAGE))
++        .unwrap()
++        .unwrap();
++    let incoming = storage.incoming(&coming).unwrap().unwrap();
++    let count: u64 = of.iter().map(|(_, count)| count).sum();
++    assert_eq!(incoming.declare(&runs(of)).unwrap(), Bytes(count * PAGE));
++    (coming, incoming)
++}
++
++fn early(control: &Control, over: &[MemoryLayerName], name: &str) -> (Region, Mapping) {
++    let region = control
++        .create_early(Bytes(PAGES * PAGE), over, &own())
++        .unwrap()
++        .unwrap();
++    let name = memory(&format!("{name}-{}", std::process::id()));
++    control.map(&region.name, &name, Bytes(0)).unwrap().unwrap();
++    let mapping = Mapping::of(Memory::take(&name).unwrap().unwrap());
++    (region, mapping)
++}
++
++fn read(address: &Address, page: u64) -> u8 {
++    let offset = usize::try_from(page * PAGE).expect("the test machine can do this") + 100;
++    // SAFETY: the byte lies inside the live mapping.
++    unsafe { address.0.add(offset).read_volatile() }
++}
++
++/// Has the page mapped, and says 0, or -1 when it can't be: a touch would end
++/// the process.
++fn asked_for(address: &Address, page: u64) -> libc::c_int {
++    let offset = usize::try_from(page * PAGE).expect("the test machine can do this");
++    // SAFETY: the page lies inside the live mapping, and is only asked for.
++    unsafe {
++        libc::madvise(
++            address.0.add(offset).cast(),
++            PAGE as usize,
++            libc::MADV_POPULATE_READ,
++        )
++    }
++}
++
++/// The byte that a machine's write changes.
++fn seen(mapping: &Mapping, page: u64) -> u8 {
++    mapping.page(page)[100]
++}
++
++fn said(control: &Control, layer: &MemoryLayerName) -> Arriving {
++    control.arriving(layer).unwrap().unwrap()
++}
++
++fn until_waiting(control: &Control, layer: &MemoryLayerName, many: u64) {
++    let began = Instant::now();
++    while said(control, layer).waiting != many {
++        assert!(
++            began.elapsed() < Duration::from_secs(10),
++            "{many} should wait: {:?}",
++            said(control, layer)
++        );
++        std::thread::sleep(Duration::from_millis(1));
++    }
++}
++
++/// Runs `needs`, which needs a page of the layer that is late, and lays the page once it waits.
++fn waited_for<T: Send>(
++    control: &Control,
++    (coming, incoming): (&MemoryLayerName, &Incoming),
++    page: u64,
++    needs: impl FnOnce() -> T + Send,
++) -> T {
++    let before = said(control, coming).waits;
++    let found = std::thread::scope(|scope| {
++        let waiter = scope.spawn(needs);
++        until_waiting(control, coming, 1);
++        std::thread::sleep(Duration::from_millis(20));
++        assert!(!waiter.is_finished(), "page {page} is not there yet");
++        incoming.write(page * PAGE, &stamped(page, BYTE)).unwrap();
++        waiter.join().unwrap()
++    });
++    assert!(said(control, coming).waits > before);
++    found
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_page_that_has_not_come_is_waited_for_and_never_read_from_an_older_layer() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let base = Base::imported(&control, "early-under", PAGES);
++    let (coming, incoming) = declared(&control, &storage, "early", &[(3, 2), (9, 1)]);
++    let (region, mapping) = early(&control, &[base.layer.clone(), coming.clone()], "early");
++    let here = |page| seen(&mapping, page);
++    assert_eq!(
++        here(5),
++        base_page(5)[100],
++        "a page that was not declared is the older layer's, at once"
++    );
++    assert_eq!(said(&control, &coming).waits, 0);
++    let address = mapping.address();
++    let found = waited_for(&control, (&coming, &incoming), 3, || read(&address, 3));
++    assert_eq!(found, BYTE);
++    waited_for(&control, (&coming, &incoming), 9, || address.write(9, 0x11));
++    assert_eq!(here(9), 0x11);
++    assert!(!incoming.finish_declared().unwrap(), "page 4 is missing");
++    assert_eq!(pages(&incoming.lacks().unwrap()), vec![(4, 1)]);
++    incoming.write(4 * PAGE, &stamped(4, BYTE)).unwrap();
++    assert!(incoming.finish_declared().unwrap());
++    assert_eq!(here(4), BYTE);
++    let whole = said(&control, &coming);
++    assert_eq!(
++        (whole.stage, whole.declared, whole.arrived, whole.under),
++        (Stage::Whole, Bytes(3 * PAGE), Bytes(3 * PAGE), 1)
++    );
++    assert_eq!(
++        pages(&control.written(&region.name, region.size).unwrap().unwrap()),
++        vec![(9, 1)],
++        "only what the machine wrote is its own"
++    );
++    drop(incoming);
++    removed(&control, vec![(region, mapping)]);
++    forgotten(&control, [&coming]);
++    base.forgotten(&control);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_page_that_came_is_never_written_again() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let (coming, incoming) = declared(&control, &storage, "once", &[(0, 4)]);
++    let (region, mapping) = early(&control, std::slice::from_ref(&coming), "once");
++    incoming.write(0, &stamped(0, BYTE)).unwrap();
++    assert_eq!(seen(&mapping, 0), BYTE);
++    let mut two = stamped(0, 0x01);
++    two.extend(stamped(1, BYTE));
++    incoming.write(0, &two).unwrap();
++    assert_eq!((seen(&mapping, 0), seen(&mapping, 1)), (BYTE, BYTE));
++    assert_eq!(
++        said(&control, &coming).arrived,
++        Bytes(2 * PAGE),
++        "counted once"
++    );
++    for (from, size, what) in [
++        (2 * PAGE, 100, "a part of a page"),
++        (2 * PAGE + 8, 4096, "a page that begins in another"),
++        (4 * PAGE, 4096, "a page that was not declared"),
++    ] {
++        let refused = incoming.write(from, &vec![0xee; size]).unwrap_err();
++        assert_eq!(refused.raw_os_error(), Some(libc::EINVAL), "{what}");
++    }
++    drop(incoming);
++    removed(&control, vec![(region, mapping)]);
++    forgotten(&control, [&coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_list_of_pages_is_taken_whole_or_not_at_all() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let coming = layer(&format!("lists-{}", std::process::id()));
++    control
++        .receive(&coming, Bytes(PAGES * PAGE))
++        .unwrap()
++        .unwrap();
++    let incoming = storage.incoming(&coming).unwrap().unwrap();
++    for (wrong, what) in [
++        (vec![(5, 1), (2, 1)], "out of order"),
++        (vec![(2, 3), (4, 1)], "a page twice"),
++        (vec![(2, 0)], "nothing"),
++        (vec![(PAGES, 1)], "past the end"),
++        (vec![(PAGES - 1, 2)], "over the end"),
++    ] {
++        let refused = incoming.declare(&runs(&wrong)).unwrap_err();
++        assert_eq!(refused.raw_os_error(), Some(libc::EINVAL), "{what}");
++    }
++    assert_eq!(
++        said(&control, &coming).stage,
++        Stage::Filling,
++        "none of them counts"
++    );
++    assert!(matches!(
++        control
++            .create_early(Bytes(PAGES * PAGE), std::slice::from_ref(&coming), &own())
++            .unwrap(),
++        Err(CreateFailure::LayerIncomplete(LayerIncomplete { .. }))
++    ));
++    // Every second page: more runs than the module reads at once would need twice as many pages.
++    let many: Vec<(u64, u64)> = (0..PAGES / 2).map(|half| (half * 2, 1)).collect();
++    assert_eq!(
++        incoming.declare(&runs(&many)).unwrap(),
++        Bytes(PAGES / 2 * PAGE)
++    );
++    incoming.declare(&runs(&many)).unwrap();
++    assert!(
++        incoming.declare(&runs(&many[1..])).is_err(),
++        "another list than before"
++    );
++    assert_eq!(pages(&incoming.lacks().unwrap()), many);
++    assert!(
++        matches!(
++            control
++                .create(Bytes(PAGES * PAGE), std::slice::from_ref(&coming), &own())
++                .unwrap(),
++            Err(CreateFailure::LayerIncomplete(LayerIncomplete { .. }))
++        ),
++        "the older call goes on refusing it"
++    );
++    drop(incoming);
++    forgotten(&control, [&coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_list_of_more_runs_than_are_read_at_once_is_read_to_its_end() {
++    const MANY: u64 = 4096;
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let coming = layer(&format!("long-{}", std::process::id()));
++    control
++        .receive(&coming, Bytes(MANY * PAGE))
++        .unwrap()
++        .unwrap();
++    let incoming = storage.incoming(&coming).unwrap().unwrap();
++    let many: Vec<(u64, u64)> = (0..MANY / 2).map(|half| (half * 2, 1)).collect();
++    assert_eq!(
++        incoming.declare(&runs(&many)).unwrap(),
++        Bytes(MANY / 2 * PAGE)
++    );
++    assert_eq!(pages(&incoming.lacks().unwrap()), many);
++    drop(incoming);
++    forgotten(&control, [&coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn who_hands_a_layer_in_is_told_what_is_waited_for() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let (coming, incoming) = declared(&control, &storage, "asked", &[(0, PAGES)]);
++    let (region, mapping) = early(&control, std::slice::from_ref(&coming), "asked");
++    let began = Instant::now();
++    assert_eq!(
++        incoming.wanted(8, Duration::from_millis(100)).unwrap(),
++        vec![]
++    );
++    assert!(
++        began.elapsed() >= Duration::from_millis(90),
++        "it waited to be asked"
++    );
++    let address = mapping.address();
++    std::thread::scope(|scope| {
++        let one = scope.spawn(|| read(&address, 7));
++        let first = incoming.wanted(8, Duration::from_secs(10)).unwrap();
++        assert_eq!(first, vec![Bytes(7 * PAGE)]);
++        let other = scope.spawn(|| read(&address, 50));
++        assert_eq!(
++            incoming.wanted(8, Duration::from_secs(10)).unwrap(),
++            vec![Bytes(50 * PAGE)],
++            "each is told once"
++        );
++        drop(incoming);
++        let next = storage.incoming(&coming).unwrap().unwrap();
++        next.declare(&runs(&[(0, PAGES)])).unwrap();
++        assert_eq!(
++            next.wanted(8, Duration::ZERO).unwrap(),
++            vec![Bytes(7 * PAGE), Bytes(50 * PAGE)],
++            "the next to hand it in is told of both"
++        );
++        for page in [7, 50] {
++            next.write(page * PAGE, &stamped(page, BYTE)).unwrap();
++        }
++        assert_eq!((one.join().unwrap(), other.join().unwrap()), (BYTE, BYTE));
++    });
++    let used = pages(&control.used(&coming).unwrap().unwrap());
++    assert_eq!(
++        used,
++        vec![(7, 1), (50, 1)],
++        "what the machine needed is remembered"
++    );
++    removed(&control, vec![(region, mapping)]);
++    forgotten(&control, [&coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn regions_over_a_layer_coming_in_are_frozen_and_share_what_comes() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let (coming, incoming) = declared(&control, &storage, "shared", &[(0, PAGES)]);
++    let (region, mapping) = early(&control, std::slice::from_ref(&coming), "shared");
++    incoming.write(PAGE, &stamped(1, BYTE)).unwrap();
++    mapping.write(1, 0x22);
++    let first = mapping.address();
++    let under = std::thread::scope(|scope| {
++        let waiter = scope.spawn(|| read(&first, 2));
++        until_waiting(&control, &coming, 1);
++        let frozen = freeze(&control, &region);
++        let under = frozen_layer(&frozen);
++        let (fork, other) = early(&control, &[coming.clone(), under.clone()], "shared-fork");
++        assert_eq!(
++            seen(&other, 1),
++            0x22,
++            "the fork has what was written before"
++        );
++        let second = other.address();
++        let both = scope.spawn(move || read(&second, 2));
++        until_waiting(&control, &coming, 2);
++        incoming.write(2 * PAGE, &stamped(2, BYTE)).unwrap();
++        assert_eq!((waiter.join().unwrap(), both.join().unwrap()), (BYTE, BYTE));
++        assert_eq!(said(&control, &coming).under, 2);
++        assert!(matches!(
++            control.forget(&coming).unwrap(),
++            Err(ForgetFailure::LayerInUse(_))
++        ));
++        assert!(
++            control
++                .merge(
++                    &frozen.name,
++                    &[coming.clone(), under.clone()],
++                    &layer("never-merged")
++                )
++                .is_err(),
++            "nothing is merged before all of it is there"
++        );
++        removed(&control, vec![(fork, other)]);
++        under
++    });
++    drop(incoming);
++    removed(&control, vec![(region, mapping)]);
++    forgotten(&control, [&under, &coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_layer_given_up_ends_the_waits_and_names_who_needed_it() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let base = Base::imported(&control, "given-up-under", PAGES);
++    let (coming, incoming) = declared(&control, &storage, "given-up", &[(0, 8)]);
++    let over = [base.layer.clone(), coming.clone()];
++    let (region, mapping) = early(&control, &over, "given-up");
++    let (spared, quiet) = early(&control, &over, "given-up-spared");
++    incoming.write(0, &stamped(0, BYTE)).unwrap();
++    let refused = incoming.give_up(GivenUp::CalledOff).unwrap_err();
++    assert_eq!(
++        refused.raw_os_error(),
++        Some(libc::EBUSY),
++        "regions are over it"
++    );
++    assert!(
++        incoming.give_up(GivenUp::TooLate).is_err(),
++        "only the module says that"
++    );
++    let address = mapping.address();
++    std::thread::scope(|scope| {
++        let asked = scope.spawn(|| asked_for(&address, 3));
++        until_waiting(&control, &coming, 1);
++        incoming.give_up(GivenUp::Damaged).unwrap();
++        assert_eq!(asked.join().unwrap(), -1, "the page will never come");
++    });
++    assert_eq!(
++        (seen(&mapping, 0), seen(&quiet, 0)),
++        (BYTE, BYTE),
++        "what is there stays"
++    );
++    assert_eq!(
++        seen(&quiet, 20),
++        base_page(20)[100],
++        "and so does the older layer"
++    );
++    let given_up = said(&control, &coming);
++    assert_eq!(given_up.stage, Stage::GivenUp(GivenUp::Damaged));
++    assert_eq!(
++        given_up.met.len(),
++        1,
++        "one region needed what won't come: {:?}",
++        given_up.met
++    );
++    assert_eq!(given_up.met[0].0, region.name);
++    assert!(
++        control
++            .all_arriving()
++            .unwrap()
++            .iter()
++            .any(|one| one.layer == coming)
++    );
++    assert_eq!(
++        incoming
++            .write(PAGE, &stamped(1, BYTE))
++            .unwrap_err()
++            .raw_os_error(),
++        Some(libc::EIO)
++    );
++    assert_eq!(
++        control
++            .create_early(Bytes(PAGES * PAGE), &over, &own())
++            .unwrap(),
++        Err(CreateFailure::LayerFailed(LayerFailed {
++            layer: coming.clone()
++        }))
++    );
++    drop(incoming);
++    removed(&control, vec![(region, mapping), (spared, quiet)]);
++    forgotten(&control, [&coming]);
++    base.forgotten(&control);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_hand_in_that_nobody_needs_is_called_off() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let (coming, incoming) = declared(&control, &storage, "called-off", &[(0, 8)]);
++    incoming.write(0, &stamped(0, BYTE)).unwrap();
++    incoming.give_up(GivenUp::CalledOff).unwrap();
++    assert_eq!(
++        said(&control, &coming).stage,
++        Stage::GivenUp(GivenUp::CalledOff)
++    );
++    drop(incoming);
++    forgotten(&control, [&coming]);
++}
++
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_region_is_not_read_for_the_caller_while_a_page_of_it_is_late() {
++    let control = crate::common::open().unwrap();
++    let storage = Storage::open().unwrap();
++    let (coming, incoming) = declared(&control, &storage, "unread", &[(4, 1)]);
++    let (region, mapping) = early(&control, std::slice::from_ref(&coming), "unread");
++    let mut bytes = vec![0u8; 4 * PAGE as usize];
++    control
++        .read(&region.name, span(0, 4), &mut bytes)
++        .unwrap()
++        .unwrap();
++    assert!(control.read(&region.name, span(2, 4), &mut bytes).is_err());
++    assert_eq!(said(&control, &coming).waits, 0, "the call does not wait");
++    incoming.write(4 * PAGE, &stamped(4, BYTE)).unwrap();
++    control
++        .read(&region.name, span(2, 4), &mut bytes)
++        .unwrap()
++        .unwrap();
++    drop(incoming);
++    removed(&control, vec![(region, mapping)]);
++    forgotten(&control, [&coming]);
++}
+diff --git a/worker/kernel/tests/memory/main.rs b/worker/kernel/tests/memory/main.rs
+index a29672a62905..606901fb6462 100644
+--- a/worker/kernel/tests/memory/main.rs
++++ b/worker/kernel/tests/memory/main.rs
+@@ -1,6 +1,7 @@
+ #[path = "../../src/abi.rs"]
+ #[allow(dead_code, unreachable_pub)]
+ mod abi;
++mod arriving;
+ mod away;
+ mod bringing;
+ mod common;

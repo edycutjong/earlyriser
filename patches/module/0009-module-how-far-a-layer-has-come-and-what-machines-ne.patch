@@ -1,0 +1,486 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 06:29:02 +0700
+Subject: [PATCH] module: how far a layer has come, and what machines needed of
+ it
+
+ARRIVING tells where a layer that is handed in has got to: its pages, who waits
+and how long they waited, whom it could not serve, and which regions met a page
+that will never come. Asked without a name it lists the layers still arriving,
+for a worker that was started again. USED lists the pages machines needed
+meanwhile.
+---
+ worker/kernel/c/late.c         |  24 +++++++-
+ worker/kernel/c/virtax.h       |  13 +++++
+ worker/kernel/zig/Declared.zig |  37 ++++++++----
+ worker/kernel/zig/Region.zig   |   3 +
+ worker/kernel/zig/abi.zig      |  57 ++++++++++++++++++-
+ worker/kernel/zig/control.zig  | 101 +++++++++++++++++++++++++++++++++
+ worker/kernel/zig/fault.zig    |  16 +++++-
+ worker/kernel/zig/kernel.zig   |  14 +++++
+ worker/kernel/zig/runs.zig     |  19 +++++++
+ 9 files changed, 270 insertions(+), 14 deletions(-)
+
+diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
+index 25de22b86f5f..2d5526bbdcf9 100644
+--- a/worker/kernel/c/late.c
++++ b/worker/kernel/c/late.c
+@@ -41,7 +41,10 @@ struct virtax_late {
+ 	u64 longest_ns;
+ 	/* Callers that could not let go of their memory lock, and got an error. */
+ 	u64 turned_away;
+-	/* When the last page came, and when one was last refused for room or memory (ms, 0: never). */
++	/*
++	 * When the last page came, or else when they were declared, and when one
++	 * was last refused for room or memory (ms, 0: never).
++	 */
+ 	u64 page_at;
+ 	u64 refused_at;
+ 	/* Since when no handle is open; 0 while one is. */
+@@ -87,6 +90,7 @@ void *virtax_late_new(void)
+ 	INIT_LIST_HEAD(&late->waiters);
+ 	init_waitqueue_head(&late->asking);
+ 	late->filler = 1;
++	late->page_at = virtax_late_now();
+ 	return late;
+ }
+ 
+@@ -404,6 +408,24 @@ int virtax_late_wanted(void *of, struct virtax_wanted *wanted)
+ 	return 0;
+ }
+ 
++void virtax_late_tell(void *of, struct virtax_told *into)
++{
++	struct virtax_late *late = of;
++	u64 now = virtax_late_now();
++
++	spin_lock(&late->lock);
++	into->waiting = late->waiting;
++	into->waits = late->waits;
++	into->waited_ns = late->waited_ns;
++	into->longest_ns = late->longest_ns;
++	into->since_page_ms = now > late->page_at ? now - late->page_at : 0;
++	into->since_refused_ms = !late->refused_at ? U64_MAX :
++				 now > late->refused_at ? now - late->refused_at : 0;
++	into->without_filler_ms = virtax_late_without(late);
++	into->turned_away = late->turned_away;
++	spin_unlock(&late->lock);
++}
++
+ /*
+  * Around a wait, from before the fault's lock is dropped: from then on nothing
+  * of the task's holds the module, and its file may be closed while it waits.
+diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
+index 8f4d6db1cb67..1f1652e6bd65 100644
+--- a/worker/kernel/c/virtax.h
++++ b/worker/kernel/c/virtax.h
+@@ -59,6 +59,19 @@ u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most);
+ void virtax_late_turned_away(void *of);
+ void virtax_late_copied(void);
+ void virtax_late_under_a_mapping(void);
++/* As kernel.late.Told in kernel.zig. */
++struct virtax_told {
++	u64 waiting;
++	u64 waits;
++	u64 waited_ns;
++	u64 longest_ns;
++	u64 since_page_ms;
++	u64 since_refused_ms;
++	u64 without_filler_ms;
++	u64 turned_away;
++};
++
++void virtax_late_tell(void *of, struct virtax_told *into);
+ void virtax_late_enter(void);
+ void virtax_late_leave(void);
+ void virtax_late_stop(void);
+diff --git a/worker/kernel/zig/Declared.zig b/worker/kernel/zig/Declared.zig
+index 3b01e2fdbd3b..b21e9558ca18 100644
+--- a/worker/kernel/zig/Declared.zig
++++ b/worker/kernel/zig/Declared.zig
+@@ -18,6 +18,8 @@ bits: [*]u64,
+ pages: u64,
+ /// How many of them were declared.
+ count: u64,
++/// The pages a machine's fault ended at while the layer was not whole.
++used: [*]u64,
+ /// Who waits for them.
+ late: *kernel.late.Late,
+ 
+@@ -33,9 +35,33 @@ fn words(pages: u64) u64 {
+ pub fn free(declared: *Declared) void {
+     kernel.late.free(declared.late);
+     kernel.heap.free(declared.bits);
++    kernel.heap.free(declared.used);
+     kernel.heap.free(declared);
+ }
+ 
++fn make(pages: u64) ?*Declared {
++    const late = kernel.late.new() orelse return null;
++    if (kernel.heap.words(words(pages))) |bits| {
++        if (kernel.heap.words(words(pages))) |used| {
++            if (kernel.heap.make(Declared)) |declared| {
++                declared.* = .{ .bits = bits, .pages = pages, .count = 0, .used = used, .late = late };
++                return declared;
++            }
++            kernel.heap.free(used);
++        }
++        kernel.heap.free(bits);
++    }
++    kernel.late.free(late);
++    return null;
++}
++
++pub fn use(declared: *Declared, index: u64) void {
++    if (index >= declared.pages) return;
++    const bit = @as(u64, 1) << @intCast(index % 64);
++    if (@atomicLoad(u64, &declared.used[index / 64], .monotonic) & bit != 0) return;
++    _ = @atomicRmw(u64, &declared.used[index / 64], .Or, bit, .monotonic);
++}
++
+ /// The list as the caller gives it, `count` runs at `from`, for a layer of
+ /// `pages`: whole pages, in order, none empty, none twice, none past the end.
+ /// With no lock held, since the copies may fault.
+@@ -43,16 +69,7 @@ pub fn read(from: u64, count: u64, pages: u64, answer: *c_int) ?*Declared {
+     answer.* = -E.INVAL;
+     if (count > pages) return null;
+     answer.* = -E.NOMEM;
+-    const late = kernel.late.new() orelse return null;
+-    const declared = kernel.heap.make(Declared) orelse {
+-        kernel.late.free(late);
+-        return null;
+-    };
+-    declared.* = .{ .bits = kernel.heap.words(words(pages)) orelse {
+-        kernel.late.free(late);
+-        kernel.heap.free(declared);
+-        return null;
+-    }, .pages = pages, .count = 0, .late = late };
++    const declared = make(pages) orelse return null;
+     answer.* = declared.fill(from, count);
+     if (answer.* == 0) return declared;
+     declared.free();
+diff --git a/worker/kernel/zig/Region.zig b/worker/kernel/zig/Region.zig
+index bf7fd48cd282..b0219af75c6c 100644
+--- a/worker/kernel/zig/Region.zig
++++ b/worker/kernel/zig/Region.zig
+@@ -18,6 +18,8 @@ words: u64,
+ table: *kernel.Buckets,
+ memory: ?*Memory,
+ pins: u32,
++/// Its faults that needed a page that will never come.
++met: u64,
+ at: u64,
+ next: ?*Region,
+ sibling: ?*Region,
+@@ -68,6 +70,7 @@ pub fn create(under: []const *Layer, name: abi.Name, pages: u64, early: bool) er
+         .table = table,
+         .memory = null,
+         .pins = 0,
++        .met = 0,
+         .at = 0,
+         .next = all,
+         .sibling = null,
+diff --git a/worker/kernel/zig/abi.zig b/worker/kernel/zig/abi.zig
+index ef2c00c376ec..7e599d3a6d39 100644
+--- a/worker/kernel/zig/abi.zig
++++ b/worker/kernel/zig/abi.zig
+@@ -224,6 +224,59 @@ pub const Fail = extern struct {
+     reserved: u32,
+ };
+ 
++/// Where a layer that is handed in has got to. `state` as `State`; the times
++/// are in milliseconds, `maxInt` where there is none. `met`: the regions that
++/// needed a page that will never come, and how often. `declared_runs`: the
++/// pages that will be in it; those that are, `Holds` lists.
++///
++/// Without a layer's name it is the one numbered `at` of all that were declared
++/// and are not whole; `no_such_layer` once there are no more.
++pub const Arriving = extern struct {
++    layer: Name,
++    at: u64,
++    total: u64,
++    declared: u64,
++    arrived: u64,
++    held: u64,
++    away: u64,
++    waiting: u64,
++    waits: u64,
++    waited_ns: u64,
++    longest_ns: u64,
++    since_page_ms: u64,
++    since_refused_ms: u64,
++    without_filler_ms: u64,
++    turned_away: u64,
++    under: u64,
++    met: u64,
++    met_capacity: u64,
++    met_count: u64,
++    declared_runs: u64,
++    declared_capacity: u64,
++    declared_count: u64,
++    state: State,
++    reason: Reason,
++    failure: Failure,
++    reserved: u32,
++};
++
++pub const State = enum(u32) { filling = 0, known = 1, whole = 2, failed = 3 };
++
++pub const Met = extern struct {
++    region: Name,
++    faults: u64,
++};
++
++/// The pages of a layer that machines needed while it was being handed in.
++pub const Used = extern struct {
++    layer: Name,
++    runs: u64,
++    capacity: u64,
++    count: u64,
++    failure: Failure,
++    reserved: u32,
++};
++
+ pub const Take = extern struct {
+     memory: Name,
+     size: u64,
+@@ -260,6 +313,8 @@ pub const control = struct {
+     pub const regions = readWrite(16, Regions);
+     /// As `create`, but a layer may be one that is still being handed in.
+     pub const create_early = readWrite(17, Create);
++    pub const arriving = readWrite(18, Arriving);
++    pub const used = readWrite(19, Used);
+ };
+ 
+ pub const memory = struct {
+@@ -278,7 +333,7 @@ pub const storage = struct {
+ };
+ 
+ comptime {
+-    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, Open, Runs, Wanted, Fail, Take }) |T| {
++    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, Open, Runs, Wanted, Fail, Arriving, Used, Take }) |T| {
+         if (@sizeOf(T) >= 1 << 14) @compileError("an ioctl argument must stay under 16 KiB");
+     }
+ }
+diff --git a/worker/kernel/zig/control.zig b/worker/kernel/zig/control.zig
+index d35106fffc02..96457bc63255 100644
+--- a/worker/kernel/zig/control.zig
++++ b/worker/kernel/zig/control.zig
+@@ -215,6 +215,105 @@ fn holdsLayer(argument: *abi.Holds) c_int {
+     return runs.ofLayer(layer, argument.runs, argument.capacity, &argument.count);
+ }
+ 
++/// The layer `arriving` asks about. Under the module's lock.
++fn asked(argument: *const abi.Arriving) ?*Layer {
++    if (argument.layer[0] != 0) return Layer.find(&argument.layer);
++    var at = Layer.all;
++    var before: u64 = 0;
++    while (at) |layer| : (at = layer.next) {
++        if (layer.known() == null or layer.isWhole()) continue;
++        if (before == argument.at) return layer;
++        before += 1;
++    }
++    return null;
++}
++
++/// Where a layer has got to. What it counts is taken under the module's lock,
++/// and copied to the caller, which may fault on a region's mapping, once that
++/// is released.
++fn arrivingLayer(argument: *abi.Arriving) c_int {
++    kernel.lock.hold();
++    const layer = asked(argument) orelse {
++        kernel.lock.release();
++        return failed(argument, .no_such_layer);
++    };
++    layer.hold();
++    const most = if (argument.met_capacity == 0) 0 else layer.under;
++    const met: ?[*]abi.Met = if (most == 0) null else kernel.heap.many(abi.Met, most) orelse {
++        kernel.lock.release();
++        layer.put();
++        return -E.NOMEM;
++    };
++    argument.met_count = 0;
++    if (met) |into| {
++        var at = Region.all;
++        while (at) |region| : (at = region.next) {
++            const faults = @atomicLoad(u64, &region.met, .monotonic);
++            if (faults == 0 or argument.met_count == most) continue;
++            for (region.chain.layers[0..region.chain.depth]) |under| {
++                if (under != layer) continue;
++                into[argument.met_count] = .{ .region = region.name, .faults = faults };
++                argument.met_count += 1;
++                break;
++            }
++        }
++    }
++    argument.layer = layer.name;
++    argument.under = layer.under;
++    argument.reason = layer.whyFailed();
++    kernel.lock.release();
++    defer layer.put();
++    defer if (met) |made| kernel.heap.free(made);
++
++    argument.total = layer.pages;
++    argument.declared = 0;
++    argument.arrived = @atomicLoad(u64, &layer.arrived, .acquire);
++    argument.state = if (layer.isWhole()) .whole else if (argument.reason != .none) .failed else .filling;
++    kernel.store.counts(layer.store, &argument.held, &argument.away);
++    var told = std.mem.zeroes(kernel.late.Told);
++    if (layer.known()) |declared| {
++        argument.declared = declared.count;
++        if (argument.state == .filling) argument.state = .known;
++        kernel.late.tell(declared.late, &told);
++    }
++    argument.waiting = told.waiting;
++    argument.waits = told.waits;
++    argument.waited_ns = told.waited_ns;
++    argument.longest_ns = told.longest_ns;
++    argument.since_page_ms = told.since_page_ms;
++    argument.since_refused_ms = told.since_refused_ms;
++    argument.without_filler_ms = told.without_filler_ms;
++    argument.turned_away = told.turned_away;
++    argument.failure = .none;
++
++    const many = @min(argument.met_count, argument.met_capacity);
++    if (many != 0 and kernel.heap.copyToUser(argument.met, met.?, many * @sizeOf(abi.Met)) != 0) return -E.FAULT;
++    argument.declared_count = 0;
++    if (argument.declared_capacity != 0) {
++        if (layer.known()) |declared| {
++            const answer = runs.ofBits(declared.bits, declared.pages, argument.declared_runs, argument.declared_capacity, &argument.declared_count);
++            if (answer != 0) return answer;
++        }
++    }
++    return if (many < argument.met_count) -E.NOSPC else 0;
++}
++
++/// The pages machines needed of a layer while it was being handed in.
++fn usedPages(argument: *abi.Used) c_int {
++    kernel.lock.hold();
++    const layer = Layer.find(&argument.layer) orelse {
++        kernel.lock.release();
++        return failed(argument, .no_such_layer);
++    };
++    layer.hold();
++    kernel.lock.release();
++    defer layer.put();
++    argument.failure = .none;
++    argument.count = 0;
++    const declared = layer.known() orelse return 0;
++    return runs.ofBits(declared.used, declared.pages, argument.runs, argument.capacity, &argument.count);
++}
++
+ fn removeRegion(argument: *abi.Remove) c_int {
+     const region = Region.find(&argument.region) orelse return failed(argument, .no_such_region);
+     if (region.memory) |memory| {
+@@ -293,6 +392,8 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
+     if (command == abi.control.write) return writePages(@ptrCast(@alignCast(argument)));
+     if (command == abi.control.written) return writtenPages(@ptrCast(@alignCast(argument)));
+     if (command == abi.control.holds) return holdsLayer(@ptrCast(@alignCast(argument)));
++    if (command == abi.control.arriving) return arrivingLayer(@ptrCast(@alignCast(argument)));
++    if (command == abi.control.used) return usedPages(@ptrCast(@alignCast(argument)));
+     if (command == abi.control.regions) return listRegions(@ptrCast(@alignCast(argument)));
+     kernel.lock.hold();
+     const answer = switch (command) {
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index 2d38c9a7080b..965096840e07 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -124,16 +124,28 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+     const caller = kernel.late.caller(fault, &state, &most);
+     const works = current == null and (caller == .works_first or caller == .works_again);
+     const found = chain.find(index) orelse return if (works) .{ .answer = -E.IO } else null;
+-    if (!found.late) return if (works and found.level + 1 != chain.depth) .{ .answer = -E.IO } else null;
++    if (!found.late) {
++        if (!found.layer.isWhole()) {
++            if (found.layer.known()) |declared| if (caller != .looks_in) declared.use(index);
++        }
++        return if (works and found.level + 1 != chain.depth) .{ .answer = -E.IO } else null;
++    }
+     const layer = found.layer;
+     const declared = layer.known() orelse return .{ .answer = -E.IO };
++    if (caller != .looks_in) declared.use(index);
+     if (current != null) {
+         // page_mkwrite: as for room below, the access faults again through ->fault.
+         kernel.late.underMapping();
+         region.zap(index, 1);
+         return .{ .answer = @intCast(kernel.fault.nopage()) };
+     }
+-    if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
++    if (caller == .looks_in) return .{ .answer = -E.IO };
++    if (layer.whyFailed() != .none) {
++        // The machine can't go on, and the error alone doesn't end it: KVM
++        // keeps some of them to itself. Whoever runs it finds it by this.
++        _ = @atomicRmw(u64, &region.met, .Add, 1, .monotonic);
++        return .{ .answer = -E.IO };
++    }
+     return switch (caller) {
+         .waits, .works_first => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
+         .comes_back => .{ .answer = @intCast(kernel.fault.retry()) },
+diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
+index fc7d69f3d88c..7f68b098109f 100644
+--- a/worker/kernel/zig/kernel.zig
++++ b/worker/kernel/zig/kernel.zig
+@@ -237,6 +237,7 @@ pub const late = struct {
+     extern fn virtax_late_turned_away(of: *Late) void;
+     extern fn virtax_late_copied() void;
+     extern fn virtax_late_under_a_mapping() void;
++    extern fn virtax_late_tell(of: *Late, into: *Told) void;
+     extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
+     pub const new = virtax_late_new;
+     pub const free = virtax_late_free;
+@@ -248,6 +249,19 @@ pub const late = struct {
+     pub const wake = virtax_late_wake;
+     pub const wanted = virtax_late_wanted;
+     pub const wait = virtax_late_wait;
++    pub const tell = virtax_late_tell;
++
++    /// struct virtax_told, as virtax.h has it.
++    pub const Told = extern struct {
++        waiting: u64,
++        waits: u64,
++        waited_ns: u64,
++        longest_ns: u64,
++        since_page_ms: u64,
++        since_refused_ms: u64,
++        without_filler_ms: u64,
++        turned_away: u64,
++    };
+     pub const enter = virtax_late_enter;
+     pub const leave = virtax_late_leave;
+     pub const turnedAway = virtax_late_turned_away;
+diff --git a/worker/kernel/zig/runs.zig b/worker/kernel/zig/runs.zig
+index ea3e5ddcf36c..7f1e4eae2a58 100644
+--- a/worker/kernel/zig/runs.zig
++++ b/worker/kernel/zig/runs.zig
+@@ -1,5 +1,6 @@
+ const abi = @import("abi.zig");
+ const kernel = @import("kernel.zig");
++const Declared = @import("Declared.zig");
+ const Layer = @import("Layer.zig");
+ 
+ const E = kernel.E;
+@@ -78,6 +79,24 @@ pub const Writer = struct {
+     }
+ };
+ 
++/// The runs of the bits set of the first `pages`; with no lock held.
++pub fn ofBits(bits: [*]const u64, pages: u64, to: u64, capacity: u64, count: *u64) c_int {
++    var few: [Writer.few]abi.Pages = undefined;
++    const many = kernel.heap.many(abi.Pages, Writer.gathered);
++    defer if (many) |made| kernel.heap.free(made);
++    var writer: Writer = .{ .to = to, .capacity = capacity, .held = if (many) |made| made[0..Writer.gathered] else &few };
++    var failed: c_int = 0;
++    var index: u64 = 0;
++    while (failed == 0 and Declared.nextBit(bits, pages, &index)) : (index += 1) {
++        writer.add(index, 1);
++        failed = writer.drain();
++        if (index % 1024 == 0) kernel.page.resched();
++    }
++    if (failed == 0) failed = writer.finish();
++    count.* = writer.count;
++    return failed;
++}
++
+ /// The runs of pages `layer` holds; with no lock held and the layer held.
+ /// What the writer gathers is on the heap (2 KiB would be too much for a
+ /// stack frame), or, when the heap has no room for it, a few runs on the

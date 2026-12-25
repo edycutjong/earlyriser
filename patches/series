@@ -1,1 +1,12 @@
 # One patch a line, applied from top to bottom.
+module/0001-module-load-a-page-s-entry-once-in-a-look.patch
+module/0002-module-say-which-pages-a-layer-will-have-before-they.patch
+worker/0003-worker-the-module-s-interface-is-number-3.patch
+module/0004-module-a-page-of-a-declared-layer-is-written-once.patch
+module/0005-module-looking-for-a-page-has-a-third-answer-late.patch
+module/0006-module-a-place-to-wait-for-a-late-page-and-to-ask-wh.patch
+module/0007-module-a-region-may-be-made-over-layers-still-arrivi.patch
+module/0008-module-a-kernel-worker-is-not-served-a-page-while-a-.patch
+module/0009-module-how-far-a-layer-has-come-and-what-machines-ne.patch
+worker/0010-worker-the-module-s-calls-for-a-layer-that-is-still-.patch
+worker/0011-worker-tests-of-regions-over-layers-that-are-still-c.patch
