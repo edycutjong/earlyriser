@@ -3,13 +3,14 @@
 # nothing to say about our change while the checker runs on it, and then that both do speak up about a mistake made on
 # purpose, the one for KASAN in the module's Zig.
 #
-# Lockdep has two things to say about virtax as it was released, without our change, and is off after the first. Both
-# are about put-away. To hear what it says about the rest, this run differs from the module as it ships in two ways:
+# Lockdep has two things to say about virtax as it was released, without our change, and is off after the first. To
+# hear what it says about the rest, this run differs from the module as it ships in two ways:
 #   - put-away takes one page's lock in every region that has the page. debug/put-away-nests.patch tells lockdep that
 #     only the holder of the module's own lock does that. It changes no code on a kernel without lockdep.
-#   - put-away writes to its file with a page's lock held, while a direct write to another file takes that lock in a
-#     page fault. Lockdep has one class for all files of one kind of file system, so the file has one of its own here.
-#     That hides the order from this run; it doesn't remove it from virtax.
+#   - virtax writes to put-away's file, and looks into layers' files, with a page's lock held, while a direct write to
+#     another file takes that lock in a page fault. Lockdep has one class for all files of one kind of file system, so
+#     the module's files are on one here that nothing else uses. That hides the order from this run; it doesn't remove
+#     it from virtax.
 #
 # usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]
 #        (after tools/source.sh, on that kernel)
@@ -52,14 +53,16 @@ git -C "$other/virtax" apply "$nests"
 EARLYRISER_WORK=$other "$root/tools/build-module.sh" | tee "$into/built.txt"
 cp "$other/out/virtax_host.ko" "$into/virtax_host.ko"
 
-files=/var/tmp/earlyriser-checker/put-away
-sudo mkdir -p "$files"
-! mountpoint -q "$files" || sudo umount "$files"
-rm -f "$work/put-away.img"
-truncate -s 3G "$work/put-away.img"
-mkfs.vfat -F 32 "$work/put-away.img" >/dev/null
-sudo mount -o loop "$work/put-away.img" "$files"
-trap 'sudo umount "$files" || true; rm -f "$work/put-away.img"' EXIT
+files=/var/tmp/earlyriser-checker image=$work/files.img
+sudo mkdir -p "$files" "$work/direct"
+for old in "$files/direct" "$files"; do ! mountpoint -q "$old" || sudo umount "$old"; done
+rm -f "$image"
+truncate -s 4G "$image"
+mkfs.ext2 -q "$image"
+sudo mount -t ext2 -o loop "$image" "$files"
+sudo mkdir "$files/direct"
+sudo mount --bind "$work/direct" "$files/direct"
+trap 'sudo umount "$files/direct" "$files" || true; rm -f "$image"' EXIT
 
 clean late-paths
 clean kill --stuck 300

@@ -14,7 +14,7 @@ it came from. The checker speaks to the module through its devices. It needs no 
 | `run shared` | Several machines bring the same page of a shared layer back at the same moment; `--early` for a layer that is still coming in |
 | `planted.sh` | The checker on modules with a mistake made on purpose (`planted/`): it has to find each, and again from the seed |
 | `lookups.sh` | Finds every place in the module that asks a layer's store itself, and fails when one is not on its list with a reason |
-| `debug-kernel.sh` | The checker on a kernel with KASAN and lockdep, which also have to report a mistake each (`planted/debug/`). Lockdep has two things to say about put-away in virtax as it was released; the script says how it keeps them out of the way, and what that hides |
+| `debug-kernel.sh` | The checker on a kernel with KASAN and lockdep, which also have to report a mistake each (`planted/debug/`). Lockdep has two things to say about virtax as it was released; the script says how it keeps them out of the way, and what that hides |
 | `their-tests.sh` | virtax's own suite for its module |
 | `our-tests.sh` | The tests our patches add to that suite |
 

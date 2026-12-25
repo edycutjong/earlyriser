@@ -206,7 +206,7 @@ pub fn late_paths(control: &Control, directory: &str) {
         .create(true)
         .truncate(true)
         .custom_flags(libc::O_DIRECT)
-        .open(format!("{directory}/disk"))
+        .open(format!("{directory}/direct/disk"))
         .unwrap_or_else(|error| wrong(&format!("the file for the disk: {error}")));
     let below = whole(control, "late-below", PAGES);
     let arrival = Arrival::new(control, "late-arriving");

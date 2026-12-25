@@ -113,13 +113,29 @@ impl Page {
     }
 }
 
-/// The first word that none of the pages allows, if there is one. While a page is being written, each word is from
-/// one of the writes that began before the look ended, and not before the last one that was done when it began.
+/// Whether each byte of the word is from one of the pages. A processor's own loads and stores move a word at once. A
+/// copy in a system call need not: when it finds the page unmapped, arm64 tries one byte, and goes on from the second
+/// in another copy. `torn/torn.c` shows it on memory that no module has anything to do with.
+fn halves(allowed: &[Page], part: usize, page: usize, at: usize, found: u64) -> bool {
+    let from = |byte: u32| {
+        allowed.iter().flat_map(|page| [page.0[part].a, page.0[part].b]).any(|write| {
+            let right = word(write, page, at);
+            (right ^ found) >> (8 * byte) & 0xff == 0
+        })
+    };
+    (0..8).all(from)
+}
+
+/// The first word that has a byte none of the pages allows, if there is one. While a page is being written, each word is
+/// from one of the writes that began before the look ended, and not before the last one that was done when it began, or
+/// its bytes are.
 pub fn differs(found: &[u64; WORDS], page: usize, allowed: &[Page]) -> Option<usize> {
     for part in 0..PARTS {
         let words = &found[part * PART_WORDS..(part + 1) * PART_WORDS];
         for (at, found) in words.iter().enumerate() {
-            if !allowed.iter().any(|allowed| allowed.0[part].allows(page, at, *found)) {
+            if !allowed.iter().any(|allowed| allowed.0[part].allows(page, at, *found))
+                && !halves(allowed, part, page, at, *found)
+            {
                 return Some(part * PART_WORDS + at);
             }
         }
@@ -203,6 +219,19 @@ mod tests {
         assert_eq!(differs(&found, 3, &[after]), Some(PART_WORDS + 50));
         assert_eq!(differs(&found, 3, &[before]), Some(PART_WORDS));
         assert_eq!(differs(&made(3, [8; 4]), 3, &[before, after]), Some(0), "the write was to one part");
+    }
+
+    #[test]
+    fn a_word_may_come_in_halves_but_every_byte_is_from_before_or_after() {
+        let (before, after) = (Page::of(NOTHING), Page::of(7));
+        let mut found = made(3, [0; 4]);
+        found[40] = word(7, 3, 40) & !0xff;
+        assert_ne!(word(7, 3, 40) & 0xff, 0);
+        assert_eq!(differs(&found, 3, &[before, after]), None, "the first byte from before, the rest from after");
+        assert_eq!(differs(&found, 3, &[before]), Some(40));
+        assert_eq!(differs(&found, 3, &[after]), Some(0));
+        found[40] ^= 0x0100;
+        assert_eq!(differs(&found, 3, &[before, after]), Some(40), "a byte from neither");
     }
 
     #[test]

@@ -169,9 +169,11 @@ fn main() {
     // Some of the cases of `kill` wait for minutes, on purpose.
     report::watch(Duration::from_secs(if what == "kill" { options.stuck.max(300) } else { options.stuck }));
     let _alone = alone();
-    // Put-away has a directory of its own: debug-kernel.sh mounts another file system there.
-    std::fs::create_dir_all(format!("{}/put-away", options.directory))
-        .unwrap_or_else(|error| wrong(&format!("{}: {error}", options.directory)));
+    // The file for direct reads and writes has a directory of its own: debug-kernel.sh mounts another file system there.
+    for of in ["put-away", "direct"] {
+        std::fs::create_dir_all(format!("{}/{of}", options.directory))
+            .unwrap_or_else(|error| wrong(&format!("{}: {error}", options.directory)));
+    }
     // The file that pages are put away into; it has holes until they are.
     std::fs::File::create(format!("{}/put-away/pages", options.directory))
         .and_then(|file| file.set_len(1 << 30))

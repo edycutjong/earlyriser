@@ -316,7 +316,7 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
         .create(true)
         .truncate(false)
         .custom_flags(libc::O_DIRECT)
-        .open(format!("{}/disk", asked.directory))
+        .open(format!("{}/direct/disk", asked.directory))
         .unwrap_or_else(|error| wrong(&format!("the file for the disk: {error}")));
 
     let mut fills = Vec::new();
