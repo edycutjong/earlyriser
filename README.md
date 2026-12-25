@@ -21,7 +21,7 @@ arm64. On x86-64 one of them fails now and then, with the change and without.
 
 | Folder | What is in it |
 |---|---|
-| `patches/` | the change to virtax 0.1.20, one step a patch |
+| `patches/` | the change to virtax 0.1.21, one step a patch |
 | `bench/` | `order.sh`: the storage server against the real module, what is read when and what a disk does while memory is late |
 | `install/` | `off-is-stock.sh`: with the setting off, the worker gives virtax's own orders |
 | `checker/` | what tries to get a wrong byte out of the module, and the tests |
@@ -34,7 +34,7 @@ On an Ubuntu 26.04 machine you can lose (a mistake in a kernel module takes the 
 
 ```bash
 tools/toolchain.sh          # packages, kernel headers, Rust, Zig
-tools/source.sh             # virtax 0.1.20 with the patches applied; --stock leaves them out
+tools/source.sh             # virtax 0.1.21 with the patches applied; --stock leaves them out
 tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/out
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
 checker/our-tests.sh        # the tests of the module that the patches add

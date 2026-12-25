@@ -1,11 +1,11 @@
 # The virtax this repository changes. One commit, which is also a release, so that
 # what is built from source and what virtax-install puts on a server are one set.
 VIRTAX_REPOSITORY=https://github.com/boxd-sh/virtax
-VIRTAX_RELEASE=0.1.20
-VIRTAX_COMMIT=29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+VIRTAX_RELEASE=0.1.21
+VIRTAX_COMMIT=defc4b89c7bf02fb8206424f1e828d8444fabe9f
 # sha256 of the unmodified module's source as virtax's own gate names it
 # (release/module-passed), for each processor.
 MODULE_SOURCE_x86_64=5b7bd35a4814320595fe3b185d9e370b0499db61b681d5a56c6b6036241926d8
 MODULE_SOURCE_aarch64=6a0ae414987dc929a3c5bb5b2a9c85380020f0fd3e6d324cd6356ea277cc718f
 # sha256 of the release's SHA256SUMS, which names every file of it.
-VIRTAX_RELEASE_SUMS=7b16d08efc422a40333a3f13280ed03131444427ff1128edd1acc8e5b77622f9
+VIRTAX_RELEASE_SUMS=f1445eb6f4750fc387ff9350d5cee3960b3607bc5025b120f92764287325e4ec

@@ -15,10 +15,10 @@ an error to them and never its bytes.
  create mode 100644 worker/storage/tests/engine/early_module.rs
 
 diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
-index 54abc67be38a..8d9fcbf51966 100644
+index 96481250cf6b..57414b186e09 100644
 --- a/worker/storage/tests/engine.rs
 +++ b/worker/storage/tests/engine.rs
-@@ -4977,6 +4977,9 @@ mod follow;
+@@ -5034,6 +5034,9 @@ mod follow;
  #[path = "engine/early.rs"]
  mod early;
  

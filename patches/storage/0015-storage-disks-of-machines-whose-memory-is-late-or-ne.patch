@@ -17,10 +17,10 @@ last test shows what happens to a server that does not ask first.
  create mode 100644 worker/storage/tests/engine/late_memory.rs
 
 diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
-index 8d9fcbf51966..d3965f507c28 100644
+index 57414b186e09..884d1d62d55a 100644
 --- a/worker/storage/tests/engine.rs
 +++ b/worker/storage/tests/engine.rs
-@@ -4980,6 +4980,9 @@ mod early;
+@@ -5037,6 +5037,9 @@ mod early;
  #[path = "engine/early_module.rs"]
  mod early_module;
  

@@ -4,6 +4,9 @@ Runs of 25 December 2026 on the module as the patches here make it (virtax 0.1.2
 first eleven patches of `patches/series`: eight for the module, three for the Rust that speaks to it). They drive the module through its devices with test programs. **No virtax machine ran in
 any of them**, and nothing here is a measurement of speed.
 
+The patches are now for virtax 0.1.21. Its module and the module's tests are the same files as in 0.1.20 (`worker/kernel` has
+no difference between the two releases), and so are these eleven patches, so the runs weren't repeated.
+
 | | arm64 | x86-64 |
 |---|---|---|
 | Machine | a virtual machine on a laptop, 4 processors, 6 GB, no KVM | a rented server, 4 processors, 16 GB, KVM not used |
@@ -67,7 +70,7 @@ over regions it hadn't made; with `/dev` as the tests want it, it has passed eve
 
 ## A page put away can be missed by virtax as it was released
 
-virtax 0.1.20 looks up a page's entry twice. When another machine brings the page back between the two, the page is taken
+virtax 0.1.20 looks up a page's entry twice, and 0.1.21 has the same code. When another machine brings the page back between the two, the page is taken
 for one the layer doesn't have, and the machine reads the layer below. Our first patch looks once. Four machines read the
 same page of a shared layer at the same moment, up to 5 minutes a seed (`stock/`), with
 `checker/run shared --loads-only --minutes 5 --seed N`; `tools/source.sh --stock` leaves our patches out:

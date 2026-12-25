@@ -18,7 +18,7 @@ Nothing uses these yet.
  5 files changed, 232 insertions(+), 11 deletions(-)
 
 diff --git a/worker/bin/src/link.rs b/worker/bin/src/link.rs
-index aa5db3a6b413..8127a879a7fa 100644
+index 607f3b5e48fd..1db22b468080 100644
 --- a/worker/bin/src/link.rs
 +++ b/worker/bin/src/link.rs
 @@ -1,6 +1,6 @@
@@ -29,7 +29,7 @@ index aa5db3a6b413..8127a879a7fa 100644
  use std::time::{Duration, Instant};
  
  use tokio::sync::{mpsc, watch};
-@@ -56,6 +56,19 @@ pub enum Order {
+@@ -60,6 +60,19 @@ pub enum Order {
      },
      Save(MemoryLayerName),
      Bring(Vec<MemoryLayerName>),
@@ -49,8 +49,8 @@ index aa5db3a6b413..8127a879a7fa 100644
      Keep {
          point: PointId,
          state: Saved,
-@@ -142,6 +155,17 @@ pub enum Order {
-     Delete(Vec<(PoolVolumeName, u64, Option<AnyLayer>)>),
+@@ -153,6 +166,17 @@ pub enum Order {
+     },
  }
  
 +/// Runs of a machine's memory, (start, bytes). There may be thousands: said as
@@ -67,7 +67,7 @@ index aa5db3a6b413..8127a879a7fa 100644
  impl From<Order> for wire::Ordered {
      fn from(order: Order) -> Self {
          ordered_wire(order, None)
-@@ -175,6 +199,21 @@ fn ordered_wire(order: Order, trace: Option<virtax_program::TraceContext>) -> wi
+@@ -191,6 +215,21 @@ fn ordered_wire(order: Order, trace: Option<virtax_program::TraceContext>) -> wi
              Order::Bring(layers) => O::Bring(wire::OrderBring {
                  layers: layers.into_iter().map(|layer| layer.0).collect(),
              }),
@@ -89,7 +89,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              Order::Keep { point, state, seen } => O::Keep(wire::OrderKeep {
                  point: point.0,
                  state: state.0,
-@@ -297,6 +336,24 @@ impl TryFrom<wire::Ordered> for Order {
+@@ -318,6 +357,24 @@ impl TryFrom<wire::Ordered> for Order {
              },
              O::Save(save) => Order::Save(save.layer.into()),
              O::Bring(bring) => Order::Bring(bring.layers.into_iter().map(Into::into).collect()),
@@ -114,7 +114,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              O::Keep(keep) => Order::Keep {
                  point: keep.point.into(),
                  state: Saved(keep.state),
-@@ -435,6 +492,8 @@ pub struct Heard {
+@@ -465,6 +522,8 @@ pub struct Heard {
      /// The pool volumes the storage server said let go of a given-back
      /// segment's bytes when ordered: none from a server of a build before.
      pub deletes_given_back: BTreeSet<PoolVolumeName>,
@@ -123,7 +123,7 @@ index aa5db3a6b413..8127a879a7fa 100644
      /// The released volumes taken back since they were last ordered.
      pub resumed: BTreeSet<VolumeName>,
      /// The volumes taken over here that the storage server holds released
-@@ -553,6 +612,7 @@ impl Heard {
+@@ -603,6 +662,7 @@ impl Heard {
          self.lets_go = false;
          self.pinned.clear();
          self.deletes_given_back.clear();
@@ -131,7 +131,7 @@ index aa5db3a6b413..8127a879a7fa 100644
      }
  }
  
-@@ -567,6 +627,8 @@ pub enum PinnedHere {
+@@ -617,6 +677,8 @@ pub enum PinnedHere {
  }
  
  pub struct Hearing {
@@ -140,7 +140,7 @@ index aa5db3a6b413..8127a879a7fa 100644
      heard: Mutex<Heard>,
      changed: watch::Sender<u64>,
      unanswered: Mutex<Vec<Order>>,
-@@ -621,6 +683,7 @@ pub struct Disk {
+@@ -671,6 +733,7 @@ pub struct Disk {
  impl Default for Hearing {
      fn default() -> Self {
          Self {
@@ -148,7 +148,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              heard: Mutex::default(),
              changed: watch::Sender::default(),
              unanswered: Mutex::default(),
-@@ -660,6 +723,7 @@ impl Order {
+@@ -710,6 +773,7 @@ impl Order {
              | Order::Freeze { .. }
              | Order::Save(_)
              | Order::Bring(_)
@@ -156,7 +156,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              | Order::Keep { .. }
              | Order::Fetch { .. }
              | Order::Drop { .. }
-@@ -675,6 +739,7 @@ impl Order {
+@@ -726,6 +790,7 @@ impl Order {
              | Order::Pin { .. }
              | Order::Unpin { .. }
              | Order::Local
@@ -164,7 +164,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              | Order::Unfollow(_)
              | Order::KeepLog { .. }
              | Order::Delete(_) => false,
-@@ -706,6 +771,8 @@ impl Order {
+@@ -758,6 +823,8 @@ impl Order {
              Order::Freeze { .. }
              | Order::Save(_)
              | Order::Bring(_)
@@ -173,7 +173,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              | Order::Grow { .. }
              | Order::KnownStore { .. }
              | Order::Forget(_)
-@@ -719,13 +786,20 @@ impl Order {
+@@ -771,13 +838,20 @@ impl Order {
      /// started again is not carrying out, and which skips a layer whole or
      /// held already.
      fn is_given_again(&self) -> bool {
@@ -195,7 +195,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              _ => self == other,
          }
      }
-@@ -1050,6 +1124,9 @@ impl Hearing {
+@@ -1145,6 +1219,9 @@ impl Hearing {
      }
  
      fn ordered(&self, order: &Order) {
@@ -205,7 +205,7 @@ index aa5db3a6b413..8127a879a7fa 100644
          if !order.is_answered() {
              return;
          }
-@@ -1068,6 +1145,15 @@ impl Hearing {
+@@ -1163,6 +1240,15 @@ impl Hearing {
              .retain_mut(|order| !answered(order));
      }
  
@@ -221,7 +221,7 @@ index aa5db3a6b413..8127a879a7fa 100644
      /// How many conversations with the storage server have begun: what a
      /// worker gave it that is not followed by an answer, such as a disk's
      /// size, is given again once this grows.
-@@ -1203,6 +1289,8 @@ impl Link {
+@@ -1298,6 +1384,8 @@ impl Link {
              Order::Freeze { .. }
              | Order::Save(_)
              | Order::Bring(_)
@@ -230,7 +230,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              | Order::Keep { .. }
              | Order::Grow { .. }
              | Order::KnownStore { .. }
-@@ -1272,11 +1360,31 @@ async fn talk<C: Cluster>(
+@@ -1368,11 +1456,31 @@ async fn talk<C: Cluster>(
                  "the orders the storage server did not answer before the conversation broke are sent again"
              );
          }
@@ -263,7 +263,7 @@ index aa5db3a6b413..8127a879a7fa 100644
                          if order.is_answered() {
                              in_flight.retain(|(waiting, _)| !waiting.same(&order));
                              in_flight.push((order.clone(), trace.clone()));
-@@ -1881,6 +1989,15 @@ async fn hear<C: Cluster>(
+@@ -2036,6 +2144,15 @@ async fn hear<C: Cluster>(
                          );
                      });
                  }
@@ -279,7 +279,7 @@ index aa5db3a6b413..8127a879a7fa 100644
                  T::Kept(kept) => {
                      let point = PointId::from(kept.point);
                      heard.answered(|order| matches!(order, Order::Keep { point: ordered, .. } if *ordered == point));
-@@ -1927,6 +2044,7 @@ async fn hear<C: Cluster>(
+@@ -2082,6 +2199,7 @@ async fn hear<C: Cluster>(
                                          layers.retain(|layer| layer != here);
                                          layers.is_empty()
                                      }
@@ -287,7 +287,7 @@ index aa5db3a6b413..8127a879a7fa 100644
                                      _ => false,
                                  })
                              }
-@@ -2144,6 +2262,8 @@ fn change(told: wire::told::Told, node: &NodeName) -> Option<Change> {
+@@ -2308,6 +2426,8 @@ fn change(told: wire::told::Told, node: &NodeName) -> Option<Change> {
          | T::Resumed(_)
          | T::Followed(_)
          | T::Behind(_)
@@ -297,7 +297,7 @@ index aa5db3a6b413..8127a879a7fa 100644
              return None;
          }
 diff --git a/worker/bin/src/main.rs b/worker/bin/src/main.rs
-index 746e2b0da95c..0b84683d3347 100644
+index 8a94fbd7a59c..fe6f32699535 100644
 --- a/worker/bin/src/main.rs
 +++ b/worker/bin/src/main.rs
 @@ -1189,11 +1189,11 @@ async fn serve<C: cluster::Cluster>(
@@ -483,13 +483,13 @@ index ed626fd5d0da..c62bec154ccf 100644
          let memory = module::MemoryName::try_from(into)?;
          control()?.map(&region_name(region)?, &memory, Bytes(at))??;
 diff --git a/worker/bin/src/waiting.rs b/worker/bin/src/waiting.rs
-index 03bce7410797..4202cb991d9f 100644
+index c1b9de7d7c1a..fd91c5a74c9a 100644
 --- a/worker/bin/src/waiting.rs
 +++ b/worker/bin/src/waiting.rs
-@@ -9,6 +9,8 @@ use crate::names::MachineId;
- pub enum Source {
-     /// The worker cannot make the machine as the state wants it.
-     Worker,
+@@ -15,6 +15,8 @@ pub enum Source {
+     /// The machine's vmm ended as the machine started, before it ran: it is
+     /// started again later.
+     Ended,
 +    /// The machine runs while its memory still comes from the pool.
 +    Memory,
      /// A capture of the machine asked for has not gone through on this

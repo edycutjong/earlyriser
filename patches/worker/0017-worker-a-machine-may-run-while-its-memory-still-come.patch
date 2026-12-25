@@ -47,7 +47,7 @@ index 65cc37de60b3..980785535ae0 100644
      /// through a mapping of it, or "module", region by region through the
      /// host module; "module" unless given when `put_away` is set, "mapping"
 diff --git a/worker/bin/src/main.rs b/worker/bin/src/main.rs
-index 0b84683d3347..8da23f80cdbd 100644
+index fe6f32699535..f043b2c88e06 100644
 --- a/worker/bin/src/main.rs
 +++ b/worker/bin/src/main.rs
 @@ -1226,6 +1226,7 @@ async fn serve<C: cluster::Cluster>(
@@ -75,10 +75,10 @@ index c62bec154ccf..38b36fe947a8 100644
          None
      }
 diff --git a/worker/bin/src/waiting.rs b/worker/bin/src/waiting.rs
-index 4202cb991d9f..a626ecc47efd 100644
+index fd91c5a74c9a..bc3d76fac5f7 100644
 --- a/worker/bin/src/waiting.rs
 +++ b/worker/bin/src/waiting.rs
-@@ -47,6 +47,9 @@ pub enum Source {
+@@ -53,6 +53,9 @@ pub enum Source {
      /// taken here: a point's disks are frozen only while its machine is held
      /// still for it.
      PointFirst,
@@ -89,10 +89,10 @@ index 4202cb991d9f..a626ecc47efd 100644
      /// worker keeps it held still, with all of it, until it does.
      Moved,
 diff --git a/worker/bin/src/work.rs b/worker/bin/src/work.rs
-index b24c9b5209d8..1c9186891c98 100644
+index f18b5c7d89ef..2c3891ebd1bb 100644
 --- a/worker/bin/src/work.rs
 +++ b/worker/bin/src/work.rs
-@@ -246,7 +246,13 @@ const MERGE_AGAIN: Duration = Duration::from_secs(60);
+@@ -257,7 +257,13 @@ const MERGE_AGAIN: Duration = Duration::from_secs(60);
  /// half of [`MOST_LAYERS`], that is while `under` has fewer: past that they
  /// are merged too, and the point goes on naming the layers it had, which
  /// stay in the pool while it names them.
@@ -107,7 +107,7 @@ index b24c9b5209d8..1c9186891c98 100644
      let own_points_hold = under.len() < MOST_LAYERS / 2;
      let elsewhere: BTreeSet<&MemoryLayerName> = state
          .points
-@@ -263,7 +269,9 @@ fn mergeable(state: &State, id: &MachineId, under: &[MemoryLayerName]) -> Vec<Me
+@@ -274,7 +280,9 @@ fn mergeable(state: &State, id: &MachineId, under: &[MemoryLayerName]) -> Vec<Me
          )
          .collect();
      let alone = |layer: &MemoryLayerName| {
@@ -118,7 +118,7 @@ index b24c9b5209d8..1c9186891c98 100644
      };
      under
          .split(|layer| !alone(layer))
-@@ -1082,6 +1090,11 @@ struct Shared<C, P> {
+@@ -1126,6 +1134,11 @@ struct Shared<C, P> {
      untapped: Mutex<Option<virtax_network::TapName>>,
      called_off: Mutex<BTreeMap<MachineId, PointId>>,
      bringing: Mutex<BTreeMap<MemoryLayerName, Instant>>,
@@ -130,7 +130,7 @@ index b24c9b5209d8..1c9186891c98 100644
      merge_failed: Mutex<BTreeMap<MachineId, Instant>>,
      receiving: tokio::sync::Mutex<BTreeMap<MachineId, Receiving>>,
      /// When this worker's view showed each machine whose last came straight
-@@ -2886,6 +2899,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+@@ -3022,6 +3035,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                  untapped: Mutex::default(),
                  called_off: Mutex::default(),
                  bringing: Mutex::default(),
@@ -140,7 +140,7 @@ index b24c9b5209d8..1c9186891c98 100644
                  merge_failed: Mutex::default(),
                  receiving: tokio::sync::Mutex::default(),
                  arrivals: Mutex::default(),
-@@ -2976,6 +2992,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+@@ -3113,6 +3129,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
      #[must_use]
      /// How many layers a region of a machine's memory may have before it is
      /// made shorter.
@@ -159,7 +159,7 @@ index b24c9b5209d8..1c9186891c98 100644
      pub fn with_longest(mut self, longest: usize) -> Self {
          self.shared_mut().longest = longest;
          self
-@@ -3165,6 +3193,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+@@ -3302,6 +3330,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
              .asked
              .take()
              .map(|asked| self.answer_calls(asked, stop.clone()));
@@ -167,7 +167,7 @@ index b24c9b5209d8..1c9186891c98 100644
          let mut changes = self.shared.parts.cluster.changes();
          let mut ticked = true;
          loop {
-@@ -5787,10 +5816,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+@@ -6056,10 +6085,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                      }));
                  }
                  let unanswered = heard.unanswered(&of);
@@ -184,7 +184,7 @@ index b24c9b5209d8..1c9186891c98 100644
                      true => self.silences.saving,
                      false => self.silences.any,
                  };
-@@ -7259,9 +7290,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+@@ -7528,9 +7559,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                  .parts
                  .link
                  .heard
@@ -199,7 +199,7 @@ index b24c9b5209d8..1c9186891c98 100644
                  .is_empty()
      }
  }
-@@ -7846,6 +7879,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8166,6 +8199,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if wanted.moving.is_none() || waiting_point(&self.parts.cluster.state(), id).is_none() {
              waiting::over(id, waiting::Source::PointFirst);
          }
@@ -209,7 +209,7 @@ index b24c9b5209d8..1c9186891c98 100644
          if wanted.wanted == Phase::Stopped && !self.holds_volumes_for(id) {
              self.arriving(id, false);
          }
-@@ -7864,6 +7900,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8184,6 +8220,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if !behind.is_empty() && self.running.is_some() {
              return self.stop_behind(id, &behind).await;
          }
@@ -222,7 +222,7 @@ index b24c9b5209d8..1c9186891c98 100644
          let local = self.running.as_ref().map(|running| running.phase);
          if local == Some(Phase::Running) && wanted.on.as_ref() == Some(&self.node()) {
              self.resume_held(id).await;
-@@ -8129,6 +8171,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8469,6 +8511,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                      );
                      return Ok(());
                  }
@@ -241,7 +241,7 @@ index b24c9b5209d8..1c9186891c98 100644
                  let span = machine_span(
                      virtax_program::telemetry::metrics::spans::MACHINE_MOVE,
                      None,
-@@ -8197,7 +8251,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8538,7 +8592,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
              .regions
              .iter()
              .filter(|region| region.under.len() + 1 > self.longest)
@@ -253,7 +253,7 @@ index b24c9b5209d8..1c9186891c98 100644
              .find(|(_, run)| !run.is_empty())
          else {
              return Ok(());
-@@ -9271,14 +9328,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9668,14 +9725,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                  }]
              }
          };
@@ -281,7 +281,7 @@ index b24c9b5209d8..1c9186891c98 100644
              Ok(held) => Ok(held),
              Err(error) => {
                  durable::Window::ends(window);
-@@ -9397,6 +9465,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9794,6 +9862,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          wanted: &Machine,
          regions: &[Region],
          keeping: durable::Keeping,
@@ -289,7 +289,7 @@ index b24c9b5209d8..1c9186891c98 100644
      ) -> anyhow::Result<HeldMachine> {
          lock(&self.held).0.entry(id.clone()).or_default().volumes = wanted
              .disks
-@@ -9407,10 +9476,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9804,10 +9873,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let memory = memory_name(id);
          for region in regions {
              let own = MemoryLayerName::from(fresh(&id.0));
@@ -305,7 +305,7 @@ index b24c9b5209d8..1c9186891c98 100644
              lock(&self.held)
                  .0
                  .entry(id.clone())
-@@ -11420,6 +11490,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -11970,6 +12040,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          }
          if matches!(leaving, Leaving::Leaves) {
              waiting::forget(id);
@@ -313,7 +313,7 @@ index b24c9b5209d8..1c9186891c98 100644
          }
          if let Some(running) = self.running.take() {
              self.sockets_remove(id);
-@@ -11443,6 +11514,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -11993,6 +12064,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let Some(held) = found else {
              return Ok(());
          };
@@ -327,7 +327,7 @@ index b24c9b5209d8..1c9186891c98 100644
          for region in &held.regions {
              let since = Instant::now();
              let mut outcome = self.remove_region(&region.name).await?;
-@@ -12128,6 +12206,7 @@ mod tests;
+@@ -12813,6 +12891,7 @@ mod tests;
  
  mod alter;
  mod built;
@@ -335,7 +335,7 @@ index b24c9b5209d8..1c9186891c98 100644
  mod deleting;
  mod disks;
  pub(crate) mod durable;
-@@ -12142,6 +12221,7 @@ mod stopping;
+@@ -12827,6 +12906,7 @@ mod stopping;
  mod straight;
  mod switch;
  mod undo;
@@ -344,10 +344,10 @@ index b24c9b5209d8..1c9186891c98 100644
  #[cfg(test)]
  mod started {
 diff --git a/worker/bin/src/work/alter.rs b/worker/bin/src/work/alter.rs
-index d819928af8dc..77307cfa7afb 100644
+index bf128aea9e62..27f162209d7e 100644
 --- a/worker/bin/src/work/alter.rs
 +++ b/worker/bin/src/work/alter.rs
-@@ -536,6 +536,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -540,6 +540,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
      }
  
      async fn plug(&mut self, id: &MachineId, plug: Plug<'_>) -> anyhow::Result<()> {
@@ -1275,10 +1275,10 @@ index 000000000000..11cecc61d5d7
 +    UsedBefore::at(held.with_file_name("used-before"))
 +}
 diff --git a/worker/bin/src/work/tests.rs b/worker/bin/src/work/tests.rs
-index 0338180e110d..9d319bc80ee9 100644
+index 60a058007914..83cda6e1adc0 100644
 --- a/worker/bin/src/work/tests.rs
 +++ b/worker/bin/src/work/tests.rs
-@@ -418,6 +418,7 @@ mod brought;
+@@ -420,6 +420,7 @@ mod brought;
  mod calledoff;
  mod coming;
  mod disks;
@@ -1286,7 +1286,7 @@ index 0338180e110d..9d319bc80ee9 100644
  mod fetched;
  mod forgotten;
  mod giving_up;
-@@ -533,6 +534,14 @@ struct Module {
+@@ -536,6 +537,14 @@ struct Module {
      /// copy to the caller fails: the marks it took are lost.
      failing_ask: Option<usize>,
      asked: usize,
@@ -1301,7 +1301,7 @@ index 0338180e110d..9d319bc80ee9 100644
  }
  
  /// How a fake host module answers what its regions are.
-@@ -640,6 +649,64 @@ impl FakeMemory {
+@@ -643,6 +652,64 @@ impl FakeMemory {
  }
  
  impl Memory for FakeMemory {
@@ -1366,7 +1366,7 @@ index 0338180e110d..9d319bc80ee9 100644
      fn create(
          &self,
          _: u64,
-@@ -925,6 +992,7 @@ impl Memory for FakeMemory {
+@@ -928,6 +995,7 @@ impl Memory for FakeMemory {
              (true, _) => Outcome::InUse,
              (false, true) => {
                  module.layers.remove(layer);
@@ -1374,7 +1374,7 @@ index 0338180e110d..9d319bc80ee9 100644
                  Outcome::Done
              }
              (false, false) => Outcome::Missing,
-@@ -2108,6 +2176,14 @@ struct Here {
+@@ -2207,6 +2275,14 @@ struct Here {
      /// How many Freeze and Bring orders came.
      freeze_orders: usize,
      bring_orders: usize,
@@ -1389,7 +1389,7 @@ index 0338180e110d..9d319bc80ee9 100644
      /// Ends every conversation with the worker at once when notified, as
      /// the storage server's process ending does: what it was carrying out
      /// is never answered.
-@@ -2633,6 +2709,42 @@ impl FakeStorage {
+@@ -2817,6 +2893,42 @@ impl FakeStorage {
                      .collect()
              }
              O::Pin(_) | O::Unpin(_) => Vec::new(),
@@ -1432,7 +1432,7 @@ index 0338180e110d..9d319bc80ee9 100644
          }
      }
  
-@@ -6690,6 +6802,17 @@ impl Bench {
+@@ -6878,6 +6990,17 @@ impl Bench {
      async fn prepared(
          silences: Silences,
          before: impl FnOnce(&Path, &Arc<Local>, &Arc<Mutex<Here>>),
@@ -1450,7 +1450,7 @@ index 0338180e110d..9d319bc80ee9 100644
      ) -> Self {
          let directory = tempfile::tempdir().unwrap();
          let local = Arc::new(
-@@ -6721,7 +6844,6 @@ impl Bench {
+@@ -6909,7 +7032,6 @@ impl Bench {
          });
          before(directory.path(), &local, &here);
          let processes = Arc::new(FakeProcesses::default());
@@ -1458,7 +1458,7 @@ index 0338180e110d..9d319bc80ee9 100644
          let worker = Worker::new(Parts {
              cluster: local.clone(),
              link: Link::open(link_at, local.clone()),
-@@ -6741,7 +6863,8 @@ impl Bench {
+@@ -6929,7 +7051,8 @@ impl Bench {
              nets: nets(),
          })
          .unwrap()
@@ -1466,7 +1466,7 @@ index 0338180e110d..9d319bc80ee9 100644
 +        .with_silences(silences)
 +        .with_early_wake(early_wake);
          let runs = crate::work::runs::Runs::default();
-         let worker = worker.with_runs(runs.clone());
+         let worker = worker.with_runs(runs.clone()).unwrap();
          let shared = Arc::clone(&worker.shared);
 diff --git a/worker/bin/src/work/tests/early_wake.rs b/worker/bin/src/work/tests/early_wake.rs
 new file mode 100644

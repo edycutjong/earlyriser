@@ -31,7 +31,7 @@ and nothing of it is laid. Forgetting a layer calls off its bring.
  create mode 100644 worker/storage/tests/engine/early.rs
 
 diff --git a/worker/storage/proto/virtax/storage/storage.proto b/worker/storage/proto/virtax/storage/storage.proto
-index 3386c1a77741..751de609c63e 100644
+index 194f6d91dcd5..47f8b788a4cd 100644
 --- a/worker/storage/proto/virtax/storage/storage.proto
 +++ b/worker/storage/proto/virtax/storage/storage.proto
 @@ -191,6 +191,17 @@ message TellHere {
@@ -52,16 +52,16 @@ index 3386c1a77741..751de609c63e 100644
  message TellFrozen {
    string volume = 1;
    string live = 2;
-@@ -312,6 +323,8 @@ message Told {
-     TellDeleted deleted = 21;
-     TellLetGo let_go = 22;
-     TellDeleting deleting = 23;
-+    TellKnown known = 24;
-+    TellMemoryLate memory_late = 25;
+@@ -345,6 +356,8 @@ message Told {
+     TellUnwritten unwritten = 24;
+     TellUnchained unchained = 25;
+     TellEmpty empty = 26;
++    TellKnown known = 27;
++    TellMemoryLate memory_late = 28;
    }
  }
  
-@@ -472,6 +485,28 @@ message OrderBring {
+@@ -522,6 +535,28 @@ message OrderBring {
    repeated string layers = 1;
  }
  
@@ -90,12 +90,12 @@ index 3386c1a77741..751de609c63e 100644
  message OrderKeep {
    string point = 1;
    bytes state = 2;
-@@ -566,6 +601,8 @@ message Ordered {
-     OrderPin pin = 22;
+@@ -617,6 +652,8 @@ message Ordered {
      OrderUnpin unpin = 23;
      OrderLetGo let_go = 24;
-+    OrderBringEarly bring_early = 25;
-+    OrderMemoryLate memory_late = 26;
+     OrderUnchain unchain = 25;
++    OrderBringEarly bring_early = 26;
++    OrderMemoryLate memory_late = 27;
    }
    optional TraceContext trace = 11;
  }
@@ -130,10 +130,10 @@ index 48520a4b0cd8..c1216428e6d6 100644
      }
  
 diff --git a/worker/storage/src/engine/cluster.rs b/worker/storage/src/engine/cluster.rs
-index eddca359741b..c129987a66f3 100644
+index 370095eea600..2c6b62d52859 100644
 --- a/worker/storage/src/engine/cluster.rs
 +++ b/worker/storage/src/engine/cluster.rs
-@@ -186,6 +186,11 @@ pub enum Told {
+@@ -205,6 +205,11 @@ pub enum Told {
          of: Option<Vec<(PoolName, u64)>>,
      },
      Here(MemoryLayerName),
@@ -1157,10 +1157,10 @@ index 000000000000..e45467ec2dee
 +    }
 +}
 diff --git a/worker/storage/src/engine/engine.rs b/worker/storage/src/engine/engine.rs
-index f8afbf5d8f5e..a22a8d5499db 100644
+index 7ee51581e21d..d7a22651cabc 100644
 --- a/worker/storage/src/engine/engine.rs
 +++ b/worker/storage/src/engine/engine.rs
-@@ -2956,6 +2956,11 @@ impl Engine {
+@@ -3641,6 +3641,11 @@ impl Engine {
      }
  
      pub fn forget(&self, layers: &[LocalLayer]) -> Result<Vec<Refused>, EngineError> {
@@ -1173,7 +1173,7 @@ index f8afbf5d8f5e..a22a8d5499db 100644
          let served = self.layers_in_use();
          let pushed: BTreeSet<LayerName> = self.left_to_push().into_iter().collect();
 diff --git a/worker/storage/src/engine/memory.rs b/worker/storage/src/engine/memory.rs
-index 5998f0aa0b44..830275da5252 100644
+index a5fecbe7e56f..16ec0002944b 100644
 --- a/worker/storage/src/engine/memory.rs
 +++ b/worker/storage/src/engine/memory.rs
 @@ -91,15 +91,18 @@ enum InThePool {
@@ -1378,30 +1378,30 @@ index 48fba5b65504..992fae612473 100644
 +    fn finish(&self) -> io::Result<bool>;
  }
 diff --git a/worker/storage/src/engine/shared.rs b/worker/storage/src/engine/shared.rs
-index 1945a82f7e49..4188dafdb2de 100644
+index d9003aae75aa..ddbd2dcbd3e8 100644
 --- a/worker/storage/src/engine/shared.rs
 +++ b/worker/storage/src/engine/shared.rs
-@@ -62,6 +62,7 @@ pub struct Shared {
+@@ -74,6 +74,7 @@ pub struct Shared {
      pub chunk: u64,
      pub writer: Mutex<super::store::Keeping>,
      pub pieces: Pieces,
 +    pub(super) early: super::early::Turns,
      stopped: AtomicBool,
      threads: Mutex<Vec<JoinHandle<()>>>,
-     whole: Mutex<std::collections::BTreeSet<super::cluster::LayerName>>,
-@@ -119,6 +120,7 @@ impl Shared {
+     /// Held by a stop for as long as it waits for the threads: a second
+@@ -140,6 +141,7 @@ impl Shared {
              chunk,
              writer: Mutex::new(writer.chunks),
              pieces,
 +            early: super::early::Turns::default(),
              stopped: AtomicBool::new(false),
              threads: Mutex::new(Vec::new()),
-             whole: Mutex::new(std::collections::BTreeSet::new()),
+             joining: Mutex::new(()),
 diff --git a/worker/storage/src/lib.rs b/worker/storage/src/lib.rs
-index 922b08225fae..54735cd02ea7 100644
+index f6cde572d767..d411b3ac6b48 100644
 --- a/worker/storage/src/lib.rs
 +++ b/worker/storage/src/lib.rs
-@@ -323,6 +323,11 @@ pub async fn serve(
+@@ -324,6 +324,11 @@ pub async fn serve(
          pieces: engine::PIECES,
      })?;
      engine.keep_identity(identity);
@@ -1414,18 +1414,18 @@ index 922b08225fae..54735cd02ea7 100644
          Arc::new(vhost::FileSystem(config.local.clone())),
          vhost::BUDGET,
 diff --git a/worker/storage/src/link.rs b/worker/storage/src/link.rs
-index 72f66e29e905..fc12115da209 100644
+index 71169273c1d7..014066b73c29 100644
 --- a/worker/storage/src/link.rs
 +++ b/worker/storage/src/link.rs
-@@ -182,6 +182,8 @@ impl Said {
+@@ -191,6 +191,8 @@ impl Said {
              Told::Pinned { of, whole, lacks } => {
                  self.pinned.insert(of.clone(), (*whole, *lacks));
              }
 +            // A worker that opens the link again asks the host module.
 +            Told::Known(_) | Told::MemoryLate(_) => {}
+             // Answered again from the disk's own log if the worker orders it
+             // again on a new conversation: nothing to remember.
              Told::Local(_)
-             | Told::Disk(_)
-             | Told::Waiting(_)
 diff --git a/worker/storage/src/memory.rs b/worker/storage/src/memory.rs
 index ba47f51f9991..4ad952822485 100644
 --- a/worker/storage/src/memory.rs
@@ -1511,10 +1511,10 @@ index ba47f51f9991..4ad952822485 100644
      fn finish(&self) -> io::Result<()> {
          let taken = self
 diff --git a/worker/storage/src/orders.rs b/worker/storage/src/orders.rs
-index eb79d25d21b8..7b90c5bb9c4b 100644
+index 8467cd2acc15..dab658dbcbdb 100644
 --- a/worker/storage/src/orders.rs
 +++ b/worker/storage/src/orders.rs
-@@ -60,6 +60,10 @@ enum Job {
+@@ -65,6 +65,10 @@ enum Job {
      },
      Save(MemoryLayerName),
      Bring(MemoryLayerName),
@@ -1525,7 +1525,7 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
      Keep {
          point: PointId,
          state: Vec<u8>,
-@@ -132,7 +136,9 @@ impl Job {
+@@ -138,7 +142,9 @@ impl Job {
              | Self::TakeOver { volume, .. }
              | Self::Unfollow(volume)
              | Self::KeepLog { volume, .. } => Subject::Volume(volume.clone()),
@@ -1536,7 +1536,7 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
              Self::Keep { point, .. } | Self::Fetch { point, .. } => Subject::Point(point.clone()),
              Self::Forget(_) | Self::Local | Self::KnownStore { .. } => Subject::Local,
          }
-@@ -160,6 +166,13 @@ impl Job {
+@@ -178,6 +184,13 @@ impl Job {
                  Self::Bring(layer) => crate::ordered::Order::Bring(crate::OrderBring {
                      layers: vec![layer.as_str().to_owned()],
                  }),
@@ -1550,16 +1550,16 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
                  Self::Keep { point, state, seen } => {
                      crate::ordered::Order::Keep(crate::OrderKeep {
                          point: point.as_str().to_owned(),
-@@ -265,6 +278,7 @@ impl Job {
-             Self::Freeze { .. } => Some("freeze"),
+@@ -284,6 +297,7 @@ impl Job {
+             Self::Unchain { .. } => Some("unchain"),
              Self::Save(_) => Some("save"),
              Self::Bring(_) => Some("bring"),
 +            Self::BringEarly { .. } => Some("bring early"),
              Self::Keep { .. } => Some("keep"),
              Self::Fetch { .. } => Some("fetch"),
              Self::Drop { .. } => Some("drop"),
-@@ -372,6 +386,24 @@ impl Orders {
-             Order::Freeze { volume, live } => vec![Job::Freeze { volume, live }],
+@@ -400,6 +414,24 @@ impl Orders {
+             Order::Unchain { volume, layers } => vec![Job::Unchain { volume, layers }],
              Order::Save(layer) => vec![Job::Save(layer)],
              Order::Bring(layers) => layers.into_iter().map(Job::Bring).collect(),
 +            Order::BringEarly {
@@ -1583,7 +1583,7 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
              Order::Keep { point, state, seen } => {
                  self.engine.keep_ordered(&point);
                  vec![Job::Keep { point, state, seen }]
-@@ -379,7 +411,18 @@ impl Orders {
+@@ -407,7 +439,18 @@ impl Orders {
              Order::Fetch { point, seen } => vec![Job::Fetch { point, seen }],
              Order::Drop { volume, removed } => vec![Job::Drop { volume, removed }],
              Order::Grow { volume, size } => vec![Job::Grow { volume, size }],
@@ -1603,7 +1603,7 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
              Order::Local => {
                  self.engine.conversation_began();
                  vec![Job::Local]
-@@ -742,7 +785,7 @@ impl Orders {
+@@ -788,7 +831,7 @@ impl Orders {
                          .refused(Job::Forget(kept).ordered(), in_use(&refused));
                  }
              }
@@ -1612,7 +1612,7 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
                  let sink = match self.module.incoming(layer) {
                      Ok(sink) => sink,
                      Err(refused)
-@@ -755,7 +798,18 @@ impl Orders {
+@@ -801,7 +844,18 @@ impl Orders {
                      }
                      Err(refused) => return Err(Failed::Module(refused)),
                  };
@@ -1633,10 +1633,10 @@ index eb79d25d21b8..7b90c5bb9c4b 100644
                  self.link.tell(Told::Here(layer.clone()));
              }
 diff --git a/worker/storage/src/wire.rs b/worker/storage/src/wire.rs
-index 3fce91cb2857..693292a6af95 100644
+index a120358af7e4..a39d8521f340 100644
 --- a/worker/storage/src/wire.rs
 +++ b/worker/storage/src/wire.rs
-@@ -377,6 +377,12 @@ pub fn told(told: &Told) -> crate::Told {
+@@ -406,6 +406,12 @@ pub fn told(told: &Told) -> crate::Told {
              Told::Here(layer) => crate::told::Told::Here(crate::TellHere {
                  layer: layer.as_str().to_owned(),
              }),
@@ -1649,7 +1649,7 @@ index 3fce91cb2857..693292a6af95 100644
              Told::Local(layers) => crate::told::Told::Local(crate::TellLocal {
                  layers: layers.iter().map(any_layer_out).collect(),
                  holds_until_resumed: true,
-@@ -444,6 +450,17 @@ pub fn told(told: &Told) -> crate::Told {
+@@ -473,6 +479,17 @@ pub fn told(told: &Told) -> crate::Told {
      }
  }
  
@@ -1667,7 +1667,7 @@ index 3fce91cb2857..693292a6af95 100644
  #[derive(Debug, Clone, PartialEq, Eq)]
  pub enum Order {
      /// Layers and points' states to keep whole on this worker's disk.
-@@ -460,6 +477,16 @@ pub enum Order {
+@@ -497,6 +514,16 @@ pub enum Order {
      },
      Save(MemoryLayerName),
      Bring(Vec<MemoryLayerName>),
@@ -1684,7 +1684,7 @@ index 3fce91cb2857..693292a6af95 100644
      Keep {
          point: PointId,
          state: Vec<u8>,
-@@ -539,6 +566,31 @@ pub fn order(ordered: crate::Ordered) -> Result<Order, Unreadable> {
+@@ -585,6 +612,31 @@ pub fn order(ordered: crate::Ordered) -> Result<Order, Unreadable> {
              .map(memory_layer_name)
              .collect::<Result<_, _>>()
              .map(Order::Bring),
@@ -1717,10 +1717,10 @@ index 3fce91cb2857..693292a6af95 100644
              point: point_id(keep.point)?,
              state: keep.state,
 diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
-index 18d128d18e04..54abc67be38a 100644
+index bf436e8d2edd..96481250cf6b 100644
 --- a/worker/storage/tests/engine.rs
 +++ b/worker/storage/tests/engine.rs
-@@ -4974,6 +4974,9 @@ mod pin;
+@@ -5031,6 +5031,9 @@ mod pin;
  #[path = "engine/follow.rs"]
  mod follow;
  
