@@ -8,8 +8,8 @@ module, a region of memory can be mapped over layers that have not all arrived. 
 there yet waits for that page, and never gets an older one or zeros; when nobody brings the page, it gets an error
 after a minute. Who can't wait gets an error at once: a look from another process, and a caller that can't let go of
 its memory lock. The storage server brings first what is waited for, then what the machine used at its last wakes,
-then the rest. The worker starts a machine as soon as the module knows which pages it will have, when `early_wake =
-true` stands in its settings; it doesn't unless you set it.
+then the rest. When `early_wake = true` stands in the worker's settings, it starts a machine as soon as the module
+knows which pages it will have; it doesn't unless you set that.
 
 All of this is shown with tests, not yet with a published run of a virtax machine. How long a wake takes with it and
 without it is still to be measured, so no number is given here.

@@ -9,6 +9,7 @@
 #            patches add, and the checker (--quick: a part of the suite and 300 schedules, a few minutes)
 #   programs builds the module, the storage server and the worker as one set, and runs the tests our patches add to the
 #            two programs, those of the storage server that need the module loaded among them
+# shellcheck disable=SC2030,SC2031 # a PATH set in one step is not for the next, on purpose
 set -euo pipefail
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
