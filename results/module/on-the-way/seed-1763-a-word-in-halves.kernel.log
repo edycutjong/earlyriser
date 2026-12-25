@@ -1,0 +1,144 @@
+[  367.546479] earlyriser: checker 1798164463794592325 start
+
+[  377.648931] ======================================================
+[  377.649967] WARNING: possible circular locking dependency detected
+[  377.650698] 7.0.14-erdebug #2 Tainted: G           O       
+[  377.651185] ------------------------------------------------------
+[  377.651791] checker/2960 is trying to acquire lock:
+[  377.652262] ffff00001135b3b0 (&sb->s_type->i_mutex_key#18){++++}-{4:4}, at: ext4_llseek+0x190/0x1c0
+[  377.653686] 
+               but task is already holding lock:
+[  377.654838] ffff00000b910d58 (&table[bucket]){+.+.}-{4:4}, at: virtax_bucket_lock+0x58/0xc0 [virtax_host]
+[  377.656540] 
+               which lock already depends on the new lock.
+
+[  377.657910] 
+               the existing dependency chain (in reverse order) is:
+[  377.659207] 
+               -> #3 (&table[bucket]){+.+.}-{4:4}:
+[  377.660113]        __mutex_lock+0x144/0xaf0
+[  377.660700]        mutex_lock_nested+0x30/0x70
+[  377.661409]        virtax_bucket_lock+0x58/0xc0 [virtax_host]
+[  377.662677]        virtax_fault+0x1e0/0x798 [virtax_host]
+[  377.663216]        virtax_memory_fault+0x80/0xf8 [virtax_host]
+[  377.663876]        __do_fault+0x78/0x278
+[  377.664470]        do_fault+0x1f8/0x880
+[  377.665108]        __handle_mm_fault+0x540/0xfc0
+[  377.665941]        handle_mm_fault+0x154/0x420
+[  377.666570]        do_page_fault+0x1fc/0x9e8
+[  377.667210]        do_translation_fault+0x8c/0xd8
+[  377.668030]        do_mem_abort+0x68/0x120
+[  377.668658]        el0_da+0x74/0x2a8
+[  377.669175]        el0t_64_sync_handler+0xf0/0x108
+[  377.669840]        el0t_64_sync+0x1b8/0x1c0
+[  377.670415] 
+               -> #2 (vm_lock){++++}-{0:0}:
+[  377.671324]        __vma_start_exclude_readers+0x174/0x448
+[  377.672150]        __vma_start_write+0xc0/0x1e8
+[  377.672913]        vma_expand+0xfc/0x508
+[  377.673671]        relocate_vma_down+0x184/0x2e0
+[  377.674284]        setup_arg_pages+0x2b4/0x580
+[  377.674922]        load_elf_binary+0x5f4/0x1f90
+[  377.675595]        bprm_execve+0x49c/0xbe0
+[  377.676036]        kernel_execve+0x194/0x1f0
+[  377.676624]        call_usermodehelper_exec_async+0x140/0x200
+[  377.677407]        ret_from_fork+0x10/0x20
+[  377.678141] 
+               -> #1 (&mm->mmap_lock){++++}-{4:4}:
+[  377.679142]        gup_fast_fallback+0x350/0x10f8
+[  377.679916]        pin_user_pages_fast+0xb4/0x120
+[  377.680635]        iov_iter_extract_pages+0x1c8/0xe60
+[  377.681623]        iov_iter_extract_bvecs+0x130/0x608
+[  377.682621]        bio_iov_iter_get_pages+0x198/0x558
+[  377.683614]        iomap_dio_bio_iter+0x670/0x920
+[  377.684435]        __iomap_dio_rw+0xa24/0x10d8
+[  377.685258]        iomap_dio_rw+0x1c/0xa0
+[  377.686015]        ext4_file_write_iter+0x528/0xbc0
+[  377.686819]        vfs_write+0x3c8/0x5a8
+[  377.687541]        __arm64_sys_pwrite64+0x158/0x198
+[  377.688408]        invoke_syscall.constprop.0+0x9c/0x180
+[  377.689259]        el0_svc_common.constprop.0+0x80/0x180
+[  377.690179]        do_el0_svc+0x3c/0x70
+[  377.690841]        el0_svc+0x5c/0x2e0
+[  377.691479]        el0t_64_sync_handler+0xc0/0x108
+[  377.692160]        el0t_64_sync+0x1b8/0x1c0
+[  377.692751] 
+               -> #0 (&sb->s_type->i_mutex_key#18){++++}-{4:4}:
+[  377.693843]        __lock_acquire+0x1538/0x21e8
+[  377.694549]        lock_acquire+0x448/0x500
+[  377.695234]        down_read+0xc8/0x2d8
+[  377.695999]        ext4_llseek+0x190/0x1c0
+[  377.696691]        vfs_llseek+0x64/0xa0
+[  377.697219]        virtax_file_page+0x94/0x170 [virtax_host]
+[  377.697858]        Layer_fetch__1156+0x1f0/0x268 [virtax_host]
+[  377.698452]        Layer_lookup__1157+0x2c/0xb8 [virtax_host]
+[  377.698988]        Chain_below__1116+0x60/0x108 [virtax_host]
+[  377.699549]        Chain_owned__1121+0x27c/0x358 [virtax_host]
+[  377.700577]        fault_served__340+0x170/0x2d0 [virtax_host]
+[  377.701571]        virtax_fault+0x464/0x798 [virtax_host]
+[  377.702419]        virtax_memory_fault+0x80/0xf8 [virtax_host]
+[  377.703458]        __do_fault+0x78/0x278
+[  377.704176]        do_fault+0x1f8/0x880
+[  377.704833]        __handle_mm_fault+0x540/0xfc0
+[  377.705694]        handle_mm_fault+0x154/0x420
+[  377.706538]        do_page_fault+0x1fc/0x9e8
+[  377.707239]        do_translation_fault+0x8c/0xd8
+[  377.708114]        do_mem_abort+0x68/0x120
+[  377.708787]        el0_da+0x74/0x2a8
+[  377.709207]        el0t_64_sync_handler+0xf0/0x108
+[  377.709945]        el0t_64_sync+0x1b8/0x1c0
+[  377.710592] 
+               other info that might help us debug this:
+
+[  377.711641] Chain exists of:
+                 &sb->s_type->i_mutex_key#18 --> vm_lock --> &table[bucket]
+
+[  377.713930]  Possible unsafe locking scenario:
+
+[  377.715135]        CPU0                    CPU1
+[  377.716046]        ----                    ----
+[  377.716975]   lock(&table[bucket]);
+[  377.717707]                                lock(vm_lock);
+[  377.718803]                                lock(&table[bucket]);
+[  377.720150]   rlock(&sb->s_type->i_mutex_key#18);
+[  377.721012] 
+                *** DEADLOCK ***
+
+[  377.722140] 2 locks held by checker/2960:
+[  377.722887]  #0: ffff00000f7b1d48 (vm_lock){++++}-{0:0}, at: lock_vma_under_rcu+0x10c/0x428
+[  377.724524]  #1: ffff00000b910d58 (&table[bucket]){+.+.}-{4:4}, at: virtax_bucket_lock+0x58/0xc0 [virtax_host]
+[  377.726575] 
+               stack backtrace:
+[  377.727513] CPU: 3 UID: 0 PID: 2960 Comm: checker Tainted: G           O        7.0.14-erdebug #2 PREEMPT(lazy) 
+[  377.729574] Tainted: [O]=OOT_MODULE
+[  377.730500] Hardware name: QEMU QEMU Virtual Machine, BIOS edk2-stable202402-prebuilt.qemu.org 02/14/2024
+[  377.732570] Call trace:
+[  377.733048]  show_stack+0x24/0x50 (C)
+[  377.733840]  dump_stack_lvl+0xa0/0xf0
+[  377.734586]  dump_stack+0x20/0x48
+[  377.735212]  print_circular_bug+0x27c/0x2c8
+[  377.736022]  check_noncircular+0x198/0x1b8
+[  377.736851]  __lock_acquire+0x1538/0x21e8
+[  377.737652]  lock_acquire+0x448/0x500
+[  377.738269]  down_read+0xc8/0x2d8
+[  377.738843]  ext4_llseek+0x190/0x1c0
+[  377.739456]  vfs_llseek+0x64/0xa0
+[  377.739995]  virtax_file_page+0x94/0x170 [virtax_host]
+[  377.740953]  Layer_fetch__1156+0x1f0/0x268 [virtax_host]
+[  377.742066]  Layer_lookup__1157+0x2c/0xb8 [virtax_host]
+[  377.743836]  Chain_below__1116+0x60/0x108 [virtax_host]
+[  377.745136]  Chain_owned__1121+0x27c/0x358 [virtax_host]
+[  377.746584]  fault_served__340+0x170/0x2d0 [virtax_host]
+[  377.747715]  virtax_fault+0x464/0x798 [virtax_host]
+[  377.748804]  virtax_memory_fault+0x80/0xf8 [virtax_host]
+[  377.749977]  __do_fault+0x78/0x278
+[  377.750713]  do_fault+0x1f8/0x880
+[  377.751533]  __handle_mm_fault+0x540/0xfc0
+[  377.756421]  handle_mm_fault+0x154/0x420
+[  377.764758]  do_page_fault+0x1fc/0x9e8
+[  377.769096]  do_translation_fault+0x8c/0xd8
+[  377.771017]  do_mem_abort+0x68/0x120
+[  377.772382]  el0_da+0x74/0x2a8
+[  377.774431]  el0t_64_sync_handler+0xf0/0x108
+[  377.776547]  el0t_64_sync+0x1b8/0x1c0
+[ 1440.864341] earlyriser: checker 1798164463794592325 end

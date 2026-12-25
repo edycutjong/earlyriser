@@ -45,7 +45,7 @@ fn usage() -> ! {
                       machines that bring the same page of a shared layer back at the same moment
        checker late-paths
                       every kind of caller that can meet a page that hasn't come yet
-       checker kill   readers, fillers and time limits that end while somebody waits (6 minutes)
+       checker kill   readers, fillers and time limits that end while somebody waits (5 minutes)
   all: [--stuck SECONDS] [--directory DIRECTORY]"
     );
     std::process::exit(2);

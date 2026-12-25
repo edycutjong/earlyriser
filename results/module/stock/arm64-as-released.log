@@ -1,8 +1,87 @@
-seed 1 exit 1 after 6.4 s: checker: WRONG in the schedule of seed 1: WRONG BYTES at word 0 of page 3756, by a load, region region-2
-seed 2 exit 1 after 74.5 s: checker: WRONG in the schedule of seed 2: WRONG BYTES at word 0 of page 3560, by a load, region region-2
-seed 3 exit 1 after 47.1 s: checker: WRONG in the schedule of seed 3: WRONG BYTES at word 0 of page 3142, by a load, region region-2
-seed 4 exit 1 after 10.4 s: checker: WRONG in the schedule of seed 4: WRONG BYTES at word 0 of page 584, by a load, region region-4
-seed 5 exit 1 after 9.0 s: checker: WRONG in the schedule of seed 5: WRONG BYTES at word 0 of page 3317, by a load, region region-3
-seed 6 exit 1 after 9.3 s: checker: WRONG in the schedule of seed 6: WRONG BYTES at word 0 of page 7318, by a load, region region-3
-seed 7 exit 1 after 19.4 s: checker: WRONG in the schedule of seed 7: WRONG BYTES at word 0 of page 2359, by a load, region region-3
-seed 8 exit 1 after 18.8 s: checker: WRONG in the schedule of seed 8: WRONG BYTES at word 0 of page 7419, by a load, region region-1
+virtax 0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+patches 0
+module source sha256 6a0ae414987dc929a3c5bb5b2a9c85380020f0fd3e6d324cd6356ea277cc718f
+module source is the release's: yes
+kernel 7.0.0-48-generic aarch64
+zig 0.17.1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+== seed 1
+$ checker shared --loads-only --minutes 5 --seed 1
+2026-12-25T08:23:16Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 1: WRONG BYTES at word 0 of page 7219, by a load, region region-2
+    part 0: found page 7219 as write 1 left it; right would be page 7219, write 2
+    part 1: found page 7219 as write 1 left it; right would be page 7219, write 2
+    part 2: found page 7219 as write 1 left it; right would be page 7219, write 2
+    part 3: found page 7219 as write 1 left it; right would be page 7219, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 2
+$ checker shared --loads-only --minutes 5 --seed 2
+2026-12-25T08:23:28Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 2: WRONG BYTES at word 0 of page 1404, by a load, region region-3
+    part 0: found page 1404 as write 1 left it; right would be page 1404, write 2
+    part 1: found page 1404 as write 1 left it; right would be page 1404, write 2
+    part 2: found page 1404 as write 1 left it; right would be page 1404, write 2
+    part 3: found page 1404 as write 1 left it; right would be page 1404, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 3
+$ checker shared --loads-only --minutes 5 --seed 3
+2026-12-25T08:23:44Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 3: WRONG BYTES at word 0 of page 800, by a load, region region-4
+    part 0: found page 800 as write 1 left it; right would be page 800, write 2
+    part 1: found page 800 as write 1 left it; right would be page 800, write 2
+    part 2: found page 800 as write 1 left it; right would be page 800, write 2
+    part 3: found page 800 as write 1 left it; right would be page 800, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 4
+$ checker shared --loads-only --minutes 5 --seed 4
+2026-12-25T08:24:27Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 4: WRONG BYTES at word 0 of page 7492, by a load, region region-4
+    part 0: found page 7492 as write 1 left it; right would be page 7492, write 2
+    part 1: found page 7492 as write 1 left it; right would be page 7492, write 2
+    part 2: found page 7492 as write 1 left it; right would be page 7492, write 2
+    part 3: found page 7492 as write 1 left it; right would be page 7492, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 5
+$ checker shared --loads-only --minutes 5 --seed 5
+2026-12-25T08:24:30Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 5: WRONG BYTES at word 0 of page 7274, by a load, region region-3
+    part 0: found page 7274 as write 1 left it; right would be page 7274, write 2
+    part 1: found page 7274 as write 1 left it; right would be page 7274, write 2
+    part 2: found page 7274 as write 1 left it; right would be page 7274, write 2
+    part 3: found page 7274 as write 1 left it; right would be page 7274, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 6
+$ checker shared --loads-only --minutes 5 --seed 6
+2026-12-25T08:25:28Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 6: WRONG BYTES at word 0 of page 6933, by a load, region region-4
+    part 0: found page 6933 as write 1 left it; right would be page 6933, write 2
+    part 1: found page 6933 as write 1 left it; right would be page 6933, write 2
+    part 2: found page 6933 as write 1 left it; right would be page 6933, write 2
+    part 3: found page 6933 as write 1 left it; right would be page 6933, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 7
+$ checker shared --loads-only --minutes 5 --seed 7
+2026-12-25T08:25:52Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 7: WRONG BYTES at word 0 of page 7620, by a load, region region-4
+    part 0: found page 7620 as write 1 left it; right would be page 7620, write 2
+    part 1: found page 7620 as write 1 left it; right would be page 7620, write 2
+    part 2: found page 7620 as write 1 left it; right would be page 7620, write 2
+    part 3: found page 7620 as write 1 left it; right would be page 7620, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 8
+$ checker shared --loads-only --minutes 5 --seed 8
+2026-12-25T08:25:56Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 9a84f70759d56986
+checker: WRONG in the schedule of seed 8: WRONG BYTES at word 0 of page 7280, by a load, region region-2
+    part 0: found page 7280 as write 1 left it; right would be page 7280, write 2
+    part 1: found page 7280 as write 1 left it; right would be page 7280, write 2
+    part 2: found page 7280 as write 1 left it; right would be page 7280, write 2
+    part 3: found page 7280 as write 1 left it; right would be page 7280, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1

@@ -1,3 +1,5 @@
+removal::nothing_is_left_once_everything_is_removed alone, in turns. stock: virtax as released. f4: with our patches.
+First 12 lines: the number at the end is 1 where the test passed. The other 12 also have the lists of each processor.
 stock 1: free memory 14255 MiB after the second, 13822 MiB after the last 0
 stock 2: free memory 13501 MiB after the second, 13506 MiB after the last 1
 stock 3: free memory 13783 MiB after the second, 13543 MiB after the last 1

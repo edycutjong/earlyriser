@@ -8,9 +8,9 @@
 #   - put-away takes one page's lock in every region that has the page. debug/put-away-nests.patch tells lockdep that
 #     only the holder of the module's own lock takes more than one. It changes no code on a kernel without lockdep. In
 #     which order that holder takes them is not looked at here, for put-away or for anybody else.
-#   - virtax writes to put-away's file, and looks into layers' files, with a page's lock held, while a direct write to
-#     another file takes that lock in a page fault. Lockdep has one class for all files of one kind of file system, so
-#     the module's files are on one here that nothing else uses. That hides the order from this run; it doesn't remove
+#   - virtax writes to put-away's file, and looks into layers' files, with a page's lock held, while a system
+#     call that writes to another file can take that lock in a page fault, itself or by way of a pipe. Lockdep has one
+#     class for all files of one kind of file system, so the module's files are on one here that nothing else uses. That hides the order from this run; it doesn't remove
 #     it from virtax.
 #
 # usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S] [--only-planted]

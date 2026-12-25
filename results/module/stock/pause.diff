@@ -1,0 +1,12 @@
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 86b90d5..4d128d0 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -175,6 +175,7 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+ 
+ fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
+     if (kernel.store.get(layer.store, index)) |page| return page;
++    kernel.nap();
+     const slot = kernel.store.slot(layer.store, index);
+     if (slot == 0) return null;
+     return Away.bring(layer, index, slot - 1);

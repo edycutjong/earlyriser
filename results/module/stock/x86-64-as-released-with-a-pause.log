@@ -1,0 +1,37 @@
+virtax 0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+patches 0
+module source sha256 4506da4b494d28184abc1393a9a356592a566cc1b5c573a53efcf2e6218ecae2
+module source is the release's: no
+kernel 7.0.0-1021-aws x86_64
+zig 0.17.1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+== seed 1
+$ checker shared --loads-only --minutes 5 --seed 1
+2026-12-25T08:23:13Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 341d4083f13d9061
+checker: WRONG in the schedule of seed 1: WRONG BYTES at word 0 of page 3557, by a load, region region-3
+    part 0: found page 3557 as write 1 left it; right would be page 3557, write 2
+    part 1: found page 3557 as write 1 left it; right would be page 3557, write 2
+    part 2: found page 3557 as write 1 left it; right would be page 3557, write 2
+    part 3: found page 3557 as write 1 left it; right would be page 3557, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 2
+$ checker shared --loads-only --minutes 5 --seed 2
+2026-12-25T08:23:17Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 341d4083f13d9061
+checker: WRONG in the schedule of seed 2: WRONG BYTES at word 0 of page 321, by a load, region region-1
+    part 0: found page 321 as write 1 left it; right would be page 321, write 2
+    part 1: found page 321 as write 1 left it; right would be page 321, write 2
+    part 2: found page 321 as write 1 left it; right would be page 321, write 2
+    part 3: found page 321 as write 1 left it; right would be page 321, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 3
+$ checker shared --loads-only --minutes 5 --seed 3
+2026-12-25T08:23:19Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 341d4083f13d9061
+checker: WRONG in the schedule of seed 3: WRONG BYTES at word 0 of page 261, by a load, region region-1
+    part 0: found page 261 as write 1 left it; right would be page 261, write 2
+    part 1: found page 261 as write 1 left it; right would be page 261, write 2
+    part 2: found page 261 as write 1 left it; right would be page 261, write 2
+    part 3: found page 261 as write 1 left it; right would be page 261, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1

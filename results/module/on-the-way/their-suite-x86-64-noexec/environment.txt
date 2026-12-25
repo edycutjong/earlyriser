@@ -1,0 +1,12 @@
+virtax 0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+patches 11
+module source sha256 e640006f35d2662d210f8d0aa3460ad0bf25b06a9fe2a514e4002199b73b5a49
+module source is the release's: no
+kernel 7.0.0-1021-aws x86_64
+zig 0.17.1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+running 7.0.0-1021-aws x86_64, 4 processors, 15700 MiB
+module sha256 338d03c360f42caf9af83a97d48e01a77e1bdf4521230b037d4a5d1e8e582591
+filters none
+started 2026-12-25T01:24:16Z, load 1.14 2.73 2.41
+ended 2026-12-25T01:35:24Z, exit 101, load 1.26 3.08 3.38

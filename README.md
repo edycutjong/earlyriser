@@ -3,10 +3,11 @@
 A sleeping [virtax](https://github.com/boxd-sh/virtax) machine has to load all its memory before it can answer.
 Early Riser is a change to virtax that lets it answer before its memory has arrived.
 
-**State: being built.** The host module part is here: a machine can run over memory that has not all arrived. A program
-or a processor that needs a page that isn't there yet waits for that page, and never gets an older one or zeros. Who
-can't wait gets an error at once: a look from another process, and a caller that can't let go of its memory lock. The
-storage server and the worker, which will use this, come next; until then no virtax machine wakes any faster.
+**State: being built.** The host module part is here: a region of memory can be mapped over layers that have not all
+arrived. A program that needs a page that isn't there yet waits for that page, and never gets an older one or zeros; when
+nobody brings the page, it gets an error after a minute. Who can't wait gets an error at once: a look from another
+process, and a caller that can't let go of its memory lock. This was tried with test programs. No virtax machine has run
+on it yet, and until the storage server and the worker use it, which comes next, none wakes any faster.
 
 What was checked, and what failed on the way: [`results/module/`](results/module/README.md). In short, 20,000 random
 schedules in 2 hours on each of arm64 and x86-64 without one wrong byte, and virtax's own tests as before the change on
@@ -29,7 +30,7 @@ tools/source.sh             # virtax 0.1.20 with the patches applied; --stock le
 tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/out
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
 checker/our-tests.sh        # the tests the patches add
-checker/run random          # 100 random schedules, every byte compared with a plain copy
+checker/run random          # 100 random schedules, compared with a plain copy
 ```
 
 These tests need no KVM: they show what the module does with memory, not that a virtax machine runs. For that there is

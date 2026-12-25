@@ -3,16 +3,17 @@
 A wrong byte in a machine's memory is the worst thing Early Riser could do, so this came before the change itself.
 
 The checker makes layers of memory, runs machines over them, and keeps a plain copy of what every byte has to be.
-Each word of memory carries its page's number and the number of the write that put it there, so a wrong one says where
-it came from. The checker speaks to the module through its devices. It needs no KVM and no virtax.
+Every 8 bytes follow from the page's number, their place and the number of the write that put them there, and each part
+of 1 KiB begins with both numbers, so a wrong part says where it came from. The checker speaks to the module through its
+devices. It needs virtax's module, but no KVM and no virtax machine.
 
 | Script | What it runs |
 |---|---|
 | `run random` | Schedules by chance. Fillers lay pages in any order, are killed and replaced; readers and writers come through mappings, system calls, direct disk reads and the module's own calls, and are killed too; meanwhile regions are frozen, forked and removed, layers merged and forgotten, pages put away. A seed makes the same schedule again |
 | `run late-paths` | Each kind of caller that can meet a page that hasn't come yet, one at a time |
-| `run kill` | Readers, fillers and time limits that end while somebody waits. Takes about six minutes |
+| `run kill` | Readers, fillers and time limits that end while somebody waits. Takes about five minutes |
 | `run shared` | Several machines bring the same page of a shared layer back at the same moment; `--early` for a layer that is still coming in |
-| `planted.sh` | The checker on modules with a mistake made on purpose (`planted/`): it has to find each, and again from the seed |
+| `planted.sh` | The checker on modules with a mistake made on purpose (`planted/`): it has to find each, and again from the seed, where the module without the mistake has to be clean |
 | `lookups.sh` | Finds every place in the module that asks a layer's store itself, and fails when one is not on its list with a reason |
 | `debug-kernel.sh` | The checker on a kernel with KASAN and lockdep, which also have to report a mistake each (`planted/debug/`). Lockdep has two things to say about virtax as it was released; the script says how it keeps them out of the way, and what that hides |
 | `their-tests.sh` | virtax's own suite for its module |
