@@ -1,0 +1,714 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:34:01 +0700
+Subject: [PATCH] storage: disks of machines whose memory is late or never
+ comes, on the real module
+
+A small vhost-user client over the host module's memory: a request that waits
+for a page holds up neither its own disk's other requests, nor another disk
+over the same image, nor the image's local copies being let go of. One that
+needs a page that never comes is an error, a ring on such a page ends its
+queue, and addresses changed while they are read end no more than that. The
+last test shows what happens to a server that does not ask first.
+---
+ worker/storage/tests/engine.rs             |   3 +
+ worker/storage/tests/engine/late_memory.rs | 676 +++++++++++++++++++++
+ 2 files changed, 679 insertions(+)
+ create mode 100644 worker/storage/tests/engine/late_memory.rs
+
+diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
+index 8d9fcbf51966..d3965f507c28 100644
+--- a/worker/storage/tests/engine.rs
++++ b/worker/storage/tests/engine.rs
+@@ -4980,6 +4980,9 @@ mod early;
+ #[path = "engine/early_module.rs"]
+ mod early_module;
+ 
++#[path = "engine/late_memory.rs"]
++mod late_memory;
++
+ #[path = "engine/zonal_store.rs"]
+ mod zonal_store;
+ 
+diff --git a/worker/storage/tests/engine/late_memory.rs b/worker/storage/tests/engine/late_memory.rs
+new file mode 100644
+index 000000000000..fecc8a17e2c1
+--- /dev/null
++++ b/worker/storage/tests/engine/late_memory.rs
+@@ -0,0 +1,676 @@
++//! Disks of machines whose memory is still coming in, or in part never comes:
++//! the real host module's memory, a small vhost-user client as the machine, and
++//! the engine's own disks behind the server's block service.
++
++#![allow(clippy::unwrap_used)]
++
++use super::early::{PAGE, until};
++use super::*;
++use std::fs::File;
++use std::os::fd::{AsRawFd, FromRawFd};
++use std::os::unix::net::UnixStream;
++use std::os::unix::process::ExitStatusExt;
++
++use vhost::vhost_user::message::VhostUserProtocolFeatures;
++use vhost::vhost_user::{Frontend, VhostUserFrontend, VhostUserVirtioFeatures};
++use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
++use virtax_host_module::{Control, GivenUp, Memory, MemoryName, Region, Stage, Storage};
++use virtax_storage::vhost::{Around, Channel, Free, LateMemory, Mapped, Room, Watcher, id, serve};
++use vm_memory::mmap::MmapRegion;
++use vm_memory::{Bytes as _, FileOffset, GuestAddress, GuestMemoryMmap, GuestRegionMmap};
++use vmm_sys_util::eventfd::EventFd;
++
++const MEMORY: u64 = MIB;
++const SIZE: u16 = 16;
++const TABLE: u64 = 0;
++const AVAILABLE: u64 = PAGE;
++const USED: u64 = 2 * PAGE;
++const INDIRECT: u64 = 3 * PAGE;
++/// One page a request: its header, and its status half way in.
++const HEADERS: u64 = 0x10000;
++const STATUS: u64 = 0x800;
++/// One page a request that is there from the start.
++const HERE: u64 = 0x40000;
++/// Three pages that do not come until the test has them come.
++const LATE: u64 = 0x80000;
++
++const NEXT: u16 = 1;
++const WRITE: u16 = 2;
++const TABLE_ELSEWHERE: u16 = 4;
++const IN: u32 = 0;
++const OUT: u32 = 1;
++const FEATURES: u64 = 1 << 32 | 1 << 28;
++
++/// Within this another disk answers while one waits: A8's bound.
++const AT_ONCE: Duration = Duration::from_secs(1);
++const LONG: Duration = Duration::from_secs(20);
++
++/// A machine's memory over one layer that is known and all here but for the
++/// three pages from [`LATE`].
++struct Coming {
++    control: Control,
++    incoming: virtax_host_module::Incoming,
++    region: Region,
++    memory: Memory,
++}
++
++impl Coming {
++    fn new(name: &str) -> Self {
++        let named = |what: &str| format!("late-{name}-{what}-{}", std::process::id());
++        let layer = MemoryLayerName::try_from(named("layer").as_str()).unwrap();
++        let control = Control::open().expect("the host module");
++        control.receive(&layer, Bytes(MEMORY)).unwrap().unwrap();
++        let incoming = Storage::open().unwrap().incoming(&layer).unwrap().unwrap();
++        let all = virtax_host_module::Pages {
++            from: Bytes(0),
++            size: Bytes(MEMORY),
++        };
++        incoming.declare(&[all]).unwrap();
++        incoming.write(0, &vec![0; LATE as usize]).unwrap();
++        let after = LATE + 3 * PAGE;
++        let rest = vec![0; (MEMORY - after) as usize];
++        incoming.write(after, &rest).unwrap();
++        let own = MemoryLayerName::try_from(named("own").as_str()).unwrap();
++        let region = control
++            .create_early(Bytes(MEMORY), std::slice::from_ref(&layer), &own)
++            .unwrap()
++            .unwrap();
++        let name = MemoryName::try_from(named("memory")).unwrap();
++        control.map(&region.name, &name, Bytes(0)).unwrap().unwrap();
++        let memory = Memory::take(&name).unwrap().unwrap();
++        Self {
++            control,
++            incoming,
++            region,
++            memory,
++        }
++    }
++
++    /// The rest never comes.
++    fn damaged(name: &str) -> Self {
++        let coming = Self::new(name);
++        coming.incoming.give_up(GivenUp::Damaged).unwrap();
++        coming
++    }
++
++    fn come(&self, at: u64, data: &[u8]) {
++        self.incoming.write(at, data).unwrap();
++    }
++
++    fn waiting(&self) -> u64 {
++        let now = self.control.arriving(self.incoming.layer());
++        now.unwrap().unwrap().waiting
++    }
++}
++
++impl Drop for Coming {
++    fn drop(&mut self) {
++        let _ = self.control.remove(&self.region.name);
++        let _ = self.control.forget(self.incoming.layer());
++    }
++}
++
++struct Plenty;
++
++impl Room for Plenty {
++    fn free(&self) -> std::io::Result<Free> {
++        Ok(Free {
++            free: 1 << 40,
++            total: 1 << 40,
++        })
++    }
++}
++
++/// Where a machine has its three rings.
++#[derive(Clone, Copy)]
++struct Rings {
++    table: u64,
++    available: u64,
++    used: u64,
++}
++
++const RINGS: Rings = Rings {
++    table: TABLE,
++    available: AVAILABLE,
++    used: USED,
++};
++
++/// A machine's side of one disk.
++struct Client {
++    frontend: Frontend,
++    memory: GuestMemoryMmap,
++    user: u64,
++    kick: EventFd,
++    call: EventFd,
++    serving: thread::JoinHandle<std::io::Result<()>>,
++    asked: u16,
++}
++
++impl Client {
++    /// Serves `disk` to a machine with the memory in `file`, of which the
++    /// worker has said what `late` holds: nothing, unless the test had it say.
++    fn new(disk: &Arc<Disk>, file: &File, late: &LateMemory, rings: Rings) -> Self {
++        let file = file.try_clone().unwrap();
++        let region = MmapRegion::from_file(
++            FileOffset::new(file.try_clone().unwrap(), 0),
++            MEMORY as usize,
++        )
++        .unwrap();
++        let user = region.as_ptr() as u64;
++        let region = GuestRegionMmap::new(region, GuestAddress(0)).unwrap();
++        let memory = GuestMemoryMmap::from_regions(vec![region]).unwrap();
++        let (ours, theirs) = UnixStream::pair().unwrap();
++        let (disk, asks) = (Arc::clone(disk), late.of(&VolumeName::from("held")));
++        let serving = thread::spawn(move || {
++            let watcher = Watcher::start(Arc::new(Plenty), virtax_storage::vhost::BUDGET)?;
++            let around = Around {
++                channel: &Channel::default(),
++                watcher: &watcher,
++                volume: "held",
++                mapped: &Arc::new(Mapped::default().asking(asks)),
++            };
++            serve(theirs, disk, id("held"), 1, around)
++        });
++        let mut frontend = Frontend::from_stream(ours, 1);
++        frontend.set_owner().unwrap();
++        frontend.get_features().unwrap();
++        let protocol = VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
++        frontend.set_features(FEATURES | protocol).unwrap();
++        frontend.get_protocol_features().unwrap();
++        frontend
++            .set_protocol_features(
++                VhostUserProtocolFeatures::CONFIG | VhostUserProtocolFeatures::MQ,
++            )
++            .unwrap();
++        frontend
++            .set_mem_table(&[VhostUserMemoryRegionInfo {
++                guest_phys_addr: 0,
++                memory_size: MEMORY,
++                userspace_addr: user,
++                mmap_offset: 0,
++                mmap_handle: file.as_raw_fd(),
++            }])
++            .unwrap();
++        let mut client = Self {
++            frontend,
++            memory,
++            user,
++            kick: EventFd::new(0).unwrap(),
++            call: EventFd::new(0).unwrap(),
++            serving,
++            asked: 0,
++        };
++        client.set_up(rings);
++        client
++    }
++
++    /// Sets the queue up from the start, as after a reset of the device.
++    fn set_up(&mut self, rings: Rings) {
++        self.asked = 0;
++        if rings.available == AVAILABLE {
++            self.put(AVAILABLE, &[0; 4]);
++        }
++        if rings.used == USED {
++            self.put(USED, &[0; 4]);
++        }
++        let _ = self.kick.write(0);
++        let frontend = &mut self.frontend;
++        frontend.set_vring_num(0, SIZE).unwrap();
++        frontend
++            .set_vring_addr(
++                0,
++                &VringConfigData {
++                    queue_max_size: SIZE,
++                    queue_size: SIZE,
++                    flags: 0,
++                    desc_table_addr: self.user + rings.table,
++                    used_ring_addr: self.user + rings.used,
++                    avail_ring_addr: self.user + rings.available,
++                    log_addr: None,
++                },
++            )
++            .unwrap();
++        frontend.set_vring_base(0, 0).unwrap();
++        frontend.set_vring_call(0, &self.call).unwrap();
++        frontend.set_vring_kick(0, &self.kick).unwrap();
++        frontend.set_vring_enable(0, true).unwrap();
++    }
++
++    fn put(&self, at: u64, bytes: &[u8]) {
++        self.memory.write_slice(bytes, GuestAddress(at)).unwrap();
++    }
++
++    fn page(&self, at: u64) -> Vec<u8> {
++        let mut page = vec![0; PAGE as usize];
++        self.memory.read_slice(&mut page, GuestAddress(at)).unwrap();
++        page
++    }
++
++    /// One descriptor, wherever its table lies.
++    fn descriptor(&self, at: u64, to: u64, len: u32, flags: u16, next: u16) {
++        self.put(at, &to.to_le_bytes());
++        self.put(at + 8, &len.to_le_bytes());
++        self.put(at + 12, &flags.to_le_bytes());
++        self.put(at + 14, &next.to_le_bytes());
++    }
++
++    fn header(slot: u16) -> u64 {
++        HEADERS + u64::from(slot) * PAGE
++    }
++
++    /// The header of a request at `slot`, its status not given yet.
++    fn says(&self, slot: u16, kind: u32, at: u64) {
++        let header = Self::header(slot);
++        self.put(header, &kind.to_le_bytes());
++        self.put(header + 8, &(at / 512).to_le_bytes());
++        self.put(header + STATUS, &[0xff]);
++    }
++
++    /// The three descriptors of a request, from the first of `table`.
++    fn chain(&self, table: u64, first: u16, slot: u16, kind: u32, data: u64) {
++        let of = |index: u16| table + u64::from(first + index) * 16;
++        let header = Self::header(slot);
++        let data_flags = if kind == IN { NEXT | WRITE } else { NEXT };
++        self.descriptor(of(0), header, 16, NEXT, first + 1);
++        self.descriptor(of(1), data, PAGE as u32, data_flags, first + 2);
++        self.descriptor(of(2), header + STATUS, 1, WRITE, 0);
++    }
++
++    /// Hands the server the chain at descriptor `head`.
++    fn give(&mut self, head: u16) {
++        let at = AVAILABLE + 4 + u64::from(self.asked % SIZE) * 2;
++        self.put(at, &head.to_le_bytes());
++        self.asked += 1;
++        self.memory
++            .store(self.asked, GuestAddress(AVAILABLE + 2), Ordering::Release)
++            .unwrap();
++        self.kick.write(1).unwrap();
++    }
++
++    /// Asks for a page of the disk from or into the memory at `data`.
++    fn ask(&mut self, slot: u16, kind: u32, at: u64, data: u64) {
++        self.says(slot, kind, at);
++        self.chain(TABLE, slot * 3, slot, kind, data);
++        self.give(slot * 3);
++    }
++
++    fn answered(&self) -> u16 {
++        self.memory
++            .load(GuestAddress(USED + 2), Ordering::Acquire)
++            .unwrap()
++    }
++
++    fn status(&self, slot: u16) -> u8 {
++        self.memory
++            .read_obj(GuestAddress(Self::header(slot) + STATUS))
++            .unwrap()
++    }
++
++    fn comes_to(&self, count: u16, within: Duration) -> bool {
++        let started = Instant::now();
++        while self.answered() < count {
++            if started.elapsed() > within {
++                return false;
++            }
++            thread::sleep(Duration::from_micros(20));
++        }
++        true
++    }
++
++    /// Reads one page of the disk into memory that is there, and checks it.
++    fn reads(&mut self, image: &Image, at: u64) {
++        let count = self.asked + 1;
++        self.ask(0, IN, at, HERE);
++        assert!(self.comes_to(count, AT_ONCE), "no answer within 1 s");
++        assert_eq!(self.status(0), 0);
++        assert!(self.page(HERE) == image.page(at));
++    }
++
++    /// Has the queue stop, which waits for what it took, and gives how many
++    /// requests it took.
++    fn stops(&mut self) -> u32 {
++        self.frontend.get_vring_base(0).unwrap()
++    }
++
++    fn end(self) {
++        assert!(!self.serving.is_finished(), "the session goes on");
++        drop(self.frontend);
++        self.serving.join().unwrap().unwrap();
++    }
++}
++
++/// Two volumes over one image layer, which is whole in the pool.
++struct Image {
++    _place: Place,
++    engine: Arc<Engine>,
++    disks: [Arc<Disk>; 2],
++    holds: Vec<u8>,
++}
++
++impl Image {
++    fn new() -> Self {
++        const SIZE: u64 = 8 * MIB;
++        let mut place = Place::small();
++        place.bucket = None;
++        let holds = pattern(5, SIZE as usize);
++        place
++            .record
++            .put("seed", SIZE, &[], Some("img"), Some("worker-0"));
++        {
++            let engine = place.worker("worker-0");
++            let seed = VolumeName::from("seed");
++            let disk = engine.warm(&seed).expect("warm");
++            disk.write(0, &holds).expect("a write");
++            disk.flush().expect("a flush");
++            engine
++                .freeze(&seed, LayerName::from("seed-1"))
++                .expect("a freeze");
++            settle(&engine);
++            let _ = engine.stop();
++        }
++        let engine = place.worker("worker-1");
++        let disks = ["one", "two"].map(|name| {
++            let live = format!("{name}-live");
++            place
++                .record
++                .put(name, SIZE, &["img"], Some(&live), Some("worker-1"));
++            engine.warm(&VolumeName::from(name)).expect("warm")
++        });
++        Self {
++            _place: place,
++            engine,
++            disks,
++            holds,
++        }
++    }
++
++    fn page(&self, at: u64) -> &[u8] {
++        &self.holds[at as usize..(at + PAGE) as usize]
++    }
++
++    /// Another machine, all of whose memory is there.
++    fn other(&self) -> Client {
++        // SAFETY: memfd_create takes a nul-terminated name and flags and returns a new descriptor.
++        let fd = unsafe { libc::memfd_create(c"other".as_ptr(), 0) };
++        assert!(fd >= 0);
++        // SAFETY: the descriptor was just created and nothing else owns it.
++        let file = unsafe { File::from_raw_fd(fd) };
++        file.set_len(MEMORY).unwrap();
++        Client::new(&self.disks[1], &file, &LateMemory::default(), RINGS)
++    }
++}
++
++/// While a read into a page still to come, and a write from another, wait: the
++/// same disk answers what needs no such page, the second disk over the same
++/// image reads it, and the image's local copies are let go of, each within a
++/// second. Once the pages come both are carried out, with the right bytes.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_request_that_waits_for_memory_holds_up_no_other_and_no_shared_layer() {
++    let image = Image::new();
++    let coming = Coming::new("waits");
++    let late = LateMemory::default();
++    let mut one = Client::new(&image.disks[0], coming.memory.file(), &late, RINGS);
++    let mut two = image.other();
++    two.reads(&image, 0);
++
++    one.ask(1, IN, 5 * MIB, LATE);
++    one.ask(2, OUT, 6 * MIB, LATE + PAGE);
++    until("both to wait", || coming.waiting() == 2);
++    let wanted = coming.incoming.wanted(8, LONG).unwrap();
++    assert!(!wanted.is_empty());
++    assert!(
++        wanted
++            .iter()
++            .all(|at| (LATE..LATE + 2 * PAGE).contains(&at.0))
++    );
++
++    one.ask(3, IN, 3 * MIB, HERE + PAGE);
++    assert!(one.comes_to(1, AT_ONCE), "the same disk goes on");
++    assert_eq!(
++        (one.status(3), one.status(1), one.status(2)),
++        (0, 0xff, 0xff)
++    );
++    assert!(one.page(HERE + PAGE) == image.page(3 * MIB));
++    two.reads(&image, 5 * MIB);
++    let started = Instant::now();
++    let freed = image.engine.make_room(u64::MAX);
++    let took = started.elapsed();
++    assert!(freed >= 4 * MIB, "the image's local copy went: {freed}");
++    assert!(took < AT_ONCE, "it waited for nobody's memory: {took:?}");
++    two.reads(&image, 5 * MIB + PAGE);
++    assert_eq!(one.answered(), 1, "the two wait still");
++
++    let written = pattern(9, PAGE as usize);
++    coming.come(LATE, &vec![1; PAGE as usize]);
++    coming.come(LATE + PAGE, &written);
++    assert!(one.comes_to(3, LONG));
++    assert_eq!((one.status(1), one.status(2)), (0, 0));
++    assert!(one.page(LATE) == image.page(5 * MIB), "read over what came");
++    let mut now = vec![0; PAGE as usize];
++    image.disks[0].read(6 * MIB, &mut now).unwrap();
++    assert!(now == written, "what came was written, nothing else");
++    assert!(
++        late.asked() > 0,
++        "nobody said that this memory is all there"
++    );
++    one.end();
++    two.end();
++}
++
++/// A header, and an indirect table, on a page that is still to come hold up
++/// only their own queue, and are read as they came.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_header_or_table_that_is_still_to_come_is_read_as_it_came() {
++    let image = Image::new();
++    let coming = Coming::new("header");
++    let late = LateMemory::default();
++    late.say(std::collections::HashSet::from([VolumeName::from("held")]));
++    let mut one = Client::new(&image.disks[0], coming.memory.file(), &late, RINGS);
++    let mut two = image.other();
++
++    // The header, whose sector only what comes says.
++    one.says(1, IN, 0);
++    one.chain(TABLE, 3, 1, IN, HERE);
++    one.put(TABLE + 3 * 16, &LATE.to_le_bytes());
++    one.give(3);
++    until("the queue to wait", || coming.waiting() == 1);
++    two.reads(&image, MIB);
++    let mut page = vec![0; PAGE as usize];
++    page[8..16].copy_from_slice(&(2 * MIB / 512).to_le_bytes());
++    coming.come(LATE, &page);
++    assert!(one.comes_to(1, LONG));
++    assert_eq!(one.status(1), 0);
++    assert!(one.page(HERE) == image.page(2 * MIB));
++
++    // The table: made elsewhere, taken from there and handed in.
++    one.says(2, IN, 4 * MIB);
++    one.chain(INDIRECT, 0, 2, IN, HERE + PAGE);
++    let table = one.page(INDIRECT);
++    one.descriptor(TABLE, LATE + PAGE, 48, TABLE_ELSEWHERE, 0);
++    one.give(0);
++    until("the queue to wait", || coming.waiting() == 1);
++    two.reads(&image, MIB + PAGE);
++    assert_eq!(one.answered(), 1);
++    coming.come(LATE + PAGE, &table);
++    assert!(one.comes_to(2, LONG));
++    assert_eq!(one.status(2), 0);
++    assert!(one.page(HERE + PAGE) == image.page(4 * MIB));
++    one.end();
++    two.end();
++}
++
++const UNASKED: &str = "VIRTAX_TEST_UNASKED";
++
++/// A page that never comes: the request that needs it is answered with an
++/// error, the disk serves on, and so does the other.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_request_on_a_page_that_never_comes_fails_and_nothing_else_does() {
++    let image = Image::new();
++    let coming = Coming::damaged("fails");
++    let late = LateMemory::default();
++    if std::env::var_os(UNASKED).is_some() {
++        late.say(std::collections::HashSet::new());
++    }
++    let mut one = Client::new(&image.disks[0], coming.memory.file(), &late, RINGS);
++    let mut two = image.other();
++    for (count, kind) in [(1, IN), (2, OUT)] {
++        one.ask(1, kind, MIB, LATE);
++        assert!(one.comes_to(count, LONG));
++        assert_eq!(one.status(1), 1, "an input or output error");
++    }
++    let mut now = vec![0; PAGE as usize];
++    image.disks[0].read(MIB, &mut now).unwrap();
++    assert!(now == image.page(MIB), "nothing was written");
++    one.reads(&image, 2 * MIB);
++    two.reads(&image, 2 * MIB);
++    let arriving = coming.control.arriving(coming.incoming.layer());
++    let stage = arriving.unwrap().unwrap().stage;
++    assert_eq!(stage, Stage::GivenUp(GivenUp::Damaged));
++    one.end();
++    two.end();
++}
++
++/// Why it is asked first: a server told that all of this memory is there is
++/// ended by the same read, with a signal, and with it everybody's disks.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_server_that_does_not_ask_first_is_ended_by_the_same_request() {
++    let ended = std::process::Command::new(std::env::current_exe().unwrap())
++        .args([
++            "late_memory::a_request_on_a_page_that_never_comes_fails_and_nothing_else_does",
++            "--exact",
++            "--ignored",
++        ])
++        .env(UNASKED, "1")
++        .output()
++        .unwrap();
++    assert_eq!(ended.status.signal(), Some(libc::SIGBUS), "{ended:?}");
++}
++
++/// A machine that means harm: it has the server read a chain while it changes
++/// the addresses in it, in the ring's own table, in an indirect one, and of the
++/// indirect one, between a page that is there and one that never comes. Each
++/// request is answered, or ends its own queue; the server lives, and a read it
++/// says went well holds the disk's bytes.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn addresses_changed_while_they_are_read_end_no_more_than_their_own_queue() {
++    const REQUESTS: u64 = 10_000;
++    let image = Image::new();
++    let coming = Coming::damaged("hostile");
++    let late = LateMemory::default();
++    let mut one = Client::new(&image.disks[0], coming.memory.file(), &late, RINGS);
++    let mut two = image.other();
++    let (mut well, mut failed, mut broken) = (0u64, 0u64, 0u64);
++    let changing = [
++        // The data of the chain in the ring's table, whose head is 0.
++        (TABLE + 16, HERE),
++        // The data in the indirect table.
++        (INDIRECT + 16, HERE),
++        // Where the indirect table is, whose head is 8.
++        (TABLE + 8 * 16, INDIRECT),
++    ];
++    let over = Arc::new(AtomicBool::new(false));
++    let changer = thread::spawn({
++        let (over, memory) = (Arc::clone(&over), one.memory.clone());
++        move || {
++            let mut round = 0u32;
++            while !over.load(Ordering::Relaxed) {
++                for (index, (at, here)) in changing.into_iter().enumerate() {
++                    // Each at its own pace.
++                    let never = (round >> index) & 1 == 1;
++                    let to = if never { LATE } else { here };
++                    memory
++                        .store(to, GuestAddress(at), Ordering::Relaxed)
++                        .unwrap();
++                }
++                round = round.wrapping_add(1);
++                for _ in 0..round % 64 {
++                    std::hint::spin_loop();
++                }
++            }
++        }
++    });
++    for request in 0..REQUESTS {
++        let at = (request * 7 % 2048) * PAGE;
++        one.says(0, IN, at);
++        one.chain(TABLE, 0, 0, IN, HERE);
++        one.chain(INDIRECT, 0, 0, IN, HERE);
++        one.descriptor(TABLE + 8 * 16, INDIRECT, 48, TABLE_ELSEWHERE, 0);
++        let count = one.asked + 1;
++        one.give(if request % 2 == 0 { 0 } else { 8 });
++        let answered = one.comes_to(count, Duration::from_millis(5)) || {
++            // Slow, or its queue takes no more: this waits for what it took.
++            one.stops();
++            let answered = one.answered() == count;
++            one.set_up(RINGS);
++            answered
++        };
++        match (answered, one.status(0)) {
++            (true, 0) => {
++                assert!(one.page(HERE) == image.page(at), "request {request}");
++                well += 1;
++            }
++            (true, _) => failed += 1,
++            (false, _) => broken += 1,
++        }
++        if one.asked > 30_000 {
++            one.stops();
++            one.set_up(RINGS);
++        }
++        if request % 1000 == 0 {
++            two.reads(&image, at);
++        }
++    }
++    over.store(true, Ordering::Relaxed);
++    changer.join().unwrap();
++    println!("of {REQUESTS}: {well} went well, {failed} failed, {broken} ended their queue");
++    assert!(well > 100 && failed > 100 && broken > 100);
++    one.stops();
++    one.set_up(RINGS);
++    one.reads(&image, MIB);
++    two.reads(&image, MIB);
++    one.end();
++    two.end();
++}
++
++/// Each of the three rings on a page that never comes: the queue takes
++/// nothing, stops when it is asked to and serves again set up elsewhere.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_ring_on_a_page_that_never_comes_ends_only_its_queue() {
++    let image = Image::new();
++    let coming = Coming::damaged("rings");
++    let late = LateMemory::default();
++    let mut two = image.other();
++    let on = |table, available, used| Rings {
++        table,
++        available,
++        used,
++    };
++    for (which, rings) in [
++        ("table", on(LATE, AVAILABLE, USED)),
++        ("available ring", on(TABLE, LATE, USED)),
++        ("used ring", on(TABLE, AVAILABLE, LATE)),
++    ] {
++        let mut one = Client::new(&image.disks[0], coming.memory.file(), &late, rings);
++        let asked = late.asked();
++        if rings.available == AVAILABLE {
++            one.ask(1, IN, MIB, HERE + PAGE);
++        } else {
++            one.says(1, IN, MIB);
++            one.kick.write(1).unwrap();
++        }
++        until("the queue to look", || late.asked() > asked);
++        two.reads(&image, MIB);
++        assert_eq!(one.stops(), 0, "{which}: nothing was taken");
++        assert_eq!(one.status(1), 0xff, "{which}: nothing was answered");
++        one.set_up(RINGS);
++        one.reads(&image, 3 * MIB);
++        one.end();
++    }
++    two.end();
++}

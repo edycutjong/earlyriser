@@ -1,0 +1,2432 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 16:50:21 +0700
+Subject: [PATCH] storage: bring a layer of memory while machines run over it
+
+A new order, beside the one there is: the pages a layer will have are declared
+from its index, the worker is told that the layer is known, and then what a
+machine waits for is read before what it used the last time, and that before
+the rest. While somebody waits only a few other pieces are read, over all the
+layers that arrive; early_reads says how many. After a restart the host module
+is asked what is missing. A piece that reads wrong twice ends the waits for it
+and nothing of it is laid. Forgetting a layer calls off its bring.
+---
+ .../proto/virtax/storage/storage.proto        |   37 +
+ worker/storage/src/config.rs                  |    5 +
+ worker/storage/src/engine/cluster.rs          |    5 +
+ worker/storage/src/engine/early.rs            | 1005 +++++++++++++++++
+ worker/storage/src/engine/engine.rs           |    5 +
+ worker/storage/src/engine/memory.rs           |   90 +-
+ worker/storage/src/engine/mod.rs              |   24 +
+ worker/storage/src/engine/shared.rs           |    2 +
+ worker/storage/src/lib.rs                     |    5 +
+ worker/storage/src/link.rs                    |    2 +
+ worker/storage/src/memory.rs                  |   53 +-
+ worker/storage/src/orders.rs                  |   62 +-
+ worker/storage/src/wire.rs                    |   52 +
+ worker/storage/tests/engine.rs                |    3 +
+ worker/storage/tests/engine/early.rs          |  694 ++++++++++++
+ 15 files changed, 2027 insertions(+), 17 deletions(-)
+ create mode 100644 worker/storage/src/engine/early.rs
+ create mode 100644 worker/storage/tests/engine/early.rs
+
+diff --git a/worker/storage/proto/virtax/storage/storage.proto b/worker/storage/proto/virtax/storage/storage.proto
+index 3386c1a77741..751de609c63e 100644
+--- a/worker/storage/proto/virtax/storage/storage.proto
++++ b/worker/storage/proto/virtax/storage/storage.proto
+@@ -191,6 +191,17 @@ message TellHere {
+   string layer = 1;
+ }
+ 
++// The host module has the list of the layer's pages, and its bytes are on their
++// way: a machine may be made over it, and waits for a page that is not there.
++message TellKnown {
++  string layer = 1;
++}
++
++// The answer to an OrderMemoryLate, with its number.
++message TellMemoryLate {
++  uint64 number = 1;
++}
++
+ message TellFrozen {
+   string volume = 1;
+   string live = 2;
+@@ -312,6 +323,8 @@ message Told {
+     TellDeleted deleted = 21;
+     TellLetGo let_go = 22;
+     TellDeleting deleting = 23;
++    TellKnown known = 24;
++    TellMemoryLate memory_late = 25;
+   }
+ }
+ 
+@@ -472,6 +485,28 @@ message OrderBring {
+   repeated string layers = 1;
+ }
+ 
++// Bring the layers as OrderBring does, and say of each when a machine may run
++// over it already (TellKnown); from then on what is waited for is read first.
++message OrderBringEarly {
++  repeated string layers = 1;
++  // What the machine used of its memory the last times it woke, read next.
++  repeated Range used_before = 2;
++}
++
++message Range {
++  uint64 from = 1;
++  uint64 size = 2;
++}
++
++// The volumes, all of them, whose machine runs over memory that is not whole
++// here: this server asks for that memory before it touches it. It asks for
++// every machine's until it is told so the first time. Answered with
++// TellMemoryLate.
++message OrderMemoryLate {
++  uint64 number = 1;
++  repeated string volumes = 2;
++}
++
+ message OrderKeep {
+   string point = 1;
+   bytes state = 2;
+@@ -566,6 +601,8 @@ message Ordered {
+     OrderPin pin = 22;
+     OrderUnpin unpin = 23;
+     OrderLetGo let_go = 24;
++    OrderBringEarly bring_early = 25;
++    OrderMemoryLate memory_late = 26;
+   }
+   optional TraceContext trace = 11;
+ }
+diff --git a/worker/storage/src/config.rs b/worker/storage/src/config.rs
+index 48520a4b0cd8..c1216428e6d6 100644
+--- a/worker/storage/src/config.rs
++++ b/worker/storage/src/config.rs
+@@ -114,6 +114,9 @@ pub struct Config {
+     /// written into the pool before it stops; under the time its unit is
+     /// given to stop.
+     pub push_before_stop: Duration,
++    /// How many pieces of a layer of memory that machines run over already
++    /// are read at once, beside those a machine waits for.
++    pub early_reads: usize,
+ }
+ 
+ #[derive(Deserialize)]
+@@ -128,6 +131,7 @@ struct Written {
+     pools: BTreeMap<String, WrittenPool>,
+     telemetry: Option<virtax_program::telemetry::TelemetryConfig>,
+     push_before_stop_seconds: Option<u64>,
++    early_reads: Option<usize>,
+ }
+ 
+ #[derive(Deserialize)]
+@@ -366,6 +370,7 @@ impl Config {
+             pools,
+             telemetry: written.telemetry,
+             push_before_stop,
++            early_reads: written.early_reads.unwrap_or(crate::engine::EARLY_READS),
+         })
+     }
+ 
+diff --git a/worker/storage/src/engine/cluster.rs b/worker/storage/src/engine/cluster.rs
+index eddca359741b..c129987a66f3 100644
+--- a/worker/storage/src/engine/cluster.rs
++++ b/worker/storage/src/engine/cluster.rs
+@@ -186,6 +186,11 @@ pub enum Told {
+         of: Option<Vec<(PoolName, u64)>>,
+     },
+     Here(MemoryLayerName),
++    /// The host module knows which pages the layer will have: a machine may run
++    /// over it while they come.
++    Known(MemoryLayerName),
++    /// The worker's word of whose memory may be late is taken, by its number.
++    MemoryLate(u64),
+     /// A point's state in the pool, with every place it is made of when this
+     /// storage server knows them all, and none at all when it does not.
+     Kept {
+diff --git a/worker/storage/src/engine/early.rs b/worker/storage/src/engine/early.rs
+new file mode 100644
+index 000000000000..e45467ec2dee
+--- /dev/null
++++ b/worker/storage/src/engine/early.rs
+@@ -0,0 +1,1005 @@
++//! Bringing a layer of memory that machines may run over before it is whole.
++//!
++//! The host module is told which pages will come, and from then on whoever
++//! needs one that is not there waits for it. So the order of reading matters
++//! here: a piece somebody waits for goes first, then the pieces the machine
++//! used the last time it woke, then the rest. While anybody waits, few pieces
++//! of the rest are on their way, for the whole storage server and not for each
++//! layer: what the disk was given already cannot be overtaken.
++//!
++//! A read that fails is tried again with the layer still open, so that its
++//! being closed means one of three things: this server is gone, the module had
++//! no room, or the hand-in was called off.
++
++use std::collections::{BTreeMap, HashMap, VecDeque};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
++use std::thread;
++use std::time::{Duration, Instant};
++
++use virtax_host_module::{GivenUp, Pages};
++
++use super::cluster::{AnyLayer, MemoryLayerName};
++use super::engine::Engine;
++use super::format::{BLOCK_U64, MemoryIndex, PIECE, data_crc};
++use super::memory::Runs;
++use super::pieces::Pieces;
++use super::place::{PoolPlace, Stream};
++use super::pool::{PoolFailure, ReadDone};
++use super::shared::Shared;
++use super::{EarlySink, EngineError};
++
++/// How many pieces nobody waits for are on their way at once, for all layers
++/// together, while somebody waits for a page or did a moment ago.
++pub const FEW: usize = 8;
++/// The most of them once nobody has waited for [`QUIET`]; the pieces the
++/// engine holds are fewer on a worker, and bound it first.
++const MOST: usize = 1024;
++/// How long nobody waits before more of the rest is read at once.
++const QUIET: Duration = Duration::from_secs(1);
++/// Pieces kept apart for what is waited for: it never queues for a buffer
++/// behind what is not.
++const KEPT_FOR_WAITED: usize = 32;
++/// How long the module is asked at a time which pages are waited for.
++const LISTENED: Duration = Duration::from_millis(100);
++/// How long a bring that cannot go on by itself waits before it looks again.
++const LOOK_AGAIN: Duration = Duration::from_millis(100);
++/// The same when it waits for a buffer, which nobody says is back.
++const BUFFER_AGAIN: Duration = Duration::from_millis(5);
++/// The steps in which a pool that does not read is tried again.
++const TRIED_AGAIN: [Duration; 4] = [
++    Duration::from_secs(1),
++    Duration::from_secs(2),
++    Duration::from_secs(4),
++    Duration::from_secs(8),
++];
++const WRITERS: u64 = 8;
++
++/// What the brings of a storage server share: whose turn it is to read a piece
++/// nobody waits for.
++pub(super) struct Turns {
++    held: Mutex<Held>,
++    pieces: Pieces,
++}
++
++struct Held {
++    few: usize,
++    most_now: usize,
++    on_their_way: usize,
++    waited: Instant,
++    next: u64,
++    brings: BTreeMap<u64, Bring>,
++}
++
++struct Bring {
++    layer: MemoryLayerName,
++    /// Whether it has a piece to read that nobody waits for.
++    ready: bool,
++    /// Whether that piece is one the machine used the last time.
++    used_before: bool,
++    left: u64,
++    /// It was told that nobody needs its layer, and has not answered.
++    called_off: bool,
++    says: mpsc::Sender<Event>,
++}
++
++impl Bring {
++    fn before(&self, me: u64, other: &Self, them: u64) -> bool {
++        (!self.used_before, self.left, me) < (!other.used_before, other.left, them)
++    }
++}
++
++impl Default for Turns {
++    fn default() -> Self {
++        Self {
++            held: Mutex::new(Held {
++                few: FEW,
++                most_now: FEW,
++                on_their_way: 0,
++                waited: Instant::now(),
++                next: 0,
++                brings: BTreeMap::new(),
++            }),
++            pieces: Pieces::new(KEPT_FOR_WAITED, PIECE as usize),
++        }
++    }
++}
++
++impl Turns {
++    fn held(&self) -> MutexGuard<'_, Held> {
++        self.held.lock().unwrap_or_else(PoisonError::into_inner)
++    }
++
++    pub(super) fn set_few(&self, few: usize) {
++        let mut held = self.held();
++        held.few = few.min(MOST);
++        held.most_now = held.few;
++    }
++
++    fn join(&self, layer: &MemoryLayerName, left: u64, says: mpsc::Sender<Event>) -> Turn<'_> {
++        let mut held = self.held();
++        let me = held.next;
++        held.next += 1;
++        // A machine starts over it next, and will wait.
++        held.waited = Instant::now();
++        held.most_now = held.few;
++        held.brings.insert(
++            me,
++            Bring {
++                layer: layer.clone(),
++                ready: false,
++                used_before: false,
++                left,
++                called_off: false,
++                says,
++            },
++        );
++        Turn { turns: self, me }
++    }
++
++    /// Tells the bring of `layer`, if one is under way, that nobody needs it.
++    fn call_off(&self, layer: &MemoryLayerName) -> bool {
++        let mut held = self.held();
++        let mut told = false;
++        for bring in held
++            .brings
++            .values_mut()
++            .filter(|bring| bring.layer == *layer)
++        {
++            bring.called_off = bring.says.send(Event::CalledOff).is_ok();
++            told |= bring.called_off;
++        }
++        told
++    }
++
++    /// Whether the bring of `layer` under way, if there is one, was called off
++    /// and has not said that it goes on.
++    pub(super) fn ending(&self, layer: &MemoryLayerName) -> Option<bool> {
++        self.held()
++            .brings
++            .values()
++            .find(|bring| bring.layer == *layer)
++            .map(|bring| bring.called_off)
++    }
++}
++
++impl Held {
++    fn others_look(&self, me: u64) {
++        for (_, bring) in self.brings.iter().filter(|(id, _)| **id != me) {
++            if bring.ready {
++                let _ = bring.says.send(Event::Turn);
++            }
++        }
++    }
++}
++
++/// One bring's place among the others; it leaves with it.
++struct Turn<'a> {
++    turns: &'a Turns,
++    me: u64,
++}
++
++impl Turn<'_> {
++    /// Says that the bring was called off and goes on.
++    fn goes_on(&self) {
++        if let Some(bring) = self.turns.held().brings.get_mut(&self.me) {
++            bring.called_off = false;
++        }
++    }
++
++    /// Says what this bring has left, and whether a piece nobody waits for is
++    /// among it.
++    fn stands(&self, ready: bool, used_before: bool, left: u64) {
++        let mut held = self.turns.held();
++        let Some(bring) = held.brings.get_mut(&self.me) else {
++            return;
++        };
++        let gives_way =
++            (bring.ready && !ready) || (bring.used_before && !used_before && bring.ready);
++        bring.ready = ready;
++        bring.used_before = used_before;
++        bring.left = left;
++        if gives_way {
++            held.others_look(self.me);
++        }
++    }
++
++    fn somebody_waits(&self) {
++        let mut held = self.turns.held();
++        held.waited = Instant::now();
++        held.most_now = held.few;
++    }
++
++    /// Whether this bring may read a piece nobody waits for now; if so it is
++    /// counted until [`landed`](Self::landed).
++    fn may(&self) -> bool {
++        let mut held = self.turns.held();
++        if held.most_now == 0 && held.waited.elapsed() >= QUIET {
++            held.most_now = 1;
++        }
++        if held.on_their_way >= held.most_now {
++            return false;
++        }
++        let Some(mine) = held.brings.get(&self.me) else {
++            return false;
++        };
++        if held
++            .brings
++            .iter()
++            .any(|(id, bring)| *id != self.me && bring.ready && bring.before(*id, mine, self.me))
++        {
++            return false;
++        }
++        held.on_their_way += 1;
++        true
++    }
++
++    /// A piece nobody waited for is in, or was not read after all.
++    fn landed(&self, read: bool) {
++        let mut held = self.turns.held();
++        held.on_their_way -= 1;
++        // One more for each that landed: twice as many each time the disk
++        // has answered them all, for as long as nobody waits.
++        if read && held.waited.elapsed() >= QUIET {
++            held.most_now = (held.most_now + 1).min(MOST);
++        }
++        held.others_look(self.me);
++    }
++}
++
++impl Drop for Turn<'_> {
++    fn drop(&mut self) {
++        let mut held = self.turns.held();
++        held.brings.remove(&self.me);
++        held.others_look(self.me);
++    }
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Lane {
++    Waited,
++    Rest,
++}
++
++enum Event {
++    /// The pages somebody waits for, by where they are in the layer.
++    Waited(Vec<u64>),
++    /// The module no longer says what is waited for.
++    Deaf(std::io::Error),
++    Landed(u64, Lane, Result<(), EngineError>),
++    /// Another bring gave way.
++    Turn,
++    CalledOff,
++}
++
++/// Pieces read and not yet handed in, taken by the writers: those waited for
++/// first.
++#[derive(Default)]
++struct Read {
++    held: Mutex<ReadHeld>,
++    more: Condvar,
++}
++
++#[derive(Default)]
++struct ReadHeld {
++    waited: VecDeque<(u64, Result<Vec<u8>, PoolFailure>)>,
++    rest: VecDeque<(u64, Result<Vec<u8>, PoolFailure>)>,
++    over: bool,
++}
++
++impl Read {
++    fn put(&self, piece: u64, lane: Lane, read: Result<Vec<u8>, PoolFailure>) {
++        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
++        match lane {
++            Lane::Waited => held.waited.push_back((piece, read)),
++            Lane::Rest => held.rest.push_back((piece, read)),
++        }
++        drop(held);
++        self.more.notify_one();
++    }
++
++    fn take(&self) -> Option<(u64, Lane, Result<Vec<u8>, PoolFailure>)> {
++        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
++        loop {
++            if let Some((piece, read)) = held.waited.pop_front() {
++                return Some((piece, Lane::Waited, read));
++            }
++            if let Some((piece, read)) = held.rest.pop_front() {
++                return Some((piece, Lane::Rest, read));
++            }
++            if held.over {
++                return None;
++            }
++            held = self.more.wait(held).unwrap_or_else(PoisonError::into_inner);
++        }
++    }
++
++    fn end(&self) {
++        self.held
++            .lock()
++            .unwrap_or_else(PoisonError::into_inner)
++            .over = true;
++        self.more.notify_all();
++    }
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum State {
++    /// Every page of it is here.
++    Here,
++    Lacking,
++    OnItsWay,
++}
++
++/// A piece somebody waits for.
++struct Waited {
++    since: Instant,
++    /// The first page of it that was asked for, and how many were.
++    page: u64,
++    pages: u64,
++    /// Whether it was on its way when it was first asked for.
++    on_its_way: bool,
++}
++
++/// Which pieces a bring still has to read, and in which order.
++struct ToDo {
++    state: Vec<State>,
++    lacking: u64,
++    on_their_way: u64,
++    waited: VecDeque<u64>,
++    used_before: VecDeque<u64>,
++    next: u64,
++    asked: HashMap<u64, Waited>,
++}
++
++impl ToDo {
++    fn new(pieces: u64) -> Self {
++        Self {
++            state: vec![State::Here; pieces as usize],
++            lacking: 0,
++            on_their_way: 0,
++            waited: VecDeque::new(),
++            used_before: VecDeque::new(),
++            next: 0,
++            asked: HashMap::new(),
++        }
++    }
++
++    fn lacks(&mut self, piece: u64) {
++        let state = &mut self.state[piece as usize];
++        match state {
++            State::Lacking => return,
++            State::OnItsWay => self.on_their_way -= 1,
++            State::Here => {}
++        }
++        *state = State::Lacking;
++        self.lacking += 1;
++        self.next = self.next.min(piece);
++        if self.asked.contains_key(&piece) {
++            self.waited.push_back(piece);
++        }
++    }
++
++    fn is_lacking(&self, piece: u64) -> bool {
++        self.state[piece as usize] == State::Lacking
++    }
++
++    fn issue(&mut self, piece: u64) {
++        self.state[piece as usize] = State::OnItsWay;
++        self.lacking -= 1;
++        self.on_their_way += 1;
++    }
++
++    fn here(&mut self, piece: u64) {
++        self.state[piece as usize] = State::Here;
++        self.on_their_way -= 1;
++    }
++
++    fn next_waited(&mut self) -> Option<u64> {
++        while let Some(piece) = self.waited.front().copied() {
++            if self.is_lacking(piece) {
++                return Some(piece);
++            }
++            self.waited.pop_front();
++        }
++        None
++    }
++
++    /// The next piece nobody waits for, and whether it was used before.
++    fn next_rest(&mut self) -> Option<(u64, bool)> {
++        while let Some(piece) = self.used_before.front().copied() {
++            if self.is_lacking(piece) {
++                return Some((piece, true));
++            }
++            self.used_before.pop_front();
++        }
++        while self.next < self.state.len() as u64 {
++            if self.is_lacking(self.next) {
++                return Some((self.next, false));
++            }
++            self.next += 1;
++        }
++        None
++    }
++
++    fn done(&self) -> bool {
++        self.lacking == 0 && self.on_their_way == 0
++    }
++}
++
++/// Where a layer's pieces are read, and the sums they must have.
++struct Source {
++    places: BTreeMap<u32, PoolPlace>,
++    data_at: u64,
++    index: MemoryIndex,
++    /// The copy a pin keeps on this worker's disk, not the pool.
++    copy: bool,
++}
++
++impl Engine {
++    /// How many pieces nobody waits for are read at once while somebody waits.
++    pub fn set_early_reads(&self, few: usize) {
++        self.shared.early.set_few(few);
++    }
++
++    /// Ends the bring of `layer` if no region is over it; says whether one was
++    /// under way to be told.
++    pub fn call_off(&self, layer: &MemoryLayerName) -> bool {
++        self.shared.early.call_off(layer)
++    }
++
++    fn early_source(&self, layer: &MemoryLayerName, copy: bool) -> Result<Source, EngineError> {
++        if copy && let Some((places, (header, index))) = self.local_memory(layer) {
++            return Ok(Source {
++                places,
++                data_at: header.data_at,
++                index,
++                copy: true,
++            });
++        }
++        let segments = self.shared.cluster.layer(layer)?;
++        let places = self
++            .shared
++            .find(&AnyLayer::Memory(layer.clone()), &segments)?
++            .memory;
++        let (header, index) = self.whole_index(layer, &places)?;
++        Ok(Source {
++            places,
++            data_at: header.data_at,
++            index,
++            copy: false,
++        })
++    }
++
++    /// Brings `layer` with machines running over it: says which pages will
++    /// come, calls `known`, and brings them, what is waited for first, then
++    /// what lies in `used_before`. `None` when the module does not take the
++    /// list, as for a layer some pages of which were handed in without one:
++    /// it is then brought whole before anything runs over it.
++    pub(super) fn bring_early(
++        &self,
++        layer: &MemoryLayerName,
++        sink: &dyn EarlySink,
++        used_before: &[Pages],
++        known: &dyn Fn(),
++    ) -> Result<Option<()>, EngineError> {
++        let started = Instant::now();
++        let source = self.early_source(layer, true)?;
++        let in_order = source
++            .index
++            .pages
++            .windows(2)
++            .all(|pair| pair[0].from.0 + pair[0].size.0 <= pair[1].from.0);
++        if !in_order {
++            tracing::info!(%layer, "the pages of a layer of memory are not kept in order: it is brought whole before a machine runs over it");
++            return Ok(None);
++        }
++        if let Err(refused) = sink.declare(&source.index.pages) {
++            tracing::info!(%layer, %refused, "the host module does not take the list of a layer's pages: it is brought whole before a machine runs over it");
++            return Ok(None);
++        }
++        known();
++        let known_after = started.elapsed();
++        let told = OneBring {
++            engine: self,
++            shared: &self.shared,
++            layer,
++            sink,
++            runs: Runs::new(source.index.pages.clone()),
++            started,
++        }
++        .bring(source, used_before)?;
++        tracing::info!(
++            %layer,
++            bytes = told.bytes,
++            took = ?started.elapsed(),
++            known_after_us = u64::try_from(known_after.as_micros()).unwrap_or(u64::MAX),
++            pieces_waited_for = told.waited,
++            pieces_used_before = told.used_before,
++            pieces = told.pieces,
++            "a layer of memory was brought with machines running over it"
++        );
++        Ok(Some(()))
++    }
++}
++
++struct Brought {
++    bytes: u64,
++    pieces: u64,
++    waited: u64,
++    used_before: u64,
++}
++
++struct OneBring<'a> {
++    engine: &'a Engine,
++    shared: &'a Arc<Shared>,
++    layer: &'a MemoryLayerName,
++    sink: &'a dyn EarlySink,
++    runs: Runs,
++    started: Instant,
++}
++
++impl OneBring<'_> {
++    fn failed(&self, what: &str, source: std::io::Error) -> EngineError {
++        EngineError::Io {
++            what: format!("{what} layer of memory {}", self.layer),
++            source,
++        }
++    }
++
++    /// Marks what the module lacks as still to be read.
++    fn ask_what_lacks(&self, to_do: &mut ToDo) -> Result<(), EngineError> {
++        let lacks = self
++            .sink
++            .lacks()
++            .map_err(|source| self.failed("asking what is missing of", source))?;
++        for pages in lacks {
++            for piece in self.runs.pieces_of(&pages) {
++                to_do.lacks(piece);
++            }
++        }
++        Ok(())
++    }
++
++    fn bring(&self, source: Source, used_before: &[Pages]) -> Result<Brought, EngineError> {
++        let pieces = self.runs.total.div_ceil(PIECE);
++        let mut to_do = ToDo::new(pieces);
++        self.ask_what_lacks(&mut to_do)?;
++        for pages in used_before {
++            for piece in self.runs.pieces_of(pages) {
++                if to_do.is_lacking(piece) && to_do.used_before.back() != Some(&piece) {
++                    to_do.used_before.push_back(piece);
++                }
++            }
++        }
++        let mut brought = Brought {
++            bytes: self.runs.total,
++            pieces: to_do.lacking,
++            waited: 0,
++            used_before: 0,
++        };
++        if to_do.lacking < pieces {
++            tracing::info!(layer = %self.layer, pieces, lacking = to_do.lacking, "a layer of memory was begun before: only what is missing is brought");
++        }
++        let (says, events) = mpsc::channel();
++        let turn = self
++            .shared
++            .early
++            .join(self.layer, to_do.lacking, says.clone());
++        let read = Arc::new(Read::default());
++        // The sums of the pieces; a layer's never change, wherever it is read.
++        let sums = source.index.crcs.clone();
++        let over = AtomicBool::new(false);
++        thread::scope(|scope| {
++            for _ in 0..WRITERS.min(to_do.lacking.max(1)) {
++                let (says, read, sums) = (says.clone(), &read, &sums);
++                scope.spawn(move || {
++                    while let Some((piece, lane, data)) = read.take() {
++                        let landed = self.hand_in(piece, lane, data, sums);
++                        if says.send(Event::Landed(piece, lane, landed)).is_err() {
++                            return;
++                        }
++                    }
++                });
++            }
++            let (over_seen, listening) = (&over, says.clone());
++            scope.spawn(move || {
++                while !over_seen.load(Ordering::Acquire) {
++                    let heard = match self.sink.wanted(LISTENED) {
++                        Ok(pages) if pages.is_empty() => continue,
++                        Ok(pages) => Event::Waited(pages),
++                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
++                        Err(error) => {
++                            let _ = listening.send(Event::Deaf(error));
++                            return;
++                        }
++                    };
++                    if listening.send(heard).is_err() {
++                        return;
++                    }
++                }
++            });
++            let mut source = source;
++            let ended = self.go_on(&mut source, &mut to_do, &mut brought, &turn, &events, &read);
++            over.store(true, Ordering::Release);
++            // Every read issued has answered before the bring ends, as the
++            // buffers and the count of what is on its way are given back then.
++            while to_do.on_their_way > 0 {
++                let Ok(event) = events.recv() else { break };
++                if let Event::Landed(piece, lane, _) = event {
++                    to_do.here(piece);
++                    if lane == Lane::Rest {
++                        turn.landed(false);
++                    }
++                }
++            }
++            read.end();
++            ended
++        })?;
++        Ok(brought)
++    }
++
++    /// Checks a piece and lays its pages.
++    fn hand_in(
++        &self,
++        piece: u64,
++        lane: Lane,
++        data: Result<Vec<u8>, PoolFailure>,
++        sums: &[u32],
++    ) -> Result<(), EngineError> {
++        let data = data?;
++        let handed = match data_crc(&data) == sums[piece as usize] {
++            true => self
++                .runs
++                .parts(piece * PIECE, data.len() as u64)
++                .into_iter()
++                .try_for_each(|(from, offset, part)| {
++                    self.sink.write(from, &data[offset..offset + part])
++                })
++                .map_err(|source| self.failed(&format!("handing in piece {piece} of"), source)),
++            false => Err(EngineError::Corrupt(
++                AnyLayer::Memory(self.layer.clone()),
++                format!("its piece {piece} does not match its checksum"),
++            )),
++        };
++        self.pieces(lane).give(data);
++        handed
++    }
++
++    fn pieces(&self, lane: Lane) -> &Pieces {
++        match lane {
++            Lane::Waited => &self.shared.early.pieces,
++            Lane::Rest => &self.shared.pieces,
++        }
++    }
++
++    fn go_on(
++        &self,
++        source: &mut Source,
++        to_do: &mut ToDo,
++        brought: &mut Brought,
++        turn: &Turn<'_>,
++        events: &mpsc::Receiver<Event>,
++        read: &Arc<Read>,
++    ) -> Result<(), EngineError> {
++        let mut wrong: HashMap<u64, u32> = HashMap::new();
++        let mut failures = 0usize;
++        let mut not_before: Option<Instant> = None;
++        let mut unfinished = 0u32;
++        loop {
++            if self.shared.is_stopped() {
++                return Err(EngineError::Stopped);
++            }
++            if to_do.done() {
++                match self.sink.finish() {
++                    Ok(true) => return Ok(()),
++                    Ok(false) if unfinished < 3 => {
++                        unfinished += 1;
++                        self.ask_what_lacks(to_do)?;
++                        continue;
++                    }
++                    Ok(false) => {
++                        return Err(EngineError::Invalid(format!(
++                            "the host module still lacks pages of layer of memory {} after all were handed in",
++                            self.layer
++                        )));
++                    }
++                    Err(source) => return Err(self.failed("finishing", source)),
++                }
++            }
++            let held_off = not_before.is_some_and(|at| Instant::now() < at);
++            let mut no_buffer = false;
++            if !held_off {
++                not_before = None;
++                no_buffer = self.issue(source, to_do, brought, turn, read);
++            }
++            let rest = to_do.next_rest();
++            turn.stands(
++                rest.is_some() && !held_off,
++                rest.is_some_and(|(_, used_before)| used_before),
++                to_do.lacking,
++            );
++            let patience = match no_buffer {
++                true => BUFFER_AGAIN,
++                false => LOOK_AGAIN,
++            };
++            let first = match events.recv_timeout(patience) {
++                Ok(event) => event,
++                Err(mpsc::RecvTimeoutError::Timeout) => continue,
++                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(EngineError::Stopped),
++            };
++            for event in std::iter::once(first).chain(events.try_iter()) {
++                match event {
++                    Event::Turn => {}
++                    Event::Deaf(error) => {
++                        return Err(self.failed("asking what is waited for of", error));
++                    }
++                    Event::CalledOff => match self.sink.give_up(GivenUp::CalledOff) {
++                        Ok(()) => {
++                            tracing::info!(layer = %self.layer, "the bring of a layer of memory is called off: no machine runs over it");
++                            return Err(EngineError::Invalid(format!(
++                                "the bring of layer of memory {} was called off",
++                                self.layer
++                            )));
++                        }
++                        Err(error) => {
++                            turn.goes_on();
++                            tracing::info!(layer = %self.layer, %error, "the bring of a layer of memory goes on: the host module does not let it be called off");
++                        }
++                    },
++                    Event::Waited(pages) => {
++                        turn.somebody_waits();
++                        for page in pages {
++                            self.waits(page, to_do);
++                        }
++                    }
++                    Event::Landed(piece, lane, landed) => {
++                        if lane == Lane::Rest {
++                            turn.landed(landed.is_ok());
++                        }
++                        match landed {
++                            Ok(()) => {
++                                failures = 0;
++                                to_do.here(piece);
++                                if let Some(waited) = to_do.asked.remove(&piece) {
++                                    brought.waited += 1;
++                                    self.say_waited(piece, lane, &waited);
++                                }
++                            }
++                            Err(EngineError::Pool(failure)) => {
++                                to_do.lacks(piece);
++                                if not_before.is_none() {
++                                    let after = TRIED_AGAIN[failures.min(TRIED_AGAIN.len() - 1)];
++                                    failures += 1;
++                                    not_before = Some(Instant::now() + after);
++                                    tracing::warn!(layer = %self.layer, piece, %failure, again_in = ?after, "a piece of a layer of memory was not read; it is read again");
++                                }
++                            }
++                            Err(EngineError::Corrupt(what, why)) => {
++                                to_do.lacks(piece);
++                                self.read_wrong(source, piece, &mut wrong, what, why)?;
++                            }
++                            // What the module refuses it would refuse again now.
++                            Err(refused) => {
++                                to_do.lacks(piece);
++                                return Err(refused);
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    /// A piece whose sum is wrong is read once more, from the pool if this was
++    /// the copy kept here; wrong again, the layer is given up: whoever needs a
++    /// page that is missing gets an error, and never a wrong byte.
++    fn read_wrong(
++        &self,
++        source: &mut Source,
++        piece: u64,
++        wrong: &mut HashMap<u64, u32>,
++        what: AnyLayer,
++        why: String,
++    ) -> Result<(), EngineError> {
++        if source.copy {
++            tracing::warn!(layer = %self.layer, piece, %why, "a pinned layer of memory's copy here does not read right: it is let go of and fetched again, and what is missing is brought from the pool");
++            self.engine.copy_failed(self.layer);
++            let pool = self.engine.early_source(self.layer, false)?;
++            if pool.index != source.index {
++                let error = format!("the pool lists other pages than the copy here did ({why})");
++                return Err(self.damaged(what, error));
++            }
++            *source = pool;
++            return Ok(());
++        }
++        let times = wrong.entry(piece).or_default();
++        *times += 1;
++        if *times < 2 {
++            tracing::warn!(layer = %self.layer, piece, %why, "a piece of a layer of memory reads wrong; it is read once more");
++            return Ok(());
++        }
++        Err(self.damaged(what, why))
++    }
++
++    fn damaged(&self, what: AnyLayer, why: String) -> EngineError {
++        tracing::error!(layer = %self.layer, %why, "a layer of memory is damaged in the pool: a machine that needs a page missing of it cannot go on");
++        if let Err(error) = self.sink.give_up(GivenUp::Damaged) {
++            tracing::error!(layer = %self.layer, %error, "the host module does not take that a layer of memory is damaged");
++        }
++        EngineError::Corrupt(what, why)
++    }
++
++    fn waits(&self, page: u64, to_do: &mut ToDo) {
++        let Some(piece) = self.runs.piece_at(page) else {
++            tracing::warn!(layer = %self.layer, page, "a page is waited for that its layer of memory does not have");
++            return;
++        };
++        match to_do.state[piece as usize] {
++            // Laid between the module's telling and now.
++            State::Here => return,
++            State::Lacking => to_do.waited.push_back(piece),
++            State::OnItsWay => {}
++        }
++        let on_its_way = to_do.state[piece as usize] == State::OnItsWay;
++        to_do
++            .asked
++            .entry(piece)
++            .and_modify(|asked| asked.pages += 1)
++            .or_insert_with(|| Waited {
++                since: Instant::now(),
++                page,
++                pages: 1,
++                on_its_way,
++            });
++    }
++
++    fn say_waited(&self, piece: u64, lane: Lane, waited: &Waited) {
++        tracing::info!(
++            layer = %self.layer,
++            piece,
++            page = waited.page / BLOCK_U64,
++            asked = waited.pages,
++            after_us = u64::try_from(waited.since.elapsed().as_micros()).unwrap_or(u64::MAX),
++            at_us = u64::try_from(self.started.elapsed().as_micros()).unwrap_or(u64::MAX),
++            was_on_its_way = waited.on_its_way,
++            read_first = lane == Lane::Waited,
++            "a piece somebody waited for is here"
++        );
++    }
++
++    /// Reads all that may be read now; says whether it lacked a buffer.
++    fn issue(
++        &self,
++        source: &Source,
++        to_do: &mut ToDo,
++        brought: &mut Brought,
++        turn: &Turn<'_>,
++        read: &Arc<Read>,
++    ) -> bool {
++        while let Some(piece) = to_do.next_waited() {
++            if !self.read(source, piece, Lane::Waited, read) {
++                return true;
++            }
++            to_do.issue(piece);
++        }
++        while let Some((piece, used_before)) = to_do.next_rest() {
++            // Said before it asks: who has less left goes first.
++            turn.stands(true, used_before, to_do.lacking);
++            if !turn.may() {
++                return false;
++            }
++            if !self.read(source, piece, Lane::Rest, read) {
++                turn.landed(false);
++                return true;
++            }
++            to_do.issue(piece);
++            brought.used_before += u64::from(used_before);
++        }
++        false
++    }
++
++    /// Has a piece read, and its outcome put into `into`; false without a
++    /// buffer for it.
++    fn read(&self, source: &Source, piece: u64, lane: Lane, into: &Arc<Read>) -> bool {
++        let len = self.runs.piece_len(piece);
++        let Some(whole) = self.pieces(lane).take(len as usize, &|| true) else {
++            return false;
++        };
++        let ends = Ends {
++            shared: Arc::clone(self.shared),
++            piece,
++            lane,
++            into: Arc::clone(into),
++        };
++        let layout = Stream {
++            segment: self.shared.segment,
++        };
++        let spans = layout.spans(source.data_at + piece * PIECE, len);
++        let read = |ordinal: u32, within: u64, into: Vec<u8>, done: ReadDone| {
++            let Some(place) = source.places.get(&ordinal) else {
++                done(Err(PoolFailure(format!("segment {ordinal} is not known"))));
++                return;
++            };
++            match lane {
++                Lane::Waited => place.pool.read_into_then(place.at + within, into, done),
++                Lane::Rest => virtax_pool::in_background(|| {
++                    place.pool.read_into_then(place.at + within, into, done);
++                }),
++            }
++        };
++        if let [(ordinal, within, _)] = spans[..] {
++            read(ordinal, within, whole, Box::new(move |read| ends.end(read)));
++            return true;
++        }
++        // One that lies in two segments, one of 64 with segments of 64 MiB.
++        let parts = Arc::new(Parts {
++            held: Mutex::new((Some(whole), spans.len())),
++            ends,
++        });
++        let mut offset = 0usize;
++        for (ordinal, within, span) in spans {
++            let (at, parts) = (offset, Arc::clone(&parts));
++            offset += span as usize;
++            let done = Box::new(move |read| parts.one(at, read));
++            read(ordinal, within, vec![0; span as usize], done);
++        }
++        true
++    }
++}
++
++/// Where a piece goes once it is read.
++struct Ends {
++    shared: Arc<Shared>,
++    piece: u64,
++    lane: Lane,
++    into: Arc<Read>,
++}
++
++impl Ends {
++    fn pieces(&self) -> &Pieces {
++        match self.lane {
++            Lane::Waited => &self.shared.early.pieces,
++            Lane::Rest => &self.shared.pieces,
++        }
++    }
++
++    /// A read that failed dropped the piece it was given.
++    fn end(&self, read: Result<Vec<u8>, PoolFailure>) {
++        if read.is_err() {
++            self.pieces().lost();
++        }
++        self.into.put(self.piece, self.lane, read);
++    }
++}
++
++/// A piece read in parts: the piece, and how many parts it still lacks.
++struct Parts {
++    held: Mutex<(Option<Vec<u8>>, usize)>,
++    ends: Ends,
++}
++
++impl Parts {
++    fn one(&self, at: usize, read: Result<Vec<u8>, PoolFailure>) {
++        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
++        let (whole, missing) = &mut *held;
++        // Gone once a part failed.
++        let Some(into) = whole else { return };
++        let ended = match read {
++            Ok(part) => {
++                into[at..at + part.len()].copy_from_slice(&part);
++                *missing -= 1;
++                if *missing > 0 {
++                    return;
++                }
++                whole.take().ok_or(PoolFailure(String::new()))
++            }
++            Err(failure) => {
++                *whole = None;
++                Err(failure)
++            }
++        };
++        drop(held);
++        self.ends.end(ended);
++    }
++}
+diff --git a/worker/storage/src/engine/engine.rs b/worker/storage/src/engine/engine.rs
+index f8afbf5d8f5e..a22a8d5499db 100644
+--- a/worker/storage/src/engine/engine.rs
++++ b/worker/storage/src/engine/engine.rs
+@@ -2956,6 +2956,11 @@ impl Engine {
+     }
+ 
+     pub fn forget(&self, layers: &[LocalLayer]) -> Result<Vec<Refused>, EngineError> {
++        for layer in layers {
++            if let LocalLayer::Memory(name) = layer {
++                self.called_off_ended(name);
++            }
++        }
+         let _forgetting = self.forgetting();
+         let served = self.layers_in_use();
+         let pushed: BTreeSet<LayerName> = self.left_to_push().into_iter().collect();
+diff --git a/worker/storage/src/engine/memory.rs b/worker/storage/src/engine/memory.rs
+index 5998f0aa0b44..830275da5252 100644
+--- a/worker/storage/src/engine/memory.rs
++++ b/worker/storage/src/engine/memory.rs
+@@ -91,15 +91,18 @@ enum InThePool {
+     Begun(BTreeMap<u32, PoolPlace>, Vec<PoolPlace>),
+ }
+ const MAX_INDEX: u64 = 1 << 30;
++/// How long forgetting a layer waits for its bring that was called off.
++const ENDS_WITHIN: Duration = Duration::from_secs(5);
++const ENDED_YET: Duration = Duration::from_millis(5);
+ 
+-struct Runs {
++pub(super) struct Runs {
+     pages: Vec<Pages>,
+     starts: Vec<u64>,
+-    total: u64,
++    pub(super) total: u64,
+ }
+ 
+ impl Runs {
+-    fn new(pages: Vec<Pages>) -> Self {
++    pub(super) fn new(pages: Vec<Pages>) -> Self {
+         let mut starts = Vec::with_capacity(pages.len());
+         let mut total = 0;
+         for run in &pages {
+@@ -113,7 +116,7 @@ impl Runs {
+         }
+     }
+ 
+-    fn parts(&self, from: u64, len: u64) -> Vec<(u64, usize, usize)> {
++    pub(super) fn parts(&self, from: u64, len: u64) -> Vec<(u64, usize, usize)> {
+         let mut parts = Vec::new();
+         let end = from + len;
+         let first = self
+@@ -139,9 +142,41 @@ impl Runs {
+         parts
+     }
+ 
+-    fn piece_len(&self, piece: u64) -> u64 {
++    pub(super) fn piece_len(&self, piece: u64) -> u64 {
+         PIECE.min(self.total - piece * PIECE)
+     }
++
++    /// The piece the byte at `at` of the layer lies in, if the layer has it;
++    /// for runs that are in order.
++    pub(super) fn piece_at(&self, at: u64) -> Option<u64> {
++        let run = self
++            .pages
++            .partition_point(|run| run.from.0 <= at)
++            .checked_sub(1)?;
++        let within = at - self.pages[run].from.0;
++        (within < self.pages[run].size.0).then(|| (self.starts[run] + within) / PIECE)
++    }
++
++    /// The pieces that what the layer has of `pages` lies in, each once and in
++    /// order; for runs that are in order.
++    pub(super) fn pieces_of(&self, pages: &Pages) -> Vec<u64> {
++        let (from, end) = (pages.from.0, pages.from.0.saturating_add(pages.size.0));
++        let first = self
++            .pages
++            .partition_point(|run| run.from.0 + run.size.0 <= from);
++        let mut pieces: Vec<u64> = Vec::new();
++        for run in first..self.pages.len() {
++            let (start, size) = (self.pages[run].from.0, self.pages[run].size.0);
++            if start >= end {
++                break;
++            }
++            let lo = self.starts[run] + from.max(start) - start;
++            let hi = self.starts[run] + end.min(start + size) - start;
++            let next = pieces.last().map_or(0, |last| last + 1);
++            pieces.extend((lo / PIECE).max(next)..hi.div_ceil(PIECE));
++        }
++        pieces
++    }
+ }
+ 
+ fn check_pages(layer: &MemoryLayerName, pages: &[Pages]) -> Result<(), EngineError> {
+@@ -187,6 +222,26 @@ impl Engine {
+         }))
+     }
+ 
++    /// Waits a while for the bring of `layer` to end, if it was called off:
++    /// what the pool was asked for is answered first.
++    pub(super) fn called_off_ended(&self, layer: &MemoryLayerName) {
++        if self.shared.early.ending(layer) != Some(true) {
++            return;
++        }
++        let until = Instant::now() + ENDS_WITHIN;
++        let ending = || match self.shared.early.ending(layer) {
++            Some(ending) => ending,
++            // It has left its place, and lets go of the layer next.
++            None => self
++                .memory_work
++                .lock()
++                .is_ok_and(|work| work.contains_key(layer)),
++        };
++        while ending() && Instant::now() < until {
++            thread::sleep(ENDED_YET);
++        }
++    }
++
+     pub(super) fn forget_memory(
+         &self,
+         layer: &MemoryLayerName,
+@@ -356,7 +411,7 @@ impl Engine {
+ 
+     /// The index of `layer` in the pool, once it and every segment its data
+     /// lies in are there.
+-    fn whole_index(
++    pub(super) fn whole_index(
+         &self,
+         layer: &MemoryLayerName,
+         places: &BTreeMap<u32, PoolPlace>,
+@@ -634,6 +689,25 @@ impl Engine {
+         Ok(())
+     }
+ 
++    /// Brings `layer` as [`bring_memory`](Self::bring_memory) does, but calls
++    /// `known` as soon as a machine may run over it, and then reads what is
++    /// waited for first and what lies in `used_before` next.
++    pub fn bring_memory_early(
++        &self,
++        layer: &MemoryLayerName,
++        sink: &dyn PageSink,
++        used_before: &[Pages],
++        known: &dyn Fn(),
++    ) -> Result<(), EngineError> {
++        if let Some(early) = sink.early() {
++            let _bringing = self.working_on(layer, InUse::Brought)?;
++            if let Some(brought) = self.bring_early(layer, early, used_before, known)? {
++                return Ok(brought);
++            }
++        }
++        self.bring_memory(layer, sink)
++    }
++
+     pub fn bring_memory(
+         &self,
+         layer: &MemoryLayerName,
+@@ -919,7 +993,7 @@ impl Engine {
+ 
+     /// The copy of pinned `layer` read wrong: it is let go of, and the pin
+     /// fetches it again.
+-    fn copy_failed(&self, layer: &MemoryLayerName) {
++    pub(super) fn copy_failed(&self, layer: &MemoryLayerName) {
+         self.unpin_memory(layer);
+         self.pins.again(&AnyLayer::Memory(layer.clone()));
+     }
+@@ -928,7 +1002,7 @@ impl Engine {
+     /// the copy is whole: its places, each segment of the pool whole in the
+     /// copy at its ordinal's place, and its index. A copy is only ever there whole: it is written
+     /// aside and renamed into place.
+-    fn local_memory(
++    pub(super) fn local_memory(
+         &self,
+         layer: &MemoryLayerName,
+     ) -> Option<(BTreeMap<u32, PoolPlace>, (MemoryHeader, MemoryIndex))> {
+diff --git a/worker/storage/src/engine/mod.rs b/worker/storage/src/engine/mod.rs
+index 48fba5b65504..992fae612473 100644
+--- a/worker/storage/src/engine/mod.rs
++++ b/worker/storage/src/engine/mod.rs
+@@ -1,6 +1,7 @@
+ mod cluster;
+ mod copies;
+ mod disk;
++mod early;
+ #[allow(clippy::module_inception)]
+ mod engine;
+ mod extents;
+@@ -32,6 +33,7 @@ pub use cluster::{
+     SeenFile, Segment, Told, Use, Volume, VolumeName,
+ };
+ pub use disk::{Chunks, Disk};
++pub use early::FEW as EARLY_READS;
+ pub use engine::{
+     DropFor, Engine, Followed, InUse, Marks, Refused, Released, STOP_WAITS_MOST, Tail, holding,
+ };
+@@ -177,4 +179,26 @@ pub trait PageSource {
+ pub trait PageSink: Sync {
+     fn write(&self, from: u64, data: &[u8]) -> io::Result<()>;
+     fn finish(&self) -> io::Result<()>;
++
++    /// What it can do beside, when a machine may run over the layer before all
++    /// of it is there; nothing for a sink that only takes whole layers.
++    fn early(&self) -> Option<&dyn EarlySink> {
++        None
++    }
++}
++
++/// Takes a layer of memory whose pages machines may wait for.
++pub trait EarlySink: Sync {
++    /// Says which pages will come, and no others: whole ones, in order.
++    fn declare(&self, pages: &[Pages]) -> io::Result<()>;
++    /// Those that are not there yet.
++    fn lacks(&self) -> io::Result<Vec<Pages>>;
++    /// Where pages are that somebody waits for and that were not told yet;
++    /// waits up to `patience` for the first.
++    fn wanted(&self, patience: std::time::Duration) -> io::Result<Vec<u64>>;
++    fn write(&self, from: u64, data: &[u8]) -> io::Result<()>;
++    /// Says that the pages still missing will never come.
++    fn give_up(&self, why: virtax_host_module::GivenUp) -> io::Result<()>;
++    /// False when pages are still missing.
++    fn finish(&self) -> io::Result<bool>;
+ }
+diff --git a/worker/storage/src/engine/shared.rs b/worker/storage/src/engine/shared.rs
+index 1945a82f7e49..4188dafdb2de 100644
+--- a/worker/storage/src/engine/shared.rs
++++ b/worker/storage/src/engine/shared.rs
+@@ -62,6 +62,7 @@ pub struct Shared {
+     pub chunk: u64,
+     pub writer: Mutex<super::store::Keeping>,
+     pub pieces: Pieces,
++    pub(super) early: super::early::Turns,
+     stopped: AtomicBool,
+     threads: Mutex<Vec<JoinHandle<()>>>,
+     whole: Mutex<std::collections::BTreeSet<super::cluster::LayerName>>,
+@@ -119,6 +120,7 @@ impl Shared {
+             chunk,
+             writer: Mutex::new(writer.chunks),
+             pieces,
++            early: super::early::Turns::default(),
+             stopped: AtomicBool::new(false),
+             threads: Mutex::new(Vec::new()),
+             whole: Mutex::new(std::collections::BTreeSet::new()),
+diff --git a/worker/storage/src/lib.rs b/worker/storage/src/lib.rs
+index 922b08225fae..54735cd02ea7 100644
+--- a/worker/storage/src/lib.rs
++++ b/worker/storage/src/lib.rs
+@@ -323,6 +323,11 @@ pub async fn serve(
+         pieces: engine::PIECES,
+     })?;
+     engine.keep_identity(identity);
++    engine.set_early_reads(config.early_reads);
++    tracing::info!(
++        early_reads = config.early_reads,
++        "pieces read at once for machines that run already, beside what they wait for"
++    );
+     let watcher = vhost::Watcher::start(
+         Arc::new(vhost::FileSystem(config.local.clone())),
+         vhost::BUDGET,
+diff --git a/worker/storage/src/link.rs b/worker/storage/src/link.rs
+index 72f66e29e905..fc12115da209 100644
+--- a/worker/storage/src/link.rs
++++ b/worker/storage/src/link.rs
+@@ -182,6 +182,8 @@ impl Said {
+             Told::Pinned { of, whole, lacks } => {
+                 self.pinned.insert(of.clone(), (*whole, *lacks));
+             }
++            // A worker that opens the link again asks the host module.
++            Told::Known(_) | Told::MemoryLate(_) => {}
+             Told::Local(_)
+             | Told::Disk(_)
+             | Told::Waiting(_)
+diff --git a/worker/storage/src/memory.rs b/worker/storage/src/memory.rs
+index ba47f51f9991..4ad952822485 100644
+--- a/worker/storage/src/memory.rs
++++ b/worker/storage/src/memory.rs
+@@ -1,12 +1,16 @@
+ use std::io;
+ use std::path::PathBuf;
+ use std::sync::{Arc, PoisonError, RwLock};
++use std::time::Duration;
+ 
+ use virtax_host_module::{
+-    Incoming, MemoryLayerName, NoSuchLayer, Outgoing, OutgoingFailure, Pages, Storage,
++    GivenUp, Incoming, MemoryLayerName, NoSuchLayer, Outgoing, OutgoingFailure, Pages, Storage,
+ };
+ 
+-use crate::engine::{PageSink, PageSource};
++use crate::engine::{EarlySink, PageSink, PageSource};
++
++/// How many pages waited for are told at a time.
++const TOLD_AT_ONCE: usize = 256;
+ 
+ pub trait Module: Send + Sync {
+     fn outgoing(&self, layer: &MemoryLayerName) -> io::Result<Box<dyn PageSource>>;
+@@ -54,18 +58,57 @@ struct In {
+     layer: RwLock<Option<Incoming>>,
+ }
+ 
+-impl PageSink for In {
+-    fn write(&self, from: u64, data: &[u8]) -> io::Result<()> {
++impl In {
++    fn with<T>(&self, call: impl FnOnce(&Incoming) -> io::Result<T>) -> io::Result<T> {
+         match self
+             .layer
+             .read()
+             .unwrap_or_else(PoisonError::into_inner)
+             .as_ref()
+         {
+-            Some(layer) => layer.write(from, data),
++            Some(layer) => call(layer),
+             None => Err(io::Error::other("the layer of memory is finished already")),
+         }
+     }
++}
++
++impl EarlySink for In {
++    fn declare(&self, pages: &[Pages]) -> io::Result<()> {
++        self.with(|layer| layer.declare(pages).map(|_| ()))
++    }
++
++    fn lacks(&self) -> io::Result<Vec<Pages>> {
++        self.with(Incoming::lacks)
++    }
++
++    fn wanted(&self, patience: Duration) -> io::Result<Vec<u64>> {
++        self.with(|layer| {
++            let pages = layer.wanted(TOLD_AT_ONCE, patience)?;
++            Ok(pages.into_iter().map(|page| page.0).collect())
++        })
++    }
++
++    fn write(&self, from: u64, data: &[u8]) -> io::Result<()> {
++        self.with(|layer| layer.write(from, data))
++    }
++
++    fn give_up(&self, why: GivenUp) -> io::Result<()> {
++        self.with(|layer| layer.give_up(why))
++    }
++
++    fn finish(&self) -> io::Result<bool> {
++        self.with(Incoming::finish_declared)
++    }
++}
++
++impl PageSink for In {
++    fn write(&self, from: u64, data: &[u8]) -> io::Result<()> {
++        self.with(|layer| layer.write(from, data))
++    }
++
++    fn early(&self) -> Option<&dyn EarlySink> {
++        Some(self)
++    }
+ 
+     fn finish(&self) -> io::Result<()> {
+         let taken = self
+diff --git a/worker/storage/src/orders.rs b/worker/storage/src/orders.rs
+index eb79d25d21b8..7b90c5bb9c4b 100644
+--- a/worker/storage/src/orders.rs
++++ b/worker/storage/src/orders.rs
+@@ -60,6 +60,10 @@ enum Job {
+     },
+     Save(MemoryLayerName),
+     Bring(MemoryLayerName),
++    BringEarly {
++        layer: MemoryLayerName,
++        used_before: Arc<wire::UsedBefore>,
++    },
+     Keep {
+         point: PointId,
+         state: Vec<u8>,
+@@ -132,7 +136,9 @@ impl Job {
+             | Self::TakeOver { volume, .. }
+             | Self::Unfollow(volume)
+             | Self::KeepLog { volume, .. } => Subject::Volume(volume.clone()),
+-            Self::Save(layer) | Self::Bring(layer) => Subject::Memory(layer.clone()),
++            Self::Save(layer) | Self::Bring(layer) | Self::BringEarly { layer, .. } => {
++                Subject::Memory(layer.clone())
++            }
+             Self::Keep { point, .. } | Self::Fetch { point, .. } => Subject::Point(point.clone()),
+             Self::Forget(_) | Self::Local | Self::KnownStore { .. } => Subject::Local,
+         }
+@@ -160,6 +166,13 @@ impl Job {
+                 Self::Bring(layer) => crate::ordered::Order::Bring(crate::OrderBring {
+                     layers: vec![layer.as_str().to_owned()],
+                 }),
++                // Without what was used before: a failure names the layer.
++                Self::BringEarly { layer, .. } => {
++                    crate::ordered::Order::BringEarly(crate::OrderBringEarly {
++                        layers: vec![layer.as_str().to_owned()],
++                        used_before: Vec::new(),
++                    })
++                }
+                 Self::Keep { point, state, seen } => {
+                     crate::ordered::Order::Keep(crate::OrderKeep {
+                         point: point.as_str().to_owned(),
+@@ -265,6 +278,7 @@ impl Job {
+             Self::Freeze { .. } => Some("freeze"),
+             Self::Save(_) => Some("save"),
+             Self::Bring(_) => Some("bring"),
++            Self::BringEarly { .. } => Some("bring early"),
+             Self::Keep { .. } => Some("keep"),
+             Self::Fetch { .. } => Some("fetch"),
+             Self::Drop { .. } => Some("drop"),
+@@ -372,6 +386,24 @@ impl Orders {
+             Order::Freeze { volume, live } => vec![Job::Freeze { volume, live }],
+             Order::Save(layer) => vec![Job::Save(layer)],
+             Order::Bring(layers) => layers.into_iter().map(Job::Bring).collect(),
++            Order::BringEarly {
++                layers,
++                used_before,
++            } => {
++                let used_before = Arc::new(used_before);
++                layers
++                    .into_iter()
++                    .map(|layer| Job::BringEarly {
++                        layer,
++                        used_before: Arc::clone(&used_before),
++                    })
++                    .collect()
++            }
++            Order::MemoryLate { number, volumes } => {
++                self.blocks.late().say(volumes.into_iter().collect());
++                self.link.tell(Told::MemoryLate(number));
++                Vec::new()
++            }
+             Order::Keep { point, state, seen } => {
+                 self.engine.keep_ordered(&point);
+                 vec![Job::Keep { point, state, seen }]
+@@ -379,7 +411,18 @@ impl Orders {
+             Order::Fetch { point, seen } => vec![Job::Fetch { point, seen }],
+             Order::Drop { volume, removed } => vec![Job::Drop { volume, removed }],
+             Order::Grow { volume, size } => vec![Job::Grow { volume, size }],
+-            Order::Forget(layers) => vec![Job::Forget(layers)],
++            Order::Forget(layers) => {
++                // Here and not in the job, so that it ends no bring ordered
++                // after it.
++                for layer in &layers {
++                    if let AnyLayer::Memory(layer) = layer
++                        && self.engine.call_off(layer)
++                    {
++                        tracing::info!(%layer, "a layer of memory is forgotten while it is brought: its bring is told");
++                    }
++                }
++                vec![Job::Forget(layers)]
++            }
+             Order::Local => {
+                 self.engine.conversation_began();
+                 vec![Job::Local]
+@@ -742,7 +785,7 @@ impl Orders {
+                         .refused(Job::Forget(kept).ordered(), in_use(&refused));
+                 }
+             }
+-            Job::Bring(layer) => {
++            Job::Bring(layer) | Job::BringEarly { layer, .. } => {
+                 let sink = match self.module.incoming(layer) {
+                     Ok(sink) => sink,
+                     Err(refused)
+@@ -755,7 +798,18 @@ impl Orders {
+                     }
+                     Err(refused) => return Err(Failed::Module(refused)),
+                 };
+-                self.engine.bring_memory(layer, sink.as_ref())?;
++                match job {
++                    Job::BringEarly { used_before, .. } => {
++                        let known = || self.link.tell(Told::Known(layer.clone()));
++                        self.engine.bring_memory_early(
++                            layer,
++                            sink.as_ref(),
++                            &used_before.0,
++                            &known,
++                        )?;
++                    }
++                    _ => self.engine.bring_memory(layer, sink.as_ref())?,
++                }
+                 tracing::info!(%layer, "brought");
+                 self.link.tell(Told::Here(layer.clone()));
+             }
+diff --git a/worker/storage/src/wire.rs b/worker/storage/src/wire.rs
+index 3fce91cb2857..693292a6af95 100644
+--- a/worker/storage/src/wire.rs
++++ b/worker/storage/src/wire.rs
+@@ -377,6 +377,12 @@ pub fn told(told: &Told) -> crate::Told {
+             Told::Here(layer) => crate::told::Told::Here(crate::TellHere {
+                 layer: layer.as_str().to_owned(),
+             }),
++            Told::Known(layer) => crate::told::Told::Known(crate::TellKnown {
++                layer: layer.as_str().to_owned(),
++            }),
++            Told::MemoryLate(number) => {
++                crate::told::Told::MemoryLate(crate::TellMemoryLate { number: *number })
++            }
+             Told::Local(layers) => crate::told::Told::Local(crate::TellLocal {
+                 layers: layers.iter().map(any_layer_out).collect(),
+                 holds_until_resumed: true,
+@@ -444,6 +450,17 @@ pub fn told(told: &Told) -> crate::Told {
+     }
+ }
+ 
++/// What a machine used of its memory the last times it woke. There may be
++/// thousands of runs of it: said as how many.
++#[derive(Clone, PartialEq, Eq)]
++pub struct UsedBefore(pub Vec<virtax_host_module::Pages>);
++
++impl std::fmt::Debug for UsedBefore {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        write!(f, "{} runs", self.0.len())
++    }
++}
++
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub enum Order {
+     /// Layers and points' states to keep whole on this worker's disk.
+@@ -460,6 +477,16 @@ pub enum Order {
+     },
+     Save(MemoryLayerName),
+     Bring(Vec<MemoryLayerName>),
++    /// Bring the layers with machines running over them, what lies in
++    /// `used_before` before what nobody waits for.
++    BringEarly {
++        layers: Vec<MemoryLayerName>,
++        used_before: UsedBefore,
++    },
++    MemoryLate {
++        number: u64,
++        volumes: Vec<VolumeName>,
++    },
+     Keep {
+         point: PointId,
+         state: Vec<u8>,
+@@ -539,6 +566,31 @@ pub fn order(ordered: crate::Ordered) -> Result<Order, Unreadable> {
+             .map(memory_layer_name)
+             .collect::<Result<_, _>>()
+             .map(Order::Bring),
++        Some(crate::ordered::Order::BringEarly(bring)) => Ok(Order::BringEarly {
++            layers: bring
++                .layers
++                .into_iter()
++                .map(memory_layer_name)
++                .collect::<Result<_, _>>()?,
++            used_before: UsedBefore(
++                bring
++                    .used_before
++                    .iter()
++                    .map(|range| virtax_host_module::Pages {
++                        from: virtax_machine::Bytes(range.from),
++                        size: virtax_machine::Bytes(range.size),
++                    })
++                    .collect(),
++            ),
++        }),
++        Some(crate::ordered::Order::MemoryLate(late)) => Ok(Order::MemoryLate {
++            number: late.number,
++            volumes: late
++                .volumes
++                .into_iter()
++                .map(volume_name)
++                .collect::<Result<_, _>>()?,
++        }),
+         Some(crate::ordered::Order::Keep(keep)) => Ok(Order::Keep {
+             point: point_id(keep.point)?,
+             state: keep.state,
+diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
+index 18d128d18e04..54abc67be38a 100644
+--- a/worker/storage/tests/engine.rs
++++ b/worker/storage/tests/engine.rs
+@@ -4974,6 +4974,9 @@ mod pin;
+ #[path = "engine/follow.rs"]
+ mod follow;
+ 
++#[path = "engine/early.rs"]
++mod early;
++
+ #[path = "engine/zonal_store.rs"]
+ mod zonal_store;
+ 
+diff --git a/worker/storage/tests/engine/early.rs b/worker/storage/tests/engine/early.rs
+new file mode 100644
+index 000000000000..ba2ddade1931
+--- /dev/null
++++ b/worker/storage/tests/engine/early.rs
+@@ -0,0 +1,694 @@
++//! Bringing memory that machines run over before it is whole, into a stand-in
++//! for the host module: what is read, in which order, and what is left after a
++//! bring is cut off.
++
++use super::*;
++use std::collections::VecDeque;
++use std::sync::{Condvar, mpsc};
++use virtax_host_module::GivenUp;
++use virtax_storage::engine::{EARLY_READS, EarlySink};
++
++const PAGE: u64 = 4096;
++
++/// Stands in for the host module: one layer, and who waits for its pages. It
++/// outlives the bring that fills it, as the module does.
++struct Module {
++    held: Mutex<Layer>,
++    changed: Condvar,
++    /// The write that covers this byte is refused, once.
++    refuse: AtomicU64,
++    /// Whether a region is over the layer.
++    under: AtomicBool,
++}
++
++#[derive(Default)]
++struct Layer {
++    declared: Option<Vec<Pages>>,
++    memory: Vec<u8>,
++    here: BTreeSet<u64>,
++    /// How often each page came.
++    came: HashMap<u64, u32>,
++    asking: VecDeque<u64>,
++    given_up: Option<GivenUp>,
++    whole: bool,
++}
++
++impl Module {
++    fn new(size: u64) -> Arc<Self> {
++        Arc::new(Self {
++            held: Mutex::new(Layer {
++                memory: vec![0; size as usize],
++                ..Layer::default()
++            }),
++            changed: Condvar::new(),
++            refuse: AtomicU64::new(u64::MAX),
++            under: AtomicBool::new(true),
++        })
++    }
++
++    /// Waits for a page as a machine does: its bytes, or none once the layer is
++    /// given up.
++    fn needs(&self, at: u64) -> Option<Vec<u8>> {
++        let mut held = self.held.lock().expect("no test failed holding it");
++        if !held.here.contains(&at) {
++            held.asking.push_back(at);
++            self.changed.notify_all();
++        }
++        while !held.here.contains(&at) {
++            if held.given_up.is_some() {
++                return None;
++            }
++            held = self.changed.wait(held).expect("no test failed holding it");
++        }
++        Some(held.memory[at as usize..(at + PAGE) as usize].to_vec())
++    }
++
++    fn here(&self) -> usize {
++        self.held.lock().expect("no test failed holding it").here.len()
++    }
++
++    fn declared(held: &Layer) -> impl Iterator<Item = u64> + '_ {
++        held.declared
++            .iter()
++            .flatten()
++            .flat_map(|run| (run.from.0..run.from.0 + run.size.0).step_by(PAGE as usize))
++    }
++}
++
++struct Handle(Arc<Module>);
++
++impl EarlySink for Handle {
++    fn declare(&self, pages: &[Pages]) -> std::io::Result<()> {
++        let mut held = self.0.held.lock().expect("no test failed holding it");
++        match &held.declared {
++            Some(before) if before != pages => Err(std::io::ErrorKind::InvalidInput.into()),
++            _ => {
++                held.declared = Some(pages.to_vec());
++                Ok(())
++            }
++        }
++    }
++
++    fn lacks(&self) -> std::io::Result<Vec<Pages>> {
++        let held = self.0.held.lock().expect("no test failed holding it");
++        Ok(Module::declared(&held)
++            .filter(|page| !held.here.contains(page))
++            .map(|page| Pages {
++                from: Bytes(page),
++                size: Bytes(PAGE),
++            })
++            .collect())
++    }
++
++    fn wanted(&self, patience: Duration) -> std::io::Result<Vec<u64>> {
++        let held = self.0.held.lock().expect("no test failed holding it");
++        let (mut held, _) = self
++            .0
++            .changed
++            .wait_timeout_while(held, patience, |held| held.asking.is_empty())
++            .expect("no test failed holding it");
++        Ok(held.asking.drain(..).collect())
++    }
++
++    fn write(&self, from: u64, data: &[u8]) -> std::io::Result<()> {
++        let refuse = self.0.refuse.load(Ordering::SeqCst);
++        if (from..from + data.len() as u64).contains(&refuse) {
++            self.0.refuse.store(u64::MAX, Ordering::SeqCst);
++            return Err(std::io::ErrorKind::StorageFull.into());
++        }
++        let mut held = self.0.held.lock().expect("no test failed holding it");
++        for (at, page) in (from..)
++            .step_by(PAGE as usize)
++            .zip(data.chunks(PAGE as usize))
++        {
++            assert!(Module::declared(&held).any(|declared| declared == at));
++            *held.came.entry(at).or_default() += 1;
++            if held.here.insert(at) {
++                held.memory[at as usize..at as usize + page.len()].copy_from_slice(page);
++            }
++        }
++        self.0.changed.notify_all();
++        Ok(())
++    }
++
++    fn give_up(&self, why: GivenUp) -> std::io::Result<()> {
++        if why == GivenUp::CalledOff && self.0.under.load(Ordering::SeqCst) {
++            return Err(std::io::ErrorKind::ResourceBusy.into());
++        }
++        self.0.held.lock().expect("no test failed holding it").given_up = Some(why);
++        self.0.changed.notify_all();
++        Ok(())
++    }
++
++    fn finish(&self) -> std::io::Result<bool> {
++        let whole = self.lacks()?.is_empty();
++        self.0.held.lock().expect("no test failed holding it").whole = whole;
++        Ok(whole)
++    }
++}
++
++impl PageSink for Handle {
++    fn write(&self, from: u64, data: &[u8]) -> std::io::Result<()> {
++        EarlySink::write(self, from, data)
++    }
++
++    fn finish(&self) -> std::io::Result<()> {
++        EarlySink::finish(self).map(|_| ())
++    }
++
++    fn early(&self) -> Option<&dyn EarlySink> {
++        Some(self)
++    }
++}
++
++/// A pool whose reads of whole pieces are written down as they are given, and answered
++/// one by one when the test says so.
++struct Slow {
++    pool: Arc<dyn PoolIo>,
++    reads: Mutex<Reads>,
++}
++
++#[derive(Default)]
++struct Reads {
++    /// Where each was, whether the pool counts it as background, and in order.
++    given: Vec<(u64, bool)>,
++    held: VecDeque<Held>,
++    /// Answered at once, as many as this.
++    let_through: u64,
++    background_now: usize,
++    background_most: usize,
++    fail: u32,
++    /// Reads that cover this place come back wrong, as many as this.
++    damage: Option<(u64, u32)>,
++}
++
++impl Slow {
++    fn new(pool: Arc<dyn PoolIo>) -> Arc<Self> {
++        Arc::new(Self {
++            pool,
++            reads: Mutex::default(),
++        })
++    }
++
++    fn given(&self) -> Vec<(u64, bool)> {
++        self.reads.lock().expect("no test failed holding it").given.clone()
++    }
++
++    /// Answers the read that was given first.
++    fn answer(&self) -> bool {
++        let held = self.reads.lock().expect("no test failed holding it").held.pop_front();
++        held.map(|held| held()).is_some()
++    }
++
++    fn open(&self) {
++        self.reads.lock().expect("no test failed holding it").let_through = u64::MAX;
++        while self.answer() {}
++    }
++}
++
++struct Slowly(Arc<Slow>);
++
++impl Through for Slowly {
++    fn inner(&self) -> &dyn PoolIo {
++        &*self.0.pool
++    }
++
++    fn read_then(&self, at: u64, len: usize, done: ReadDone) {
++        // The layer's list, and what the engine reads of its own.
++        if (len as u64) < MIB {
++            return self.inner().read_then(at, len, done);
++        }
++        let background = virtax_pool::class() == virtax_pool::Class::Background;
++        let slow = Arc::clone(&self.0);
++        let held: Held = Box::new(move || {
++            let mut data = vec![0; len];
++            let read = slow.pool.read(at, &mut data).map(|()| data);
++            let mut reads = slow.reads.lock().expect("no test failed holding it");
++            reads.background_now -= usize::from(background);
++            let read = match &mut reads.damage {
++                Some((place, left)) if (at..at + len as u64).contains(place) && *left > 0 => {
++                    *left -= 1;
++                    read.map(|mut data| {
++                        data[(*place - at) as usize] ^= 1;
++                        data
++                    })
++                }
++                _ => read,
++            };
++            let read = match reads.fail {
++                0 => read,
++                _ => {
++                    reads.fail -= 1;
++                    Err(PoolFailure("the pool does not read just now".to_owned()))
++                }
++            };
++            drop(reads);
++            done(read);
++        });
++        let mut reads = self.0.reads.lock().expect("no test failed holding it");
++        reads.given.push((at, background));
++        reads.background_now += usize::from(background);
++        reads.background_most = reads.background_most.max(reads.background_now);
++        match reads.let_through {
++            0 => reads.held.push_back(held),
++            _ => {
++                reads.let_through -= 1;
++                drop(reads);
++                held();
++            }
++        }
++    }
++}
++
++through!(Slowly);
++
++/// A layer of `size` bytes in a pool of one place after another, and the engine
++/// that brings it.
++struct Bench {
++    _place: Place,
++    pool: Arc<Slow>,
++    engine: Arc<Engine>,
++    memory: Vec<u8>,
++    layers: Vec<MemoryLayerName>,
++}
++
++impl Bench {
++    fn new(sizes: &[u64]) -> Self {
++        // One segment holds a whole layer: a piece is one read.
++        let mut place = Place::new(512 * MIB, 64 * MIB, 2 * MIB);
++        place.bucket = None;
++        let size = sizes.iter().copied().max().expect("a layer");
++        let memory = pattern(97, size as usize);
++        let saver = place.worker_with("worker-0", place.base(), 16);
++        let layers: Vec<MemoryLayerName> = sizes
++            .iter()
++            .enumerate()
++            .map(|(number, size)| {
++                let layer = MemoryLayerName::try_from(format!("early-{number}").as_str()).expect("a name");
++                let source = Source {
++                    pages: vec![Pages {
++                        from: Bytes(0),
++                        size: Bytes(*size),
++                    }],
++                    memory: memory.clone(),
++                    fail_after: None,
++                    reads: AtomicU64::new(0),
++                };
++                saver.save_memory(&layer, &source).expect("save");
++                layer
++            })
++            .collect();
++        let pool = Slow::new(place.base());
++        let engine = place.worker_with("worker-1", Arc::new(Slowly(Arc::clone(&pool))), 64);
++        Self {
++            _place: place,
++            pool,
++            engine,
++            memory,
++            layers,
++        }
++    }
++
++    /// Brings a layer on a thread; what it comes to, once it is known.
++    fn bring(
++        &self,
++        number: usize,
++        module: &Arc<Module>,
++        used_before: Vec<Pages>,
++    ) -> mpsc::Receiver<Result<(), EngineError>> {
++        let (known, is_known) = mpsc::channel();
++        let (ends, ended) = mpsc::channel();
++        let (engine, layer) = (Arc::clone(&self.engine), self.layers[number].clone());
++        let sink = Handle(Arc::clone(module));
++        thread::spawn(move || {
++            let brought = engine.bring_memory_early(&layer, &sink, &used_before, &|| {
++                let _ = known.send(());
++            });
++            let _ = ends.send(brought);
++        });
++        is_known
++            .recv_timeout(Duration::from_secs(10))
++            .expect("the layer is known");
++        ended
++    }
++
++    /// Waits until `count` pieces were asked of the pool, and says where they
++    /// lie, in pieces from the first.
++    fn read(&self, count: usize) -> Vec<(u64, bool)> {
++        until(&format!("{count} pieces to be read"), || {
++            self.pool.given().len() >= count
++        });
++        let given = self.pool.given();
++        given
++            .iter()
++            .map(|(at, background)| ((at - self.first()) / MIB, *background))
++            .collect()
++    }
++
++    fn first(&self) -> u64 {
++        let given = self.pool.given();
++        given.iter().map(|(at, _)| *at).min().expect("a piece was read")
++    }
++}
++
++fn until(what: &str, done: impl Fn() -> bool) {
++    let started = Instant::now();
++    while !done() {
++        assert!(
++            started.elapsed() < Duration::from_secs(20),
++            "waited for {what}"
++        );
++        thread::sleep(Duration::from_millis(2));
++    }
++}
++
++fn ended(bring: &mpsc::Receiver<Result<(), EngineError>>) -> Result<(), EngineError> {
++    bring
++        .recv_timeout(Duration::from_secs(30))
++        .expect("the bring ends")
++}
++
++/// The layer is known before any of its bytes were read. While it comes, the
++/// piece a machine waits for is the next the pool is given, as one a machine
++/// waits on, with no more than a few read ahead of it.
++#[test]
++fn what_a_machine_waits_for_is_the_next_that_is_read() {
++    let bench = Bench::new(&[48 * MIB]);
++    let module = Module::new(48 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    assert_eq!(module.here(), 0, "known, and no page of it is here");
++    let before = bench.read(EARLY_READS);
++    assert_eq!(before.len(), EARLY_READS, "a few are read ahead, no more");
++    assert!(before.iter().all(|(_, background)| *background));
++    let at = 40 * MIB + 5 * PAGE;
++    let waiting = {
++        let module = Arc::clone(&module);
++        thread::spawn(move || module.needs(at))
++    };
++    let read = bench.read(EARLY_READS + 1);
++    assert_eq!(
++        read[EARLY_READS],
++        (40, false),
++        "of all left, the one waited for"
++    );
++    bench.pool.open();
++    let page = waiting.join().unwrap().expect("the page came");
++    assert!(page == bench.memory[at as usize..(at + PAGE) as usize]);
++    ended(&bring).expect("the layer is whole");
++    let held = module.held.lock().unwrap();
++    assert!(held.whole && held.memory == bench.memory);
++    assert!(
++        held.came.values().all(|times| *times == 1),
++        "each page came once"
++    );
++}
++
++#[test]
++fn ten_who_wait_for_pages_of_one_piece_cause_one_read() {
++    let bench = Bench::new(&[32 * MIB]);
++    let module = Module::new(32 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    bench.read(EARLY_READS);
++    let waiting: Vec<_> = (0..10)
++        .map(|number| {
++            let module = Arc::clone(&module);
++            thread::spawn(move || module.needs(20 * MIB + number / 2 * PAGE))
++        })
++        .collect();
++    bench.read(EARLY_READS + 1);
++    // Longer than the module is asked at a time.
++    thread::sleep(Duration::from_millis(300));
++    bench.pool.open();
++    for waiting in waiting {
++        assert!(waiting.join().unwrap().is_some());
++    }
++    ended(&bring).expect("the layer is whole");
++    let read = bench.read(32);
++    assert_eq!(read.len(), 32, "each piece is read once");
++}
++
++#[test]
++fn what_was_used_before_is_read_before_what_was_not() {
++    let bench = Bench::new(&[48 * MIB]);
++    let module = Module::new(48 * MIB);
++    let used = |at: u64, size: u64| Pages {
++        from: Bytes(at),
++        size: Bytes(size),
++    };
++    // One that lies outside of the layer, as after a machine grew smaller.
++    let bring = bench.bring(
++        0,
++        &module,
++        vec![
++            used(30 * MIB + PAGE, PAGE),
++            used(33 * MIB - PAGE, 2 * PAGE),
++            used(1 << 40, PAGE),
++        ],
++    );
++    let read: Vec<u64> = bench.read(EARLY_READS).iter().map(|(at, _)| *at).collect();
++    // The first read tells where the layer lies: count from the lowest.
++    let from_30: Vec<u64> = read[..3].to_vec();
++    bench.pool.open();
++    ended(&bring).expect("the layer is whole");
++    let all: Vec<u64> = bench.read(48).iter().map(|(at, _)| *at).collect();
++    assert_eq!(from_30.len(), 3);
++    assert_eq!(&all[..5], &[30, 32, 33, 0, 1]);
++}
++
++/// The few are for the whole server: two layers coming at once share them.
++/// The one with less left goes first.
++#[test]
++fn the_few_that_are_read_ahead_are_shared_by_all_layers_that_come() {
++    let bench = Bench::new(&[40 * MIB, 6 * MIB]);
++    bench.engine.set_early_reads(4);
++    let (large, small) = (Module::new(40 * MIB), Module::new(6 * MIB));
++    let first = bench.bring(0, &large, Vec::new());
++    bench.read(4);
++    let second = bench.bring(1, &small, Vec::new());
++    thread::sleep(Duration::from_millis(300));
++    assert_eq!(bench.pool.given().len(), 4, "the second waits for its turn");
++    while bench.pool.given().len() < 10 {
++        bench.pool.answer();
++        thread::sleep(Duration::from_millis(5));
++    }
++    let given = bench.pool.given();
++    let segment = |at: u64| at / (64 * MIB);
++    assert!(
++        given[4..10]
++            .iter()
++            .all(|(at, _)| segment(*at) != segment(given[0].0)),
++        "the smaller goes first: {given:?}"
++    );
++    assert!(bench.pool.reads.lock().unwrap().background_most <= 4);
++    bench.pool.open();
++    ended(&first).expect("the large one is whole");
++    ended(&second).expect("the small one is whole");
++}
++
++/// With nothing read ahead, only what is waited for is read, until nobody has
++/// waited for a while.
++#[test]
++fn with_none_read_ahead_only_what_is_waited_for_is_read_at_first() {
++    let bench = Bench::new(&[32 * MIB]);
++    bench.engine.set_early_reads(0);
++    bench.pool.reads.lock().unwrap().let_through = u64::MAX;
++    let module = Module::new(32 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    assert!(module.needs(9 * MIB).is_some());
++    assert_eq!(bench.pool.given().len(), 1);
++    ended(&bring).expect("the rest comes once nobody waits");
++    assert!(module.held.lock().unwrap().whole);
++}
++
++/// The module refuses a page for lack of room: the bring ends, and the one
++/// after it brings what is missing, and nothing twice.
++#[test]
++fn a_bring_after_one_that_was_cut_off_brings_only_what_is_missing() {
++    let bench = Bench::new(&[32 * MIB]);
++    let module = Module::new(32 * MIB);
++    module.refuse.store(25 * MIB, Ordering::SeqCst);
++    let bring = bench.bring(0, &module, Vec::new());
++    bench.pool.open();
++    let error = ended(&bring).expect_err("a page was refused");
++    assert!(matches!(error, EngineError::Io { .. }), "{error}");
++    let (had, read) = (module.here(), bench.pool.given().len());
++    assert!(!module.held.lock().unwrap().whole);
++    let bring = bench.bring(0, &module, Vec::new());
++    ended(&bring).expect("the layer is whole");
++    let lacked = 32 * 256 - had;
++    assert_eq!(bench.pool.given().len() - read, lacked.div_ceil(256));
++    let held = module.held.lock().unwrap();
++    assert!(held.whole && held.memory == bench.memory);
++    assert!(
++        held.came.values().all(|times| *times == 1),
++        "no page came twice"
++    );
++}
++
++/// A pool that does not read is tried again with the layer still open: who
++/// waits goes on waiting, and gets the page.
++#[test]
++fn a_read_that_fails_is_tried_again_and_the_bring_goes_on() {
++    let bench = Bench::new(&[16 * MIB]);
++    {
++        let mut reads = bench.pool.reads.lock().unwrap();
++        (reads.fail, reads.let_through) = (12, u64::MAX);
++    }
++    let module = Module::new(16 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    let page = module.needs(15 * MIB).expect("the page came");
++    assert!(page == bench.memory[15 * MIB as usize..(15 * MIB + PAGE) as usize]);
++    ended(&bring).expect("the layer is whole");
++    assert!(module.held.lock().unwrap().memory == bench.memory);
++}
++
++#[test]
++fn a_piece_that_reads_wrong_once_is_read_once_more() {
++    let bench = Bench::new(&[16 * MIB]);
++    let module = Module::new(16 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    bench.read(EARLY_READS);
++    let at = bench.first() + 3 * MIB + 77;
++    bench.pool.reads.lock().unwrap().damage = Some((at, 1));
++    bench.pool.open();
++    ended(&bring).expect("the layer is whole");
++    let held = module.held.lock().unwrap();
++    assert!(held.whole && held.memory == bench.memory);
++}
++
++/// Wrong twice, the layer is given up: who needs a page that is missing is told
++/// so, no wrong byte is laid, and what came stays.
++#[test]
++fn a_piece_that_reads_wrong_twice_ends_the_wait_for_it_and_lays_nothing() {
++    let bench = Bench::new(&[16 * MIB]);
++    let module = Module::new(16 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    bench.read(EARLY_READS);
++    let at = bench.first() + 3 * MIB + 77;
++    bench.pool.reads.lock().unwrap().damage = Some((at, u32::MAX));
++    let waiting = {
++        let module = Arc::clone(&module);
++        thread::spawn(move || module.needs(3 * MIB))
++    };
++    bench.pool.open();
++    let error = ended(&bring).expect_err("the layer is damaged");
++    assert!(matches!(error, EngineError::Corrupt(..)), "{error}");
++    assert_eq!(waiting.join().unwrap(), None);
++    let held = module.held.lock().unwrap();
++    assert_eq!(held.given_up, Some(GivenUp::Damaged));
++    assert!(!held.whole);
++    assert!(
++        (3 * MIB..4 * MIB)
++            .step_by(PAGE as usize)
++            .all(|page| !held.here.contains(&page))
++    );
++    for page in &held.here {
++        let run = *page as usize..(*page + PAGE) as usize;
++        assert!(held.memory[run.clone()] == bench.memory[run]);
++    }
++}
++
++#[test]
++fn a_bring_is_called_off_only_when_no_machine_runs_over_the_layer() {
++    let bench = Bench::new(&[32 * MIB]);
++    let module = Module::new(32 * MIB);
++    let bring = bench.bring(0, &module, Vec::new());
++    bench.read(EARLY_READS);
++    assert!(bench.engine.call_off(&bench.layers[0]));
++    bench.pool.reads.lock().unwrap().let_through = 4;
++    while bench.pool.given().len() < 16 {
++        bench.pool.answer();
++        thread::sleep(Duration::from_millis(2));
++    }
++    // A bring that goes on holds its layer, and nobody waits for it to end.
++    let at = Instant::now();
++    let refused = bench
++        .engine
++        .forget(&[LocalLayer::Memory(bench.layers[0].clone())])
++        .unwrap();
++    assert_eq!(refused.len(), 1);
++    assert!(at.elapsed() < Duration::from_secs(2));
++    module.under.store(false, Ordering::SeqCst);
++    assert!(bench.engine.call_off(&bench.layers[0]));
++    // It ends once what the pool was given is answered, and forgetting the
++    // layer waits for that.
++    let forgetting = {
++        let (engine, layer) = (Arc::clone(&bench.engine), bench.layers[0].clone());
++        thread::spawn(move || engine.forget(&[LocalLayer::Memory(layer)]).unwrap())
++    };
++    thread::sleep(Duration::from_millis(100));
++    assert!(!forgetting.is_finished());
++    bench.pool.open();
++    ended(&bring).expect_err("it was called off");
++    assert!(forgetting.join().unwrap().is_empty(), "nothing holds it");
++    assert_eq!(
++        module.held.lock().unwrap().given_up,
++        Some(GivenUp::CalledOff)
++    );
++    assert!(bench.pool.given().len() < 32, "the rest is not read");
++    assert!(
++        !bench.engine.call_off(&bench.layers[0]),
++        "none is under way"
++    );
++}
++
++/// A sink that takes only whole layers gets one, and nobody is told that a
++/// machine may run over it before.
++#[test]
++fn a_layer_whose_list_is_not_taken_is_brought_whole_and_never_known() {
++    let bench = Bench::new(&[8 * MIB]);
++    bench.pool.open();
++    let sink = Sink {
++        memory: Mutex::new(vec![0; 8 * MIB as usize]),
++        written: Mutex::new(Vec::new()),
++        finished: AtomicBool::new(false),
++    };
++    bench
++        .engine
++        .bring_memory_early(&bench.layers[0], &sink, &[], &|| panic!("known"))
++        .expect("bring");
++    assert!(sink.finished.load(Ordering::SeqCst));
++    assert!(*sink.memory.lock().unwrap() == bench.memory);
++}
++
++/// Pieces that lie in two segments, and pages with gaps between them.
++#[test]
++fn a_layer_with_gaps_over_many_segments_comes_whole() {
++    let place = Place::small();
++    let size = 40 * MIB;
++    let memory = pattern(61, size as usize);
++    let pages: Vec<Pages> = every(size, 5 * PAGE, 7 * PAGE);
++    let layer = MemoryLayerName::try_from("early-gaps").unwrap();
++    let source = Source {
++        pages: pages.clone(),
++        memory: memory.clone(),
++        fail_after: None,
++        reads: AtomicU64::new(0),
++    };
++    place
++        .worker_with("worker-0", place.base(), 16)
++        .save_memory(&layer, &source)
++        .expect("save");
++    let engine = place.worker_with("worker-1", place.base(), 16);
++    let module = Module::new(size);
++    let waiting: Vec<_> = (0..8)
++        .map(|number| {
++            let module = Arc::clone(&module);
++            let at = pages[pages.len() / 8 * number + 3].from.0 + 4 * PAGE;
++            thread::spawn(move || (at, module.needs(at)))
++        })
++        .collect();
++    engine
++        .bring_memory_early(&layer, &Handle(Arc::clone(&module)), &[], &|| {})
++        .expect("bring");
++    for waiting in waiting {
++        let (at, page) = waiting.join().unwrap();
++        assert!(page.expect("came") == memory[at as usize..(at + PAGE) as usize]);
++    }
++    let held = module.held.lock().unwrap();
++    assert!(held.whole);
++    for run in &pages {
++        let run = run.from.0 as usize..(run.from.0 + run.size.0) as usize;
++        assert!(held.memory[run.clone()] == memory[run]);
++    }
++}

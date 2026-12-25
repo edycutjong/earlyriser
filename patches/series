@@ -10,3 +10,9 @@ module/0008-module-a-kernel-worker-is-not-served-a-page-while-a-.patch
 module/0009-module-how-far-a-layer-has-come-and-what-machines-ne.patch
 worker/0010-worker-the-module-s-calls-for-a-layer-that-is-still-.patch
 worker/0011-worker-tests-of-regions-over-layers-that-are-still-c.patch
+storage/0012-storage-ask-for-a-machine-s-memory-before-it-is-touc.patch
+storage/0013-storage-bring-a-layer-of-memory-while-machines-run-o.patch
+storage/0014-storage-the-early-bring-against-the-real-host-module.patch
+storage/0015-storage-disks-of-machines-whose-memory-is-late-or-ne.patch
+worker/0016-worker-the-orders-and-the-module-s-calls-for-memory-.patch
+worker/0017-worker-a-machine-may-run-while-its-memory-still-come.patch

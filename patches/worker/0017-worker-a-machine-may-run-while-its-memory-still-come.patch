@@ -1,0 +1,1996 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:35:28 +0700
+Subject: [PATCH] worker: a machine may run while its memory still comes from
+ the pool
+
+[own] early_wake, off unless given. A machine that wakes or starts from a
+point runs once its memory's pages are known; what it uses meanwhile is
+recorded and comes first the next time. Until all is here it says how far that
+is. A bring that ends early is ordered again. A page that never comes stops the
+machine as a power cut would, and it starts again from its disks: its memory is
+not run twice. What does not fit, or cannot be known, wakes as it did before,
+and so does everything with the setting off.
+---
+ cluster/src/configuration.rs            |   8 +
+ worker/bin/src/main.rs                  |   1 +
+ worker/bin/src/work.rs                  |  98 ++-
+ worker/bin/src/work/alter.rs            |   3 +
+ worker/bin/src/work/coming_in.rs        | 791 ++++++++++++++++++++++++
+ worker/bin/src/work/tests.rs            | 124 +++-
+ worker/bin/src/work/tests/early_wake.rs | 435 +++++++++++++
+ worker/bin/src/work/used_before.rs      | 262 ++++++++
+ 8 files changed, 1704 insertions(+), 18 deletions(-)
+ create mode 100644 worker/bin/src/work/coming_in.rs
+ create mode 100644 worker/bin/src/work/tests/early_wake.rs
+ create mode 100644 worker/bin/src/work/used_before.rs
+
+diff --git a/cluster/src/configuration.rs b/cluster/src/configuration.rs
+index 65cc37de60b3..980785535ae0 100644
+--- a/cluster/src/configuration.rs
++++ b/cluster/src/configuration.rs
+@@ -690,6 +690,14 @@ pub struct Own {
+     /// How many layers a region of a machine's memory may have before the
+     /// worker merges some of them into one; 8 unless given.
+     pub longest: Option<u32>,
++    /// Whether a machine that wakes, or starts from a point, may run while
++    /// the memory it was held with still comes from the pool: it waits for a
++    /// page it needs that is not here yet, and only for that. Off unless
++    /// given: all of its memory comes first. A piece of its memory that is
++    /// damaged in the pool is then found while the machine runs, and stops it
++    /// as a power cut would. Read at start.
++    #[serde(default)]
++    pub early_wake: bool,
+     /// How a moving machine's memory is read on this worker: "mapping",
+     /// through a mapping of it, or "module", region by region through the
+     /// host module; "module" unless given when `put_away` is set, "mapping"
+diff --git a/worker/bin/src/main.rs b/worker/bin/src/main.rs
+index 0b84683d3347..8da23f80cdbd 100644
+--- a/worker/bin/src/main.rs
++++ b/worker/bin/src/main.rs
+@@ -1226,6 +1226,7 @@ async fn serve<C: cluster::Cluster>(
+     })?
+     .with_guests(guests)
+     .with_longest(usize::try_from(own.longest())?)
++    .with_early_wake(own.early_wake)
+     .with_move_way(own.move_way)
+     .with_stills(move_still, move_still_at_most)
+     .with_landing(landing)
+diff --git a/worker/bin/src/work.rs b/worker/bin/src/work.rs
+index b24c9b5209d8..50139071f4f1 100644
+--- a/worker/bin/src/work.rs
++++ b/worker/bin/src/work.rs
+@@ -246,7 +246,13 @@ const MERGE_AGAIN: Duration = Duration::from_secs(60);
+ /// half of [`MOST_LAYERS`], that is while `under` has fewer: past that they
+ /// are merged too, and the point goes on naming the layers it had, which
+ /// stay in the pool while it names them.
+-fn mergeable(state: &State, id: &MachineId, under: &[MemoryLayerName]) -> Vec<MemoryLayerName> {
++/// One that is not all here (`coming`) is left too: only whole ones merge.
++fn mergeable(
++    state: &State,
++    id: &MachineId,
++    under: &[MemoryLayerName],
++    coming: &coming_in::ComingIn,
++) -> Vec<MemoryLayerName> {
+     let own_points_hold = under.len() < MOST_LAYERS / 2;
+     let elsewhere: BTreeSet<&MemoryLayerName> = state
+         .points
+@@ -263,7 +269,9 @@ fn mergeable(state: &State, id: &MachineId, under: &[MemoryLayerName]) -> Vec<Me
+         )
+         .collect();
+     let alone = |layer: &MemoryLayerName| {
+-        !elsewhere.contains(layer) && state.memory.get(layer).is_some_and(|found| found.whole)
++        !elsewhere.contains(layer)
++            && !coming.has(layer)
++            && state.memory.get(layer).is_some_and(|found| found.whole)
+     };
+     under
+         .split(|layer| !alone(layer))
+@@ -1082,6 +1090,11 @@ struct Shared<C, P> {
+     untapped: Mutex<Option<virtax_network::TapName>>,
+     called_off: Mutex<BTreeMap<MachineId, PointId>>,
+     bringing: Mutex<BTreeMap<MemoryLayerName, Instant>>,
++    /// Whether a machine may run while its memory still comes from the pool,
++    /// the layers that do so now, and what machines used of theirs before.
++    early_wake: bool,
++    coming_in: Mutex<coming_in::ComingIn>,
++    used_before: used_before::UsedBefore,
+     merge_failed: Mutex<BTreeMap<MachineId, Instant>>,
+     receiving: tokio::sync::Mutex<BTreeMap<MachineId, Receiving>>,
+     /// When this worker's view showed each machine whose last came straight
+@@ -2886,6 +2899,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+                 untapped: Mutex::default(),
+                 called_off: Mutex::default(),
+                 bringing: Mutex::default(),
++                early_wake: false,
++                coming_in: Mutex::default(),
++                used_before: coming_in::used_beside(&held_path),
+                 merge_failed: Mutex::default(),
+                 receiving: tokio::sync::Mutex::default(),
+                 arrivals: Mutex::default(),
+@@ -2976,6 +2992,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+     #[must_use]
+     /// How many layers a region of a machine's memory may have before it is
+     /// made shorter.
++    /// Whether a machine that starts from a point may run while its memory
++    /// still comes from the pool.
++    pub fn with_early_wake(mut self, early_wake: bool) -> Self {
++        self.shared_mut().early_wake = early_wake;
++        self
++    }
++
+     pub fn with_longest(mut self, longest: usize) -> Self {
+         self.shared_mut().longest = longest;
+         self
+@@ -3165,6 +3188,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+             .asked
+             .take()
+             .map(|asked| self.answer_calls(asked, stop.clone()));
++        self.shared.coming_in_again().await;
+         let mut changes = self.shared.parts.cluster.changes();
+         let mut ticked = true;
+         loop {
+@@ -5787,10 +5811,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+                     }));
+                 }
+                 let unanswered = heard.unanswered(&of);
+-                let silence = match unanswered
+-                    .iter()
+-                    .any(|order| matches!(order, Order::Save(_) | Order::Bring(_)))
+-                {
++                let silence = match unanswered.iter().any(|order| {
++                    matches!(
++                        order,
++                        Order::Save(_) | Order::Bring(_) | Order::BringEarly { .. }
++                    )
++                }) {
+                     true => self.silences.saving,
+                     false => self.silences.any,
+                 };
+@@ -7259,9 +7285,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+                 .parts
+                 .link
+                 .heard
+-                .unanswered(
+-                    &|order| matches!(order, Order::Bring(layers) if layers.contains(layer)),
+-                )
++                .unanswered(&|order| match order {
++                    Order::Bring(layers) => layers.contains(layer),
++                    Order::BringEarly { layer: of, .. } => of == layer,
++                    _ => false,
++                })
+                 .is_empty()
+     }
+ }
+@@ -7864,6 +7892,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         if !behind.is_empty() && self.running.is_some() {
+             return self.stop_behind(id, &behind).await;
+         }
++        if let Some(why) = self.lost_memory(id) {
++            if self.running.is_some() {
++                return self.end_lost(id, wanted, &why).await;
++            }
++            self.lost_memory_over(id);
++        }
+         let local = self.running.as_ref().map(|running| running.phase);
+         if local == Some(Phase::Running) && wanted.on.as_ref() == Some(&self.node()) {
+             self.resume_held(id).await;
+@@ -8129,6 +8163,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+                     );
+                     return Ok(());
+                 }
++                // A round may have to read what is not here yet, and the last
++                // may not wait: all of it comes first. The look at what comes
++                // in wakes the pass once it has.
++                if self.memory_comes_in(id) {
++                    tracing::info!(%id, %to, "the machine's move waits until all of its memory is here");
++                    return Ok(());
++                }
+                 let span = machine_span(
+                     virtax_program::telemetry::metrics::spans::MACHINE_MOVE,
+                     None,
+@@ -8197,7 +8238,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+             .regions
+             .iter()
+             .filter(|region| region.under.len() + 1 > self.longest)
+-            .map(|region| (region, mergeable(state, id, &region.under)))
++            .map(|region| {
++                let coming = lock(&self.coming_in);
++                (region, mergeable(state, id, &region.under, &coming))
++            })
+             .find(|(_, run)| !run.is_empty())
+         else {
+             return Ok(());
+@@ -9271,14 +9315,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+                 }]
+             }
+         };
++        let mut early = false;
+         if from.is_some() {
+             let layers: Vec<MemoryLayerName> = regions
+                 .iter()
+                 .flat_map(|region| region.layers.iter().cloned())
+                 .collect();
+-            self.bring(Some(id), &layers).await?;
++            if self.early_wake {
++                early = self.bring_early(id, &regions).await?;
++            }
++            if !early {
++                self.bring(Some(id), &layers).await?;
++            }
+         }
+-        match self.make(id, wanted, &regions, keeping) {
++        let made = match self.make(id, wanted, &regions, keeping, early) {
++            // Before a vmm gives the storage server any of it.
++            Ok(held) if early => self.late_said(id).await.map(|()| held),
++            made => made,
++        };
++        match made {
+             Ok(held) => Ok(held),
+             Err(error) => {
+                 durable::Window::ends(window);
+@@ -9397,6 +9452,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         wanted: &Machine,
+         regions: &[Region],
+         keeping: durable::Keeping,
++        early: bool,
+     ) -> anyhow::Result<HeldMachine> {
+         lock(&self.held).0.entry(id.clone()).or_default().volumes = wanted
+             .disks
+@@ -9407,10 +9463,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         let memory = memory_name(id);
+         for region in regions {
+             let own = MemoryLayerName::from(fresh(&id.0));
+-            let made = self
+-                .parts
+-                .memory
+-                .create(region.size, &region.layers, &own)?;
++            let memories = &self.parts.memory;
++            let made = match early {
++                true => memories.create_early(region.size, &region.layers, &own)?,
++                false => memories.create(region.size, &region.layers, &own)?,
++            };
+             lock(&self.held)
+                 .0
+                 .entry(id.clone())
+@@ -11443,6 +11500,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         let Some(held) = found else {
+             return Ok(());
+         };
++        if self.memory_comes_in(id) {
++            self.off_the_runtime({
++                let id = id.clone();
++                move |shared| shared.used_until_now(&id)
++            })
++            .await;
++        }
+         for region in &held.regions {
+             let since = Instant::now();
+             let mut outcome = self.remove_region(&region.name).await?;
+@@ -12128,6 +12192,7 @@ mod tests;
+ 
+ mod alter;
+ mod built;
++mod coming_in;
+ mod deleting;
+ mod disks;
+ pub(crate) mod durable;
+@@ -12142,6 +12207,7 @@ mod stopping;
+ mod straight;
+ mod switch;
+ mod undo;
++mod used_before;
+ 
+ #[cfg(test)]
+ mod started {
+diff --git a/worker/bin/src/work/alter.rs b/worker/bin/src/work/alter.rs
+index d819928af8dc..77307cfa7afb 100644
+--- a/worker/bin/src/work/alter.rs
++++ b/worker/bin/src/work/alter.rs
+@@ -536,6 +536,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+     }
+ 
+     async fn plug(&mut self, id: &MachineId, plug: Plug<'_>) -> anyhow::Result<()> {
++        if matches!(plug, Plug::Block(_)) {
++            self.late_said(id).await?;
++        }
+         let request = vmm::PlugRequest {
+             plug: Some(match plug {
+                 Plug::Block(disk) => vmm::plug_request::Plug::Block(vmm::PlugBlock {
+diff --git a/worker/bin/src/work/coming_in.rs b/worker/bin/src/work/coming_in.rs
+new file mode 100644
+index 000000000000..1b9551f09a14
+--- /dev/null
++++ b/worker/bin/src/work/coming_in.rs
+@@ -0,0 +1,791 @@
++//! Memory that still comes from the pool while the machine it is of runs.
++//!
++//! With `early_wake` set, a machine that starts from a point is made as soon
++//! as the host module knows which pages each of its layers will have. A
++//! processor that needs one that is not here yet waits for it, in the module.
++//! From then on one task here looks after the layers that come in, whichever
++//! machines run over them: it orders a bring again that ended before its layer
++//! was whole, says how far the memory has come, tells the storage server whose
++//! disks it must not touch late memory for without asking, and has a machine
++//! ended that needs a page which will never come.
++//!
++//! What is here and what is not, only the host module says: a worker started
++//! again asks it, and goes on.
++
++use std::collections::{BTreeMap, BTreeSet};
++use std::sync::Arc;
++use std::time::{Duration, Instant};
++
++use anyhow::{anyhow, bail};
++use virtax_host_module::{Arriving, GivenUp, Stage};
++
++use super::used_before::UsedBefore;
++use super::{
++    BRINGING, HANDED, HeldRegion, MOST_LAYERS, SAYING_AFTER, Shared, Wakes, blocking, gib, lock,
++};
++use crate::cluster::Cluster;
++use crate::link::{LocalLayer, Order};
++use crate::memory::{Outcome, Received};
++use crate::names::{MachineId, MemoryLayerName, VolumeName};
++use crate::state::{Machine, Phase, Region, State};
++use crate::vmm::Processes;
++use crate::waiting;
++
++/// How often the layers that come in are looked at.
++const LOOKING: Duration = Duration::from_millis(200);
++/// How often a machine's waiting reason says anew how far its memory is.
++const SAID_EVERY: Duration = Duration::from_secs(1);
++/// How long no page has to come for the reason to say so.
++const STANDS: Duration = Duration::from_secs(10);
++/// How long a lack of room is said after the module last refused a page.
++const NO_ROOM: Duration = Duration::from_secs(30);
++/// When a bring that ended before its layer was whole is ordered again: after
++/// the first, second and later ends in a row.
++#[cfg(not(test))]
++const AGAIN: [Duration; 4] = [
++    Duration::from_secs(1),
++    Duration::from_secs(2),
++    Duration::from_secs(4),
++    Duration::from_secs(8),
++];
++#[cfg(test)]
++const AGAIN: [Duration; 1] = [Duration::from_millis(100)];
++/// How long the storage server may take to say it knows whose memory is late.
++const LATE_TAKEN: Duration = Duration::from_secs(30);
++
++#[derive(Default)]
++pub(super) struct ComingIn {
++    layers: BTreeMap<MemoryLayerName, Layer>,
++    /// Whether the task that looks after them runs.
++    looked_after: bool,
++    /// The volumes the storage server was last told of, by this number.
++    said: Option<BTreeSet<VolumeName>>,
++    number: u64,
++    /// Machines that need a page that will never come, and why.
++    lost: BTreeMap<MachineId, String>,
++    /// Whose waiting reason speaks of their memory: since when it comes in,
++    /// and when that was last said.
++    speaks: BTreeMap<MachineId, (Instant, Option<Instant>)>,
++    /// What machines used of the layers that came whole since they woke.
++    used: BTreeMap<MachineId, Vec<(u64, u64)>>,
++}
++
++#[derive(Default)]
++struct Layer {
++    /// Times in a row that its bring ended early, with no page in between.
++    ended: usize,
++    arrived: u64,
++    again_at: Option<Instant>,
++    /// Why its bring ended before its pages were known.
++    refused: Option<String>,
++    used_before: crate::link::UsedBefore,
++}
++
++/// What a look at one layer comes to.
++enum Now {
++    Comes(Arriving),
++    /// Whole, or no longer the module's: nothing is waited for any more.
++    Over(Option<Arriving>),
++}
++
++impl ComingIn {
++    /// Whether `layer` is not all here, or never will be.
++    pub(super) fn has(&self, layer: &MemoryLayerName) -> bool {
++        self.layers.contains_key(layer)
++    }
++}
++
++fn late_under(coming: &ComingIn, regions: &[HeldRegion]) -> bool {
++    regions
++        .iter()
++        .flat_map(|region| &region.under)
++        .any(|layer| coming.has(layer))
++}
++
++impl<C: Cluster, P: Processes> Shared<C, P> {
++    /// Whether some of the memory of `id` is not here yet, or never comes.
++    pub(super) fn memory_comes_in(&self, id: &MachineId) -> bool {
++        let regions = match lock(&self.held).0.get(id) {
++            Some(held) => held.regions.clone(),
++            None => return false,
++        };
++        late_under(&lock(&self.coming_in), &regions)
++    }
++
++    /// Takes up the layers that were coming in when this worker last ended,
++    /// whatever it is set to do now, and says to the storage server whose
++    /// memory may be late: until it hears that, it asks for everybody's.
++    pub(super) async fn coming_in_again(self: &Arc<Self>) {
++        let memory = Arc::clone(&self.parts.memory);
++        match blocking(move || memory.all_arriving()).await {
++            Ok(layers) => {
++                if !layers.is_empty() {
++                    tracing::info!(
++                        ?layers,
++                        "layers of memory were coming in as this worker ended: they are looked after again"
++                    );
++                }
++                let mut coming = lock(&self.coming_in);
++                for layer in layers {
++                    coming.layers.entry(layer).or_default();
++                }
++            }
++            Err(error) => {
++                // Then the storage server goes on asking for every machine's.
++                tracing::error!(
++                    "the host module does not say which layers of memory are coming in: {error:#}"
++                );
++                return;
++            }
++        }
++        self.say_late();
++        self.look_after();
++    }
++
++    /// Tells the storage server the volumes whose machine's memory may be
++    /// late, when they are others than it was last told; and with which number
++    /// it was told what holds now.
++    pub(super) fn say_late(&self) -> u64 {
++        let held: Vec<(Vec<HeldRegion>, Vec<VolumeName>)> = lock(&self.held)
++            .0
++            .values()
++            .map(|held| (held.regions.clone(), held.volumes.clone()))
++            .collect();
++        let mut coming = lock(&self.coming_in);
++        let volumes: BTreeSet<VolumeName> = held
++            .into_iter()
++            .filter(|(regions, _)| late_under(&coming, regions))
++            .flat_map(|(_, volumes)| volumes)
++            .collect();
++        if coming.said.as_ref() != Some(&volumes) {
++            coming.number += 1;
++            coming.said = Some(volumes.clone());
++            // Under the lock, so that a later number is a later order.
++            self.parts.link.order(Order::MemoryLate {
++                number: coming.number,
++                volumes: volumes.into_iter().collect(),
++            });
++        }
++        coming.number
++    }
++
++    /// Waits until the storage server has taken that the memory of `id` may be
++    /// late, when it may: before that nothing may give it a disk of `id`.
++    pub(super) async fn late_said(&self, id: &MachineId) -> anyhow::Result<()> {
++        if !self.memory_comes_in(id) {
++            return Ok(());
++        }
++        let number = self.say_late();
++        self.waiting(
++            LATE_TAKEN,
++            "the storage server to know that its memory still comes in",
++            |_| false,
++            Wakes::OnWhatIsHeard,
++            || {
++                let taken = self.parts.link.heard.read(|heard| heard.late_taken);
++                taken.is_some_and(|taken| taken >= number)
++            },
++        )
++        .await
++    }
++
++    /// The task that looks after the layers coming in, unless it runs or there
++    /// are none.
++    fn look_after(self: &Arc<Self>) {
++        {
++            let mut coming = lock(&self.coming_in);
++            if coming.looked_after || coming.layers.is_empty() {
++                return;
++            }
++            coming.looked_after = true;
++        }
++        let shared = Arc::clone(self);
++        tokio::spawn(async move {
++            let mut heard = shared.parts.link.heard.changes();
++            loop {
++                heard.mark_unchanged();
++                let looking = Arc::clone(&shared);
++                blocking(move || looking.look_at_what_comes_in()).await;
++                {
++                    let mut coming = lock(&shared.coming_in);
++                    if coming.layers.is_empty() {
++                        coming.looked_after = false;
++                        return;
++                    }
++                }
++                tokio::select! {
++                    _ = heard.changed() => {}
++                    () = tokio::time::sleep(LOOKING) => {}
++                }
++            }
++        });
++    }
++
++    fn look_at_what_comes_in(&self) {
++        let layers: Vec<MemoryLayerName> = lock(&self.coming_in).layers.keys().cloned().collect();
++        let mut seen = BTreeMap::new();
++        let mut over = Vec::new();
++        for layer in layers {
++            match self.look_at(&layer) {
++                Ok(Now::Comes(now)) => {
++                    seen.insert(layer, now);
++                }
++                Ok(Now::Over(now)) => over.push((layer, now)),
++                Err(error) => {
++                    tracing::warn!(%layer, "the host module does not say how far a layer of memory has come: {error:#}");
++                }
++            }
++        }
++        for (layer, now) in &over {
++            self.came_in(layer, now.as_ref());
++        }
++        self.speak_of_memory(&seen);
++        self.say_late();
++        if !over.is_empty() {
++            // A move or a merge may have waited for it.
++            let _ = self.wake.send(());
++        }
++    }
++
++    fn look_at(&self, layer: &MemoryLayerName) -> anyhow::Result<Now> {
++        let failed =
++            self.parts.link.heard.failure(
++                &|order| matches!(order, Order::BringEarly { layer: of, .. } if of == layer),
++            );
++        let now = self.parts.memory.arriving(layer)?;
++        let Some(now) = now else {
++            return Ok(Now::Over(None));
++        };
++        match now.stage {
++            Stage::Whole => return Ok(Now::Over(Some(now))),
++            Stage::Filling => {
++                if let Some((_, why)) = failed
++                    && let Some(coming) = lock(&self.coming_in).layers.get_mut(layer)
++                {
++                    coming.refused = Some(why);
++                }
++            }
++            Stage::Known => self.bring_again(layer, &now, failed.map(|(_, why)| why)),
++            Stage::GivenUp(why) => {
++                self.lost_to(layer, why, &now);
++                if now.under == 0 && self.forget_given_up(layer) {
++                    return Ok(Now::Over(None));
++                }
++            }
++        }
++        Ok(Now::Comes(now))
++    }
++
++    /// Orders the bring of a known layer again once it has ended, whatever it
++    /// ended with: its pages are waited for.
++    fn bring_again(&self, layer: &MemoryLayerName, now: &Arriving, failed: Option<String>) {
++        let under_way = !self
++            .parts
++            .link
++            .heard
++            .unanswered(
++                &|order| matches!(order, Order::BringEarly { layer: of, .. } if of == layer),
++            )
++            .is_empty();
++        let mut coming = lock(&self.coming_in);
++        let Some(coming) = coming.layers.get_mut(layer) else {
++            return;
++        };
++        if now.arrived.0 > coming.arrived {
++            coming.arrived = now.arrived.0;
++            coming.ended = 0;
++        }
++        if let Some(why) = &failed {
++            let after = AGAIN[coming.ended.min(AGAIN.len() - 1)];
++            coming.ended += 1;
++            coming.again_at = Some(Instant::now() + after);
++            tracing::warn!(%layer, arrived = now.arrived.0, declared = now.declared.0, again_in = ?after, "the bring of a layer of memory ended before it was whole; it is ordered again: {why}");
++            return;
++        }
++        if under_way || coming.again_at.is_some_and(|at| Instant::now() < at) {
++            return;
++        }
++        coming.again_at = None;
++        self.parts.link.order(Order::BringEarly {
++            layer: layer.clone(),
++            used_before: coming.used_before.clone(),
++        });
++    }
++
++    /// Has each machine ended that needed a page of a layer given up.
++    fn lost_to(&self, layer: &MemoryLayerName, why: GivenUp, now: &Arriving) {
++        for (region, times) in &now.met {
++            let machine = lock(&self.held).0.iter().find_map(|(id, held)| {
++                let its = held.regions.iter().any(|of| of.name.0 == region.as_str());
++                its.then(|| id.clone())
++            });
++            let Some(id) = machine else {
++                continue;
++            };
++            let what = match why {
++                GivenUp::Damaged => format!(
++                    "a part of its memory is damaged in the pool (layer {layer}) and will never come"
++                ),
++                GivenUp::CalledOff => {
++                    format!(
++                        "a part of its memory (layer {layer}) was called off and will never come"
++                    )
++                }
++                GivenUp::TooLate => format!(
++                    "a part of its memory (layer {layer}) did not come: no storage server handed it in for {} s while it was waited for",
++                    now.without_filler.as_secs()
++                ),
++            };
++            if lock(&self.coming_in)
++                .lost
++                .insert(id.clone(), what.clone())
++                .is_none()
++            {
++                tracing::error!(%id, %layer, times, "the machine needs memory that never comes: {what}");
++                lock(&self.try_now).insert(id);
++                let _ = self.wake.send(());
++            }
++        }
++    }
++
++    /// Forgets a layer given up that no region is over, so that it can be
++    /// brought anew; says whether it is gone.
++    fn forget_given_up(&self, layer: &MemoryLayerName) -> bool {
++        match self.parts.memory.forget(layer) {
++            Ok(Outcome::Done | Outcome::Missing) => {
++                tracing::info!(%layer, "a layer of memory that was given up is forgotten: the next that needs it brings it anew");
++                self.parts
++                    .link
++                    .order(Order::Forget(vec![LocalLayer::Memory(layer.clone())]));
++                true
++            }
++            Ok(Outcome::InUse) => false,
++            Err(error) => {
++                tracing::warn!(%layer, "a layer of memory that was given up is not forgotten yet: {error:#}");
++                false
++            }
++        }
++    }
++
++    /// A layer is whole, or gone: nobody waits for it any more.
++    fn came_in(&self, layer: &MemoryLayerName, now: Option<&Arriving>) {
++        if let Some(now) = now {
++            tracing::info!(
++                %layer,
++                bytes = now.declared.0,
++                waits = now.waits,
++                waited_ms = now.waited.as_millis(),
++                longest_ms = now.longest.as_millis(),
++                turned_away = now.turned_away,
++                "a layer of memory is all here"
++            );
++            self.note_used(layer);
++        }
++        lock(&self.coming_in).layers.remove(layer);
++        lock(&self.bringing).remove(layer);
++        self.keep_used();
++    }
++
++    /// Notes what the machines over `layer` used of it since they woke.
++    pub(super) fn note_used(&self, layer: &MemoryLayerName) {
++        let runs = match self.parts.memory.used(layer) {
++            Ok(runs) => runs,
++            Err(error) => {
++                tracing::debug!(%layer, "what was used of a layer of memory is not known: {error:#}");
++                return;
++            }
++        };
++        let over: Vec<(MachineId, u64)> = lock(&self.held)
++            .0
++            .iter()
++            .flat_map(|(id, held)| {
++                held.regions
++                    .iter()
++                    .filter(|region| region.under.contains(layer))
++                    .map(|region| (id.clone(), region.at))
++            })
++            .collect();
++        let mut coming = lock(&self.coming_in);
++        for (id, at) in over {
++            coming
++                .used
++                .entry(id)
++                .or_default()
++                .extend(runs.iter().map(|(from, size)| (from + at, *size)));
++        }
++    }
++
++    /// Writes down what each machine used whose memory is all here now.
++    fn keep_used(&self) {
++        let done: Vec<(MachineId, Vec<(u64, u64)>)> = {
++            let ids: Vec<MachineId> = lock(&self.coming_in).used.keys().cloned().collect();
++            let done: Vec<MachineId> = ids
++                .into_iter()
++                .filter(|id| !self.memory_comes_in(id))
++                .collect();
++            let mut coming = lock(&self.coming_in);
++            done.into_iter()
++                .filter_map(|id| coming.used.remove_entry(&id))
++                .collect()
++        };
++        if done.is_empty() {
++            return;
++        }
++        let state = self.parts.cluster.state();
++        for (id, runs) in done {
++            self.used_before.woke(&id, &runs);
++        }
++        self.used_before
++            .only(|id| state.machines.contains_key(&MachineId::from(id)));
++    }
++
++    /// What `id` used until now, kept before its layers go with it: it sleeps
++    /// again before all of them were here.
++    pub(super) fn used_until_now(&self, id: &MachineId) {
++        let late: Vec<MemoryLayerName> = {
++            let regions = match lock(&self.held).0.get(id) {
++                Some(held) => held.regions.clone(),
++                None => return,
++            };
++            let coming = lock(&self.coming_in);
++            regions
++                .iter()
++                .flat_map(|region| &region.under)
++                .filter(|layer| coming.has(layer))
++                .cloned()
++                .collect()
++        };
++        if late.is_empty() {
++            return;
++        }
++        for layer in &late {
++            self.note_used(layer);
++        }
++        let runs = lock(&self.coming_in).used.remove(id);
++        if let Some(runs) = runs {
++            self.used_before.woke(id, &runs);
++        }
++    }
++
++    /// Says of each machine that runs over memory still coming in how far it
++    /// is, and what holds it up.
++    fn speak_of_memory(&self, seen: &BTreeMap<MemoryLayerName, Arriving>) {
++        let state = self.parts.cluster.state();
++        let machines: Vec<(MachineId, Vec<HeldRegion>)> = lock(&self.held)
++            .0
++            .iter()
++            .map(|(id, held)| (id.clone(), held.regions.clone()))
++            .collect();
++        let now = Instant::now();
++        let mut say = Vec::new();
++        let mut quiet = Vec::new();
++        {
++            let mut coming = lock(&self.coming_in);
++            let coming = &mut *coming;
++            let mut speaks = BTreeMap::new();
++            for (id, regions) in &machines {
++                let under: Vec<&MemoryLayerName> =
++                    regions.iter().flat_map(|region| &region.under).collect();
++                if !under.iter().any(|layer| seen.contains_key(*layer)) {
++                    continue;
++                }
++                let (since, mut last) = coming.speaks.remove(id).unwrap_or((now, None));
++                if now.duration_since(since) >= SAYING_AFTER
++                    && last.is_none_or(|last| now.duration_since(last) >= SAID_EVERY)
++                {
++                    last = Some(now);
++                    say.push((id.clone(), how_far(&state, &under, seen)));
++                }
++                speaks.insert(id.clone(), (since, last));
++            }
++            for (id, (_, said)) in std::mem::replace(&mut coming.speaks, speaks) {
++                if said.is_some() {
++                    quiet.push(id);
++                }
++            }
++        }
++        for (id, why) in say {
++            waiting::says(&id, waiting::Source::Memory, why);
++        }
++        for id in quiet {
++            waiting::over(&id, waiting::Source::Memory);
++        }
++    }
++
++    /// Why `id` cannot go on, when it needs memory that never comes.
++    pub(super) fn lost_memory(&self, id: &MachineId) -> Option<String> {
++        lock(&self.coming_in).lost.get(id).cloned()
++    }
++
++    pub(super) fn lost_memory_over(&self, id: &MachineId) {
++        lock(&self.coming_in).lost.remove(id);
++    }
++}
++
++/// How far the memory of a machine on the layers `under` has come.
++fn how_far(
++    state: &State,
++    under: &[&MemoryLayerName],
++    seen: &BTreeMap<MemoryLayerName, Arriving>,
++) -> String {
++    let (mut here, mut all) = (0, 0);
++    let mut stands: Option<Duration> = None;
++    let (mut no_room, mut given_up) = (false, false);
++    for layer in under {
++        match seen.get(*layer) {
++            Some(now) => {
++                here += now.arrived.0;
++                all += now.declared.0;
++                match now.stage {
++                    Stage::GivenUp(_) => given_up = true,
++                    _ => stands = Some(stands.map_or(now.since_page, |s| s.min(now.since_page))),
++                }
++                no_room |= now.since_refused.is_some_and(|since| since < NO_ROOM);
++            }
++            None => {
++                let size = state.memory.get(*layer).map_or(0, |found| found.size);
++                here += size;
++                all += size;
++            }
++        }
++    }
++    if given_up {
++        return format!(
++            "{} of {} GiB of its memory are here and the rest never comes: a part of it is damaged in the pool. It runs until it needs that part; save what matters and stop it",
++            gib(here),
++            gib(all)
++        );
++    }
++    let held_up = match stands.filter(|stands| *stands >= STANDS) {
++        _ if no_room => String::from(": this worker has no room for more just now"),
++        Some(stands) => format!(": no page has come for {} s", stands.as_secs()),
++        None => String::new(),
++    };
++    format!(
++        "it runs while its memory still comes from the pool, {} of {} GiB so far{held_up}",
++        gib(here),
++        gib(all)
++    )
++}
++
++impl<C: Cluster, P: Processes> super::Hand<C, P> {
++    /// Has the storage server bring the layers under `regions` for `id` to run
++    /// over while they come. True once the host module knows the pages of each,
++    /// or has them; false when the machine is to wait for all of them, as it
++    /// does without `early_wake`.
++    pub(super) async fn bring_early(
++        &mut self,
++        id: &MachineId,
++        regions: &[Region],
++    ) -> anyhow::Result<bool> {
++        if let Some(region) = regions
++            .iter()
++            .find(|region| region.layers.len() >= MOST_LAYERS / 2)
++        {
++            tracing::info!(%id, layers = region.layers.len(), "all of the machine's memory is brought before it runs: it has so many layers that they are to be merged, which only whole ones can be");
++            return Ok(false);
++        }
++        let layers: Vec<MemoryLayerName> = regions
++            .iter()
++            .flat_map(|region| region.layers.iter().cloned())
++            .collect();
++        let node = self.node();
++        let in_the_pool = || {
++            layers
++                .iter()
++                .all(|layer| match self.parts.cluster.memory_layer(layer) {
++                    Some(found) => found.here.contains(&node) || found.whole,
++                    None => true,
++                })
++        };
++        self.in_cluster_until(
++            Some(id),
++            "its memory to be in the pool",
++            Instant::now() + HANDED,
++            in_the_pool,
++        )
++        .await?;
++        self.uses(layers.iter().cloned());
++        self.forgotten(&layers).await;
++        let state = self.parts.cluster.state();
++        let mut lacking = Vec::new();
++        for layer in &layers {
++            match state.memory.get(layer) {
++                // Listed here and not held, or known nowhere: the bring that
++                // is waited for finds out, and says why.
++                Some(found) if found.here.contains(&node) => {
++                    if self.parts.memory.held(layer).is_err() {
++                        return Ok(false);
++                    }
++                }
++                Some(found) if found.whole => lacking.push((layer.clone(), found.size)),
++                _ => return Ok(false),
++            }
++        }
++        let used = self.used_before.of(id);
++        let mut to_bring = Vec::new();
++        for (layer, size) in &lacking {
++            match self
++                .parts
++                .memory
++                .arriving(layer)?
++                .map(|now| (now.stage, now.under))
++            {
++                Some((Stage::Known | Stage::Whole, _)) => {
++                    lock(&self.coming_in)
++                        .layers
++                        .entry(layer.clone())
++                        .or_default();
++                }
++                Some((Stage::GivenUp(_), under)) => {
++                    if under > 0 || !self.forget_given_up(layer) {
++                        bail!(
++                            "a part of its memory (layer {layer}) is damaged or did not come, and a machine here still runs over what is here of it: it can be brought anew once that machine is stopped"
++                        );
++                    }
++                    lock(&self.coming_in).layers.remove(layer);
++                    to_bring.push((layer.clone(), *size));
++                }
++                Some((Stage::Filling, _)) if self.bringing(layer) => return Ok(false),
++                Some((Stage::Filling, _)) | None => to_bring.push((layer.clone(), *size)),
++            }
++        }
++        let needs: u64 = to_bring.iter().map(|(_, size)| size).sum();
++        if let Some(room) = self.parts.memory.room()
++            && needs > room
++        {
++            tracing::info!(%id, needs, room, "all of the machine's memory is brought before it runs: it does not fit beside what is in this worker's memory");
++            return Ok(false);
++        }
++        for (layer, size) in to_bring {
++            if self.parts.memory.receive(&layer, size)? == Received::HeldAlready {
++                tracing::info!(%layer, "a layer of memory is here already from an earlier try; it is brought again");
++            }
++            let used_before = crate::link::UsedBefore(Arc::new(used.over(&layer, regions)));
++            lock(&self.bringing).insert(layer.clone(), Instant::now());
++            lock(&self.coming_in).layers.insert(
++                layer.clone(),
++                Layer {
++                    used_before: used_before.clone(),
++                    ..Layer::default()
++                },
++            );
++            self.parts
++                .link
++                .order(Order::BringEarly { layer, used_before });
++        }
++        self.shared.look_after();
++        self.known(id, lacking.into_iter().map(|(layer, _)| layer).collect())
++            .await
++    }
++
++    /// Waits until the host module knows the pages of each of `layers`. False
++    /// when the storage server could not say them of one.
++    async fn known(
++        &self,
++        id: &MachineId,
++        layers: BTreeSet<MemoryLayerName>,
++    ) -> anyhow::Result<bool> {
++        let refused = || {
++            let coming = lock(&self.coming_in);
++            layers.iter().find_map(|layer| {
++                let why = coming.layers.get(layer)?.refused.clone()?;
++                Some((layer.clone(), why))
++            })
++        };
++        let unknown = || {
++            layers.iter().any(|layer| {
++                let now = self.parts.memory.arriving(layer);
++                matches!(&now, Ok(Some(now)) if now.stage == Stage::Filling) || now.is_err()
++            })
++        };
++        let waited = self.waiting(
++            BRINGING,
++            "the pages of its memory to be known",
++            |_| false,
++            Wakes::OnWhatIsHeard,
++            || refused().is_some() || !unknown(),
++        );
++        // The task that looks at the layers takes the failures: its word comes
++        // with no change of what is heard.
++        let refused_meanwhile = async {
++            while refused().is_none() {
++                tokio::time::sleep(LOOKING).await;
++            }
++        };
++        super::saying(
++            id,
++            async {
++                tokio::select! {
++                    waited = waited => waited,
++                    () = refused_meanwhile => Ok(()),
++                }
++            },
++            || String::from("the list of its memory's pages is being read from the pool"),
++        )
++        .await?;
++        if let Some((layer, why)) = refused() {
++            tracing::warn!(%id, %layer, "the machine waits for all of its memory: its pages are not known before they come: {why}");
++            let mut coming = lock(&self.coming_in);
++            for layer in &layers {
++                if coming
++                    .layers
++                    .get(layer)
++                    .is_some_and(|coming| coming.refused.is_some())
++                {
++                    coming.layers.remove(layer);
++                    lock(&self.bringing).remove(layer);
++                }
++            }
++            return Ok(false);
++        }
++        for layer in &layers {
++            match self.parts.memory.arriving(layer)?.map(|now| now.stage) {
++                Some(Stage::Known | Stage::Whole) => {}
++                now => {
++                    return Err(anyhow!(
++                        "a part of its memory (layer {layer}) did not come: {now:?}"
++                    ));
++                }
++            }
++        }
++        Ok(true)
++    }
++
++    /// Ends a machine that needs a page which will never come, as a power cut
++    /// would: it ran, and wrote to its disks, so it is never taken back to the
++    /// memory it slept with.
++    pub(super) async fn end_lost(
++        &mut self,
++        id: &MachineId,
++        wanted: &Machine,
++        why: &str,
++    ) -> anyhow::Result<()> {
++        tracing::error!(%id, "the machine is stopped, as a power cut would: {why}");
++        // The cluster keeps the point a machine starts from until it hears
++        // that it ran: said first, so that its next start is from its disks.
++        if matches!(wanted.phase, Phase::Hibernated | Phase::Stopped) {
++            self.report(id, Phase::Running);
++        }
++        if let Err(error) = self.end_now(id).await {
++            tracing::warn!(%id, "its vmm does not stop it and is ended: {error:#}");
++        }
++        self.give_up_machine(id, super::Leaving::Stays).await?;
++        self.let_disks_go(id, wanted).await?;
++        self.report(id, Phase::Stopped);
++        self.lost_memory_over(id);
++        waiting::says(
++            id,
++            waiting::Source::Lost,
++            format!(
++                "it was stopped, as a power cut would stop it: {why}. It starts again from its disks"
++            ),
++        );
++        Ok(())
++    }
++}
++
++/// Where the records of what machines used are kept, beside `held`.
++pub(super) fn used_beside(held: &std::path::Path) -> UsedBefore {
++    UsedBefore::at(held.with_file_name("used-before"))
++}
+diff --git a/worker/bin/src/work/tests.rs b/worker/bin/src/work/tests.rs
+index 0338180e110d..b92e835e7639 100644
+--- a/worker/bin/src/work/tests.rs
++++ b/worker/bin/src/work/tests.rs
+@@ -418,6 +418,7 @@ mod brought;
+ mod calledoff;
+ mod coming;
+ mod disks;
++mod early_wake;
+ mod fetched;
+ mod forgotten;
+ mod giving_up;
+@@ -533,6 +534,12 @@ struct Module {
+     /// copy to the caller fails: the marks it took are lost.
+     failing_ask: Option<usize>,
+     asked: usize,
++    /// The layers that come in with their pages known, as far as each has
++    /// come; what regions were made over some; and what was used of each.
++    coming: BTreeMap<MemoryLayerName, virtax_host_module::Arriving>,
++    made_early: Vec<Vec<MemoryLayerName>>,
++    used: BTreeMap<MemoryLayerName, Vec<(u64, u64)>>,
++    room: Option<u64>,
+ }
+ 
+ /// How a fake host module answers what its regions are.
+@@ -640,6 +647,63 @@ impl FakeMemory {
+ }
+ 
+ impl Memory for FakeMemory {
++    fn create_early(
++        &self,
++        size: u64,
++        over: &[MemoryLayerName],
++        own: &MemoryLayerName,
++    ) -> anyhow::Result<Made> {
++        let coming = |layer: &MemoryLayerName| {
++            let module = self.0.lock().unwrap();
++            let coming = module.coming.get(layer)?;
++            Some(coming.stage)
++        };
++        for layer in over {
++            if let Some(stage) = coming(layer)
++                && !matches!(
++                    stage,
++                    virtax_host_module::Stage::Known | virtax_host_module::Stage::Whole
++                )
++            {
++                bail!("layer {layer} is {stage:?}");
++            }
++        }
++        self.0.lock().unwrap().made_early.push(over.to_vec());
++        self.create(size, over, own)
++    }
++
++    fn arriving(
++        &self,
++        layer: &MemoryLayerName,
++    ) -> anyhow::Result<Option<virtax_host_module::Arriving>> {
++        let module = self.0.lock().unwrap();
++        let over = module.regions.values();
++        let under = over.filter(|(under, _)| under.contains(layer)).count() as u64;
++        let coming = module.coming.get(layer).cloned();
++        Ok(coming
++            .filter(|_| module.layers.contains(layer))
++            .map(|coming| virtax_host_module::Arriving { under, ..coming }))
++    }
++
++    fn all_arriving(&self) -> anyhow::Result<Vec<MemoryLayerName>> {
++        let module = self.0.lock().unwrap();
++        let whole = virtax_host_module::Stage::Whole;
++        let coming = module.coming.iter();
++        Ok(coming
++            .filter(|(_, coming)| coming.stage != whole)
++            .map(|(layer, _)| layer.clone())
++            .collect())
++    }
++
++    fn used(&self, layer: &MemoryLayerName) -> anyhow::Result<Vec<(u64, u64)>> {
++        let module = self.0.lock().unwrap();
++        Ok(module.used.get(layer).cloned().unwrap_or_default())
++    }
++
++    fn room(&self) -> Option<u64> {
++        self.0.lock().unwrap().room
++    }
++
+     fn create(
+         &self,
+         _: u64,
+@@ -925,6 +989,7 @@ impl Memory for FakeMemory {
+             (true, _) => Outcome::InUse,
+             (false, true) => {
+                 module.layers.remove(layer);
++                module.coming.remove(layer);
+                 Outcome::Done
+             }
+             (false, false) => Outcome::Missing,
+@@ -2108,6 +2173,14 @@ struct Here {
+     /// How many Freeze and Bring orders came.
+     freeze_orders: usize,
+     bring_orders: usize,
++    /// The BringEarly orders that came, and what each MemoryLate said.
++    early: Vec<wire::OrderBringEarly>,
++    late: Vec<Vec<String>>,
++    /// A BringEarly is not answered, or answered as failed, so often.
++    early_unanswered: bool,
++    early_fails: usize,
++    /// A MemoryLate is not answered.
++    late_unanswered: bool,
+     /// Ends every conversation with the worker at once when notified, as
+     /// the storage server's process ending does: what it was carrying out
+     /// is never answered.
+@@ -2633,6 +2706,42 @@ impl FakeStorage {
+                     .collect()
+             }
+             O::Pin(_) | O::Unpin(_) => Vec::new(),
++            O::BringEarly(bring) => {
++                let mut here = self.here.lock().unwrap();
++                here.early.push(bring.clone());
++                if here.early_fails > 0 {
++                    here.early_fails -= 1;
++                    return vec![told(wire::told::Told::Failed(wire::TellFailed {
++                        order: Some(wire::Ordered {
++                            order: Some(O::BringEarly(wire::OrderBringEarly {
++                                used_before: Vec::new(),
++                                ..bring
++                            })),
++                            trace: None,
++                        }),
++                        why: String::from("the pool does not read"),
++                        ..Default::default()
++                    }))];
++                }
++                match here.early_unanswered {
++                    true => Vec::new(),
++                    false => bring
++                        .layers
++                        .into_iter()
++                        .map(|layer| told(wire::told::Told::Here(wire::TellHere { layer })))
++                        .collect(),
++                }
++            }
++            O::MemoryLate(late) => {
++                let mut here = self.here.lock().unwrap();
++                here.late.push(late.volumes);
++                match here.late_unanswered {
++                    true => Vec::new(),
++                    false => vec![told(wire::told::Told::MemoryLate(wire::TellMemoryLate {
++                        number: late.number,
++                    }))],
++                }
++            }
+         }
+     }
+ 
+@@ -6690,6 +6799,17 @@ impl Bench {
+     async fn prepared(
+         silences: Silences,
+         before: impl FnOnce(&Path, &Arc<Local>, &Arc<Mutex<Here>>),
++    ) -> Self {
++        Self::set(silences, before, FakeMemory::default(), false).await
++    }
++
++    /// As [`Bench::prepared`], over a host module as it is and with the
++    /// worker's `early_wake` as given.
++    async fn set(
++        silences: Silences,
++        before: impl FnOnce(&Path, &Arc<Local>, &Arc<Mutex<Here>>),
++        memory: FakeMemory,
++        early_wake: bool,
+     ) -> Self {
+         let directory = tempfile::tempdir().unwrap();
+         let local = Arc::new(
+@@ -6721,7 +6841,6 @@ impl Bench {
+         });
+         before(directory.path(), &local, &here);
+         let processes = Arc::new(FakeProcesses::default());
+-        let memory = FakeMemory::default();
+         let worker = Worker::new(Parts {
+             cluster: local.clone(),
+             link: Link::open(link_at, local.clone()),
+@@ -6741,7 +6860,8 @@ impl Bench {
+             nets: nets(),
+         })
+         .unwrap()
+-        .with_silences(silences);
++        .with_silences(silences)
++        .with_early_wake(early_wake);
+         let runs = crate::work::runs::Runs::default();
+         let worker = worker.with_runs(runs.clone());
+         let shared = Arc::clone(&worker.shared);
+diff --git a/worker/bin/src/work/tests/early_wake.rs b/worker/bin/src/work/tests/early_wake.rs
+new file mode 100644
+index 000000000000..b34fdad1ee60
+--- /dev/null
++++ b/worker/bin/src/work/tests/early_wake.rs
+@@ -0,0 +1,435 @@
++//! Waking a machine while its memory still comes from the pool. The host
++//! module here is a stand-in that knows how far each layer has come, as the
++//! test says; the real one's part is tested in worker/kernel.
++
++use super::*;
++use virtax_host_module::{Arriving, GivenUp, Stage};
++
++const PAGE: u64 = 4096;
++
++async fn bench(early_wake: bool) -> Bench {
++    Bench::set(
++        Silences::default(),
++        |_, _, here| here.lock().unwrap().early_unanswered = true,
++        FakeMemory::default(),
++        early_wake,
++    )
++    .await
++}
++
++async fn until(what: &str, done: impl Fn() -> bool) {
++    tokio::time::timeout(Duration::from_secs(20), async {
++        while !done() {
++            tokio::time::sleep(Duration::from_millis(5)).await;
++        }
++    })
++    .await
++    .unwrap_or_else(|_| panic!("waited for {what}"));
++}
++
++fn far(layer: &MemoryLayerName, stage: Stage, arrived: u64) -> Arriving {
++    Arriving {
++        layer: layer.0.as_str().try_into().unwrap(),
++        stage,
++        size: virtax_machine::Bytes(64 * MIB),
++        declared: virtax_machine::Bytes(64 * MIB),
++        arrived: virtax_machine::Bytes(arrived),
++        away: virtax_machine::Bytes(0),
++        waiting: 0,
++        waits: 0,
++        waited: Duration::ZERO,
++        longest: Duration::ZERO,
++        since_page: Duration::ZERO,
++        since_refused: None,
++        without_filler: Duration::ZERO,
++        turned_away: 0,
++        under: 0,
++        met: Vec::new(),
++    }
++}
++
++impl Bench {
++    fn storage<T>(&self, look: impl FnOnce(&mut Here) -> T) -> T {
++        look(&mut self.here.lock().unwrap())
++    }
++
++    fn module<T>(&self, look: impl FnOnce(&mut Module) -> T) -> T {
++        look(&mut self.memory.0.lock().unwrap())
++    }
++
++    async fn sleeps(&self, machine: &str) {
++        want(&self.local, phase_of(machine, Phase::Running)).await;
++        want(
++            &self.local,
++            Want::Want {
++                machine: machine.into(),
++                phase: Phase::Hibernated,
++            },
++        )
++        .await;
++        until("it to sleep", || self.phase(machine) == Phase::Hibernated).await;
++        until("its layers to go", || {
++            self.module(|module| module.layers.is_empty())
++        })
++        .await;
++    }
++
++    async fn is_woken(&self, machine: &str) {
++        want(
++            &self.local,
++            Want::Want {
++                machine: machine.into(),
++                phase: Phase::Running,
++            },
++        )
++        .await;
++    }
++
++    /// The layer whose early bring is ordered next, the `count`th.
++    async fn ordered(&self, count: usize) -> MemoryLayerName {
++        until("the bring to be ordered", || {
++            self.storage(|here| here.early.len() >= count)
++        })
++        .await;
++        self.storage(|here| here.early[count - 1].layers[0].as_str().into())
++    }
++
++    /// Wakes `machine` until it runs over a layer of which a quarter is here.
++    async fn runs_early(&self, machine: &str) -> MemoryLayerName {
++        self.sleeps(machine).await;
++        self.is_woken(machine).await;
++        let layer = self.ordered(1).await;
++        self.comes(&layer, Stage::Known, 16 * MIB);
++        until("it to run", || self.phase(machine) == Phase::Running).await;
++        layer
++    }
++
++    /// The module says how far `layer` is, and the storage server says a word
++    /// that has the worker look.
++    fn comes(&self, layer: &MemoryLayerName, stage: Stage, arrived: u64) {
++        self.module(|module| {
++            module
++                .coming
++                .insert(layer.clone(), far(layer, stage, arrived))
++        });
++        self.tells(wire::told::Told::Known(wire::TellKnown {
++            layer: layer.0.clone(),
++        }));
++    }
++
++    fn whole(&self, layer: &MemoryLayerName) {
++        self.comes(layer, Stage::Whole, 64 * MIB);
++        self.tells(wire::told::Told::Here(wire::TellHere {
++            layer: layer.0.clone(),
++        }));
++    }
++
++    fn tells(&self, what: wire::told::Told) {
++        let talking = self.storage(|here| here.talking.clone().expect("a link"));
++        talking.try_send(told(what)).expect("the worker listens");
++    }
++
++    fn is_here(&self, layer: &MemoryLayerName) -> bool {
++        let state = self.local.state();
++        let found = state.memory.get(layer);
++        found.is_some_and(|found| found.here.contains(&NodeName::from("worker-0")))
++    }
++}
++
++/// Off, a wake is the one there was: the order it gives, and the region it
++/// makes, and the one word to the storage server is that nobody's memory is
++/// late.
++#[tokio::test]
++async fn with_early_wake_off_a_wake_orders_and_makes_what_it_did_before() {
++    let bench = bench(false).await;
++    bench.create("m-off", "10.64.0.3").await;
++    bench.sleeps("m-off").await;
++    bench.is_woken("m-off").await;
++    until("it to run", || bench.phase("m-off") == Phase::Running).await;
++    bench.storage(|here| {
++        assert!(here.early.is_empty(), "{:?}", here.early);
++        assert_eq!(here.brings.len(), 1);
++        assert_eq!(here.late, [Vec::<String>::new()]);
++    });
++    assert!(bench.module(|module| module.made_early.is_empty()));
++    bench.end().await;
++}
++
++/// It runs once its pages are known, with a quarter of them here. Before that
++/// the storage server knows its disk must not touch late memory unasked, and
++/// from the last page on it no longer is so. The cluster hears that the layer
++/// is here only then.
++#[tokio::test]
++async fn a_machine_runs_while_its_memory_comes_and_says_how_far_it_is() {
++    let bench = bench(true).await;
++    bench.create("m-early", "10.64.0.3").await;
++    bench.storage(|here| here.late_unanswered = true);
++    bench.sleeps("m-early").await;
++    bench.is_woken("m-early").await;
++    let layer = bench.ordered(1).await;
++    bench.comes(&layer, Stage::Known, 16 * MIB);
++    until("the storage server to be told", || {
++        bench.storage(|here| here.late.last() == Some(&vec!["m-early.root".to_owned()]))
++    })
++    .await;
++    tokio::time::sleep(Duration::from_millis(300)).await;
++    assert_eq!(
++        bench.phase("m-early"),
++        Phase::Hibernated,
++        "no vmm before the storage server knows"
++    );
++    let number = bench.storage(|here| here.late.len() as u64);
++    bench.tells(wire::told::Told::MemoryLate(wire::TellMemoryLate {
++        number,
++    }));
++    until("it to run", || bench.phase("m-early") == Phase::Running).await;
++    assert!(!bench.is_here(&layer));
++    assert_eq!(
++        bench.module(|module| module.made_early.clone()),
++        [vec![layer.clone()]]
++    );
++    let said = || {
++        let told = crate::waiting::told(&"m-early".into());
++        told.last().cloned().flatten()
++    };
++    until("it to say how far it is", || said().is_some()).await;
++    assert_eq!(
++        said().as_deref(),
++        Some("it runs while its memory still comes from the pool, 0.0 of 0.1 GiB so far")
++    );
++    bench.storage(|here| here.late_unanswered = false);
++    bench.whole(&layer);
++    until("nobody's memory to be late", || {
++        bench.storage(|here| here.late.last() == Some(&Vec::new()))
++    })
++    .await;
++    until("the layer to be listed here", || bench.is_here(&layer)).await;
++    until("it to say nothing more", || said().is_none()).await;
++    assert!(bench.storage(|here| here.brings.is_empty()));
++    bench.end().await;
++}
++
++/// What it used while its memory came is what the next wake asks for first.
++#[tokio::test]
++async fn what_a_machine_used_is_brought_first_the_next_time() {
++    let bench = bench(true).await;
++    bench.create("m-used", "10.64.0.3").await;
++    let layer = bench.runs_early("m-used").await;
++    assert!(bench.storage(|here| here.early[0].used_before.is_empty()));
++    let used = vec![(3 * PAGE, 2 * PAGE), (9 * MIB, PAGE)];
++    bench.module(|module| module.used.insert(layer.clone(), used.clone()));
++    bench.whole(&layer);
++    until("nothing to come in", || {
++        !bench.shared.memory_comes_in(&"m-used".into())
++    })
++    .await;
++    bench.sleeps("m-used").await;
++    bench.is_woken("m-used").await;
++    until("both layers to be ordered", || {
++        bench.storage(|here| here.early.len() == 3)
++    })
++    .await;
++    let asked: Vec<Vec<(u64, u64)>> = bench.storage(|here| {
++        let brings = here.early[1..].iter();
++        brings
++            .map(|bring| {
++                let runs = bring.used_before.iter();
++                runs.map(|run| (run.from, run.size)).collect()
++            })
++            .collect()
++    });
++    assert_eq!(asked, [used.clone(), used], "of each layer it wakes over");
++    bench.end().await;
++}
++
++/// It sleeps again before all of it was here: the layer goes, its bring with
++/// it, and what was used until then is not lost.
++#[tokio::test]
++async fn a_machine_that_sleeps_before_all_is_here_gives_up_what_still_comes() {
++    let bench = bench(true).await;
++    bench.create("m-again", "10.64.0.3").await;
++    let layer = bench.runs_early("m-again").await;
++    bench.module(|module| module.used.insert(layer.clone(), vec![(0, PAGE)]));
++    bench.sleeps("m-again").await;
++    bench.storage(|here| {
++        let forgotten = wire::AnyLayer {
++            kind: Some(wire::any_layer::Kind::Memory(layer.0.clone())),
++        };
++        assert!(here.forgotten.contains(&forgotten), "{:?}", here.forgotten);
++    });
++    until("nobody's memory to be late", || {
++        bench.storage(|here| here.late.last() == Some(&Vec::new()))
++    })
++    .await;
++    bench.is_woken("m-again").await;
++    until("both layers to be ordered", || {
++        bench.storage(|here| here.early.len() == 3)
++    })
++    .await;
++    bench.storage(|here| assert_eq!(here.early[1].used_before.len(), 1));
++    bench.end().await;
++}
++
++/// A bring that ends early is ordered again, by a worker that nobody waits in.
++#[tokio::test]
++async fn a_bring_that_ends_before_its_layer_is_whole_is_ordered_again() {
++    let bench = bench(true).await;
++    bench.create("m-cut", "10.64.0.3").await;
++    let layer = bench.runs_early("m-cut").await;
++    bench.storage(|here| here.early_fails = 2);
++    bench.tells(wire::told::Told::Failed(wire::TellFailed {
++        order: Some(wire::Ordered {
++            order: Some(wire::ordered::Order::BringEarly(wire::OrderBringEarly {
++                layers: vec![layer.0.clone()],
++                used_before: Vec::new(),
++            })),
++            trace: None,
++        }),
++        why: String::from("no room"),
++        ..Default::default()
++    }));
++    until("it to be ordered until it goes on", || {
++        bench.storage(|here| here.early.len() == 4 && here.early_fails == 0)
++    })
++    .await;
++    // The storage server ends: what it was carrying out is given again, and
++    // its first word is whose memory is late.
++    let said = bench.storage(|here| here.late.len());
++    restart_storage(&bench.here);
++    until("it to be given again", || {
++        bench.storage(|here| here.early.len() == 5 && here.late.len() == said + 1)
++    })
++    .await;
++    bench.storage(|here| assert_eq!(here.late[said], ["m-cut.root".to_owned()]));
++    assert_eq!(bench.phase("m-cut"), Phase::Running);
++    bench.whole(&layer);
++    until("nothing to come in", || {
++        !bench.shared.memory_comes_in(&"m-cut".into())
++    })
++    .await;
++    bench.end().await;
++}
++
++/// The list of a layer's pages cannot be had: the wake waits for all of its
++/// memory, as it does without early_wake, and says what there is to say.
++#[tokio::test]
++async fn a_machine_whose_pages_cannot_be_known_wakes_as_it_did_before() {
++    let bench = bench(true).await;
++    bench.create("m-unknown", "10.64.0.3").await;
++    bench.sleeps("m-unknown").await;
++    bench.storage(|here| here.early_fails = 1);
++    let filling = |module: &mut Module, layer: &MemoryLayerName| {
++        module
++            .coming
++            .insert(layer.clone(), far(layer, Stage::Filling, 0))
++    };
++    let layer = {
++        let state = bench.local.state();
++        let layers: Vec<_> = state.memory.keys().cloned().collect();
++        assert_eq!(layers.len(), 1);
++        layers[0].clone()
++    };
++    bench.module(|module| filling(module, &layer));
++    bench.is_woken("m-unknown").await;
++    until("it to run", || bench.phase("m-unknown") == Phase::Running).await;
++    bench.storage(|here| {
++        assert_eq!(here.early.len(), 1);
++        assert_eq!(here.brings, std::slice::from_ref(&layer.0));
++    });
++    assert!(bench.module(|module| module.made_early.is_empty()));
++    bench.end().await;
++}
++
++#[tokio::test]
++async fn a_machine_whose_memory_does_not_fit_beside_the_others_wakes_as_it_did_before() {
++    let bench = bench(true).await;
++    bench.create("m-large", "10.64.0.3").await;
++    bench.sleeps("m-large").await;
++    let state = bench.local.state();
++    let size: u64 = state.memory.values().map(|layer| layer.size).sum();
++    assert!(size > 0);
++    bench.module(|module| module.room = Some(size - 1));
++    bench.is_woken("m-large").await;
++    until("it to run", || bench.phase("m-large") == Phase::Running).await;
++    bench.storage(|here| {
++        assert!(here.early.is_empty());
++        assert_eq!(here.brings.len(), 1);
++    });
++    bench.end().await;
++}
++
++/// A page it needs never comes: it is stopped, as by a power cut, and starts
++/// again from its disks, never from the memory it slept with. A machine that
++/// does not need the page runs on.
++#[tokio::test]
++async fn a_machine_that_needs_a_page_that_never_comes_is_stopped_and_boots_from_its_disks() {
++    let bench = bench(true).await;
++    bench.create("m-lost", "10.64.0.3").await;
++    let layer = bench.runs_early("m-lost").await;
++    bench.comes(&layer, Stage::GivenUp(GivenUp::Damaged), 16 * MIB);
++    tokio::time::sleep(Duration::from_millis(600)).await;
++    assert_eq!(bench.phase("m-lost"), Phase::Running, "it needs none of it");
++    bench.module(|module| {
++        let region = module.regions.keys().next().expect("a region").0.clone();
++        let coming = module.coming.get_mut(&layer).expect("the layer");
++        coming.met = vec![(region.as_str().try_into().unwrap(), 1)];
++    });
++    until("it to be stopped", || {
++        bench.phase("m-lost") == Phase::Stopped
++    })
++    .await;
++    let state = bench.local.state();
++    let machine = &state.machines[&MachineId::from("m-lost")];
++    assert_eq!(machine.from, None, "nothing of the memory it slept with");
++    let said = || {
++        let told = crate::waiting::told(&"m-lost".into());
++        told.last().cloned().flatten().unwrap_or_default()
++    };
++    until("it to say why", || said().contains("power cut")).await;
++    let why = said();
++    assert!(
++        why.contains("damaged in the pool") && why.contains(&layer.0),
++        "{why}"
++    );
++    until("the layer to be forgotten", || {
++        bench.module(|module| !module.layers.contains(&layer))
++    })
++    .await;
++    bench.is_woken("m-lost").await;
++    until("it to run", || bench.phase("m-lost") == Phase::Running).await;
++    assert_eq!(
++        bench.storage(|here| here.early.len()),
++        1,
++        "booted, not woken"
++    );
++    bench.end().await;
++}
++
++/// A worker started again, whatever it is set to do now, asks the module what
++/// was coming in and orders the rest.
++#[tokio::test]
++async fn a_worker_started_again_with_early_wake_off_goes_on_with_what_was_coming_in() {
++    let memory = FakeMemory::default();
++    let layer = MemoryLayerName::from("m-left.18ed");
++    {
++        let mut module = memory.0.lock().unwrap();
++        module.layers.insert(layer.clone());
++        module
++            .coming
++            .insert(layer.clone(), far(&layer, Stage::Known, 16 * MIB));
++    }
++    let bench = Bench::set(
++        Silences::default(),
++        |_, _, here| here.lock().unwrap().early_unanswered = true,
++        memory,
++        false,
++    )
++    .await;
++    assert_eq!(bench.ordered(1).await, layer);
++    bench.whole(&layer);
++    until("nothing to come in", || {
++        !lock(&bench.shared.coming_in).has(&layer)
++    })
++    .await;
++    bench.end().await;
++}
+diff --git a/worker/bin/src/work/used_before.rs b/worker/bin/src/work/used_before.rs
+new file mode 100644
+index 000000000000..22322bd2b1f2
+--- /dev/null
++++ b/worker/bin/src/work/used_before.rs
+@@ -0,0 +1,262 @@
++//! What each machine used of its memory the last times it woke: a file a
++//! machine, on this worker's disk. It only says what is read from the pool
++//! first at the next wake. Lost, stale or unreadable, it makes that wake slower
++//! and nothing else.
++//!
++//! Kept by where a page lies in the machine's memory and not by layer, since
++//! layers are merged. A page not used in [`WAKES`] wakes in a row leaves it.
++
++use std::fmt::Write as _;
++use std::path::PathBuf;
++
++use sha2::{Digest, Sha256};
++
++use crate::names::{MachineId, MemoryLayerName};
++use crate::state::Region;
++
++const PAGE: u64 = 4096;
++/// How many wakes a page is remembered without being used.
++const WAKES: u8 = 3;
++/// The largest memory a record is kept of: one byte a page is held for it
++/// while it is written.
++const LARGEST: u64 = 1 << 40;
++const HEAD: &str = "virtax used-before 1";
++
++pub(super) struct UsedBefore {
++    at: PathBuf,
++}
++
++/// The runs a machine used, (start in its memory, bytes), each with the wakes
++/// since.
++#[derive(Debug, Default, PartialEq, Eq)]
++pub(super) struct Record(Vec<(u64, u64, u8)>);
++
++impl Record {
++    /// What of it lies in `layer`, as places in the layer: a layer is as large
++    /// as its region.
++    pub(super) fn over(&self, layer: &MemoryLayerName, regions: &[Region]) -> Vec<(u64, u64)> {
++        let Some(region) = regions.iter().find(|region| region.layers.contains(layer)) else {
++            return Vec::new();
++        };
++        let mut runs: Vec<(u64, u64)> = Vec::new();
++        for (from, size, _) in &self.0 {
++            let first = (*from).max(region.at);
++            let last = (from + size).min(region.at + region.size);
++            if first >= last {
++                continue;
++            }
++            match runs.last_mut() {
++                Some((at, size)) if *at + *size == first - region.at => *size += last - first,
++                _ => runs.push((first - region.at, last - first)),
++            }
++        }
++        runs
++    }
++
++    /// The record after a wake that used `now`.
++    fn after(&self, now: &[(u64, u64)]) -> Self {
++        let end = |runs: &mut dyn Iterator<Item = (u64, u64)>| {
++            runs.map(|(from, size)| from.saturating_add(size)).max()
++        };
++        let most = end(&mut now.iter().copied())
++            .max(end(&mut self
++                .0
++                .iter()
++                .map(|(from, size, _)| (*from, *size))))
++            .unwrap_or(0);
++        if most > LARGEST {
++            return Self::default();
++        }
++        // The wakes since each page was used, and one more; 0 when it wasn't.
++        let mut pages = vec![0u8; usize::try_from(most.div_ceil(PAGE)).unwrap_or(0)];
++        let mut set = |from: u64, size: u64, to: u8| {
++            let (first, last) = (from / PAGE, (from + size).div_ceil(PAGE));
++            pages[first as usize..last as usize].fill(to);
++        };
++        for (from, size, since) in &self.0 {
++            if since + 1 < WAKES {
++                set(*from, *size, since + 2);
++            }
++        }
++        for (from, size) in now {
++            set(*from, *size, 1);
++        }
++        let mut runs: Vec<(u64, u64, u8)> = Vec::new();
++        for (page, since) in (0u64..).zip(&pages).filter(|(_, since)| **since > 0) {
++            match runs.last_mut() {
++                Some((from, size, of)) if *from + *size == page * PAGE && *of == since - 1 => {
++                    *size += PAGE;
++                }
++                _ => runs.push((page * PAGE, PAGE, since - 1)),
++            }
++        }
++        Self(runs)
++    }
++
++    fn written(&self, id: &str) -> String {
++        let mut text = format!("{HEAD}\n{id}\n");
++        for (from, size, since) in &self.0 {
++            let _ = writeln!(text, "{from} {size} {since}");
++        }
++        let sum = Sha256::digest(text.as_bytes());
++        for byte in sum {
++            let _ = write!(text, "{byte:02x}");
++        }
++        text.push('\n');
++        text
++    }
++
++    /// None unless it is, to the byte, what was written for `id`.
++    fn read(text: &str, id: &str) -> Option<Self> {
++        let runs = text
++            .strip_prefix(HEAD)?
++            .strip_prefix('\n')?
++            .strip_prefix(id)?
++            .strip_prefix('\n')?;
++        let record = Self(
++            runs.lines()
++                .map_while(|line| {
++                    let mut numbers = line.split(' ');
++                    let run = (
++                        numbers.next()?.parse().ok()?,
++                        numbers.next()?.parse().ok()?,
++                        numbers.next()?.parse().ok()?,
++                    );
++                    numbers.next().is_none().then_some(run)
++                })
++                .collect(),
++        );
++        (record.written(id) == text).then_some(record)
++    }
++}
++
++impl UsedBefore {
++    pub(super) fn at(at: PathBuf) -> Self {
++        Self { at }
++    }
++
++    /// A machine's name may be any: its file has the name's sum.
++    fn file(&self, id: &str) -> PathBuf {
++        let sum = Sha256::digest(id.as_bytes());
++        let name: String = sum[..16].iter().fold(String::new(), |mut name, byte| {
++            let _ = write!(name, "{byte:02x}");
++            name
++        });
++        self.at.join(name)
++    }
++
++    pub(super) fn of(&self, id: &MachineId) -> Record {
++        let Ok(text) = std::fs::read_to_string(self.file(&id.0)) else {
++            return Record::default();
++        };
++        match Record::read(&text, &id.0) {
++            Some(record) => {
++                tracing::info!(%id, runs = record.0.len(), bytes = record.0.iter().map(|(_, size, _)| size).sum::<u64>(), "what the machine used of its memory the last times it woke is brought first");
++                record
++            }
++            None => {
++                tracing::warn!(%id, "what the machine used of its memory the last times it woke does not read: it is left out");
++                Record::default()
++            }
++        }
++    }
++
++    /// Takes in what `id` used after it woke now.
++    pub(super) fn woke(&self, id: &MachineId, used: &[(u64, u64)]) {
++        let before = std::fs::read_to_string(self.file(&id.0))
++            .ok()
++            .and_then(|text| Record::read(&text, &id.0))
++            .unwrap_or_default();
++        let record = before.after(used);
++        let written = std::fs::create_dir_all(&self.at).and_then(|()| {
++            let (file, new) = (self.file(&id.0), self.file(&id.0).with_extension("new"));
++            std::fs::write(&new, record.written(&id.0))?;
++            std::fs::rename(&new, &file)
++        });
++        match written {
++            Ok(()) => {
++                tracing::info!(%id, runs = record.0.len(), bytes = record.0.iter().map(|(_, size, _)| size).sum::<u64>(), "what the machine used of its memory since it woke is kept for its next wake");
++            }
++            Err(error) => {
++                tracing::warn!(%id, "what the machine used of its memory since it woke is not kept, and its next wake reads its memory in order: {error}");
++            }
++        }
++    }
++
++    /// Lets go of the records of machines that `there` does not know.
++    pub(super) fn only(&self, there: impl Fn(&str) -> bool) {
++        let Ok(files) = std::fs::read_dir(&self.at) else {
++            return;
++        };
++        for file in files.filter_map(Result::ok).map(|file| file.path()) {
++            let known = std::fs::read_to_string(&file)
++                .is_ok_and(|text| text.lines().nth(1).is_some_and(&there));
++            if !known {
++                let _ = std::fs::remove_file(&file);
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const P: u64 = PAGE;
++
++    #[test]
++    fn a_page_is_remembered_for_three_wakes_after_it_was_last_used() {
++        let one = Record::default().after(&[(0, 2 * P), (8 * P, P)]);
++        assert_eq!(one, Record(vec![(0, 2 * P, 0), (8 * P, P, 0)]));
++        let two = one.after(&[(P, P)]);
++        assert_eq!(two, Record(vec![(0, P, 1), (P, P, 0), (8 * P, P, 1)]));
++        let three = two.after(&[]);
++        assert_eq!(three, Record(vec![(0, P, 2), (P, P, 1), (8 * P, P, 2)]));
++        assert_eq!(three.after(&[]), Record(vec![(P, P, 2)]));
++    }
++
++    #[test]
++    fn a_record_is_cut_to_the_region_of_the_layer_it_is_given_for() {
++        let regions = [
++            Region {
++                at: 0,
++                size: 4 * P,
++                layers: vec!["low".into()],
++            },
++            Region {
++                at: 16 * P,
++                size: 4 * P,
++                layers: vec!["high".into(), "top".into()],
++            },
++        ];
++        let record = Record(vec![(2 * P, 15 * P, 1), (17 * P, P, 0), (19 * P, 9 * P, 0)]);
++        assert_eq!(record.over(&"low".into(), &regions), [(2 * P, 2 * P)]);
++        assert_eq!(
++            record.over(&"top".into(), &regions),
++            [(0, 2 * P), (3 * P, P)]
++        );
++        assert_eq!(record.over(&"other".into(), &regions), []);
++    }
++
++    #[test]
++    fn a_record_reads_back_and_one_that_was_changed_does_not() {
++        let directory = tempfile::tempdir().unwrap();
++        let used = UsedBefore::at(directory.path().join("used"));
++        let id = MachineId::from("m-1");
++        assert_eq!(used.of(&id), Record::default());
++        used.woke(&id, &[(P, 3 * P)]);
++        assert_eq!(used.of(&id), Record(vec![(P, 3 * P, 0)]));
++        let file = used.file("m-1");
++        let text = std::fs::read_to_string(&file).unwrap();
++        std::fs::write(&file, text.replace("12288", "16384")).unwrap();
++        assert_eq!(used.of(&id), Record::default(), "a changed run");
++        std::fs::write(&file, &text[..text.len() / 2]).unwrap();
++        assert_eq!(used.of(&id), Record::default(), "half of it");
++        std::fs::write(&file, text.replace("m-1", "m-2")).unwrap();
++        assert_eq!(used.of(&id), Record::default(), "another machine's");
++        used.woke(&id, &[(0, P)]);
++        assert_eq!(used.of(&id), Record(vec![(0, P, 0)]), "begun anew");
++        used.only(|id| id != "m-1");
++        assert!(!file.exists());
++    }
++}

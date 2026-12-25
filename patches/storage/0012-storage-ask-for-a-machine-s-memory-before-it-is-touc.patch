@@ -1,0 +1,653 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 16:50:21 +0700
+Subject: [PATCH] storage: ask for a machine's memory before it is touched
+
+While the memory a machine was put to sleep with is still arriving, a page its
+disk touches may not be here yet, or may never come. The first would have a
+thread wait with a lock another machine needs, the second would end the server
+with a signal. So each range is asked for first, with no such lock held, and
+one that never comes is a request that fails. The worker says of which volumes
+the machine's memory may be late; until it has, all are asked for. For those,
+descriptors are read once and an indirect table is copied before it is used.
+---
+ worker/storage/src/blocks.rs        |  12 +-
+ worker/storage/src/vhost/late.rs    | 209 ++++++++++++++++++++++++++++
+ worker/storage/src/vhost/mapped.rs  |  12 ++
+ worker/storage/src/vhost/mod.rs     |  13 ++
+ worker/storage/src/vhost/queue.rs   | 144 ++++++++++++++++++-
+ worker/storage/src/vhost/request.rs |  77 +++++++++-
+ 6 files changed, 462 insertions(+), 5 deletions(-)
+ create mode 100644 worker/storage/src/vhost/late.rs
+
+diff --git a/worker/storage/src/blocks.rs b/worker/storage/src/blocks.rs
+index ae9795479634..b1d63df83e33 100644
+--- a/worker/storage/src/blocks.rs
++++ b/worker/storage/src/blocks.rs
+@@ -141,6 +141,8 @@ struct Inner {
+     attached: Mutex<HashMap<VolumeName, Attachment>>,
+     /// Each volume's writes on their way to its disk, shared by its sessions.
+     landing: Mutex<HashMap<VolumeName, Arc<vhost::Landing>>>,
++    /// Of which volumes the machine's memory may still be arriving.
++    late: vhost::LateMemory,
+     generations: AtomicU64,
+     changing: tokio::sync::Mutex<()>,
+ }
+@@ -168,6 +170,10 @@ pub struct Blocks {
+ }
+ 
+ impl Blocks {
++    pub fn late(&self) -> &vhost::LateMemory {
++        &self.inner.late
++    }
++
+     pub fn open_count(&self) -> u64 {
+         locked(&self.inner.attached).len() as u64
+     }
+@@ -287,6 +293,7 @@ impl Blocks {
+                 queues,
+                 attached: Mutex::new(HashMap::new()),
+                 landing: Mutex::new(HashMap::new()),
++                late: vhost::LateMemory::default(),
+                 generations: AtomicU64::new(started_numbering()),
+                 changing: tokio::sync::Mutex::new(()),
+             }),
+@@ -402,7 +409,10 @@ impl Blocks {
+             stopped: AtomicBool::new(false),
+             connection: Mutex::new(None),
+             channel: vhost::Channel::default(),
+-            mapped: Arc::new(vhost::Mapped::of_volume(self.inner.landing_of(&volume))),
++            mapped: Arc::new(
++                vhost::Mapped::of_volume(self.inner.landing_of(&volume))
++                    .asking(self.inner.late.of(&volume)),
++            ),
+         });
+         let held = disk.held();
+         let serving = Serving {
+diff --git a/worker/storage/src/vhost/late.rs b/worker/storage/src/vhost/late.rs
+new file mode 100644
+index 000000000000..876cec2c9263
+--- /dev/null
++++ b/worker/storage/src/vhost/late.rs
+@@ -0,0 +1,209 @@
++//! Asking for a machine's memory before it is touched.
++//!
++//! While the memory a machine was put to sleep with is still arriving, a page
++//! this server touches as the machine's disk may not be there yet, or never
++//! come. The first would have the thread wait with whatever lock it holds; the
++//! second would end this process, which serves every machine's disks, with a
++//! signal. So each range is asked for first, by a call that waits as any access
++//! does and answers with an error: with no lock held that another machine
++//! needs.
++
++use std::collections::{HashMap, HashSet};
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
++use std::time::Duration;
++
++use virtax_machine::VolumeName;
++use vm_memory::{GuestAddress, GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
++
++const PAGE: usize = 4096;
++/// How often a range is asked for again when the host has no memory for it.
++const SHORT_OF_MEMORY: u32 = 5;
++const ASKED_AGAIN: Duration = Duration::from_millis(20);
++
++/// What is done with memory after it was asked for.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum For {
++    Reading,
++    Writing,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
++#[error("memory of the machine that is needed here will not come")]
++pub struct NeverComes;
++
++/// Whether the memory of one volume's machine may be late.
++#[derive(Default)]
++pub struct Asks {
++    late: AtomicBool,
++    asked: Arc<AtomicU64>,
++}
++
++impl Asks {
++    pub fn may_be_late(&self) -> bool {
++        self.late.load(Ordering::Acquire)
++    }
++
++    /// Has the `len` bytes of guest memory at `at` be there, if they may be
++    /// late. Those that lie outside of it are the access' own to refuse.
++    pub fn ask(
++        &self,
++        memory: &GuestMemoryMmap,
++        at: u64,
++        len: u64,
++        then: For,
++    ) -> Result<(), NeverComes> {
++        if !self.may_be_late() {
++            return Ok(());
++        }
++        let (mut at, mut left) = (at, len);
++        while left > 0 {
++            let Some((region, within)) = memory.to_region_addr(GuestAddress(at)) else {
++                return Ok(());
++            };
++            let here = left.min(region.len() - within.0);
++            let Ok(host) = region.get_host_address(within) else {
++                return Ok(());
++            };
++            self.asked.fetch_add(1, Ordering::Relaxed);
++            populate(
++                host.addr(),
++                usize::try_from(here).map_err(|_| NeverComes)?,
++                then,
++            )?;
++            left -= here;
++            let Some(next) = at.checked_add(here) else {
++                return Ok(());
++            };
++            at = next;
++        }
++        Ok(())
++    }
++}
++
++fn populate(host: usize, len: usize, then: For) -> Result<(), NeverComes> {
++    let from = host & !(PAGE - 1);
++    let len = (host + len).next_multiple_of(PAGE) - from;
++    let how = match then {
++        For::Reading => libc::MADV_POPULATE_READ,
++        For::Writing => libc::MADV_POPULATE_WRITE,
++    };
++    let mut short = 0;
++    loop {
++        // SAFETY: the range lies in one region of guest memory, whole pages of it; this advice has
++        // the pages be there and changes nothing in them.
++        let answer = unsafe { libc::madvise(std::ptr::without_provenance_mut(from), len, how) };
++        if answer == 0 {
++            return Ok(());
++        }
++        let error = std::io::Error::last_os_error();
++        match error.raw_os_error() {
++            Some(libc::EINTR | libc::EAGAIN) => {}
++            Some(libc::ENOMEM) if short < SHORT_OF_MEMORY => {
++                short += 1;
++                std::thread::sleep(ASKED_AGAIN);
++            }
++            _ => {
++                tracing::warn!(%error, bytes = len, "memory of a machine that its disk needs will not come: the request fails, and nothing else");
++                return Err(NeverComes);
++            }
++        }
++    }
++}
++
++/// Of which volumes the machine's memory may be late, as the worker says; until
++/// it has said so, of all.
++#[derive(Default)]
++pub struct LateMemory {
++    held: Mutex<Held>,
++    asked: Arc<AtomicU64>,
++}
++
++#[derive(Default)]
++struct Held {
++    late: Option<HashSet<VolumeName>>,
++    asks: HashMap<VolumeName, Arc<Asks>>,
++}
++
++impl LateMemory {
++    fn held(&self) -> MutexGuard<'_, Held> {
++        self.held.lock().unwrap_or_else(PoisonError::into_inner)
++    }
++
++    /// What a session of `volume` looks at, for as long as it lasts.
++    pub fn of(&self, volume: &VolumeName) -> Arc<Asks> {
++        let mut held = self.held();
++        held.asks.retain(|_, asks| Arc::strong_count(asks) > 1);
++        let late = held
++            .late
++            .as_ref()
++            .is_none_or(|volumes| volumes.contains(volume));
++        let asks = held.asks.entry(volume.clone()).or_insert_with(|| {
++            Arc::new(Asks {
++                late: AtomicBool::new(late),
++                asked: Arc::clone(&self.asked),
++            })
++        });
++        Arc::clone(asks)
++    }
++
++    /// The worker says of which volumes the machine's memory may be late, and
++    /// so of which it is all there.
++    pub fn say(&self, volumes: HashSet<VolumeName>) {
++        let mut held = self.held();
++        if held.late.as_ref() != Some(&volumes) {
++            tracing::info!(
++                volumes = volumes.len(),
++                asked_before = self.asked.load(Ordering::Relaxed),
++                first = held.late.is_none(),
++                "the worker says which machines' memory may be late"
++            );
++        }
++        for (volume, asks) in &held.asks {
++            asks.late.store(volumes.contains(volume), Ordering::Release);
++        }
++        held.late = Some(volumes);
++    }
++
++    /// How many ranges were asked for since the server started.
++    pub fn asked(&self) -> u64 {
++        self.asked.load(Ordering::Relaxed)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn until_the_worker_says_whose_memory_is_late_everybodys_is_asked_for() {
++        let memory = LateMemory::default();
++        let (one, two) = (VolumeName::from("one"), VolumeName::from("two"));
++        let (first, second) = (memory.of(&one), memory.of(&two));
++        assert!(first.may_be_late() && second.may_be_late());
++        memory.say(HashSet::from([two.clone()]));
++        assert!(!first.may_be_late() && second.may_be_late());
++        memory.say(HashSet::new());
++        assert!(!second.may_be_late());
++        assert!(!memory.of(&VolumeName::from("three")).may_be_late());
++    }
++
++    #[test]
++    fn a_range_over_two_regions_is_asked_for_in_two_and_one_outside_not_at_all() {
++        let guest = GuestMemoryMmap::<()>::from_ranges(&[
++            (GuestAddress(0), 2 * PAGE),
++            (GuestAddress(2 * PAGE as u64), PAGE),
++        ])
++        .unwrap();
++        let memory = LateMemory::default();
++        let asks = memory.of(&VolumeName::from("one"));
++        asks.ask(&guest, 100, 2 * PAGE as u64, For::Writing)
++            .unwrap();
++        assert_eq!(memory.asked(), 2);
++        asks.ask(&guest, 1 << 40, 8, For::Reading).unwrap();
++        assert_eq!(memory.asked(), 2);
++        memory.say(HashSet::new());
++        asks.ask(&guest, 0, 8, For::Reading).unwrap();
++        assert_eq!(memory.asked(), 2, "nothing is asked once all is there");
++    }
++}
+diff --git a/worker/storage/src/vhost/mapped.rs b/worker/storage/src/vhost/mapped.rs
+index a28ed856086a..2c4e39371024 100644
+--- a/worker/storage/src/vhost/mapped.rs
++++ b/worker/storage/src/vhost/mapped.rs
+@@ -27,6 +27,9 @@ pub struct Mapped {
+     /// The volume's writes copied and not yet given back by its disk, by
+     /// this session and the ones before it.
+     landing: Arc<Landing>,
++    /// Whether the machine's memory may still be arriving, so that it is asked
++    /// for before it is touched.
++    asks: Arc<super::Asks>,
+ }
+ 
+ /// A volume's writes copied from a machine's memory and not yet given back
+@@ -134,6 +137,15 @@ impl Mapped {
+         }
+     }
+ 
++    /// The same session's memory, which may be late as `asks` says.
++    pub fn asking(self, asks: Arc<super::Asks>) -> Self {
++        Self { asks, ..self }
++    }
++
++    pub(super) fn asks(&self) -> &super::Asks {
++        &self.asks
++    }
++
+     /// Waits, for a new session of `volume`, until the writes of the
+     /// sessions before it have reached the disk, or until this session's
+     /// memory is let go (its end): whether they have.
+diff --git a/worker/storage/src/vhost/mod.rs b/worker/storage/src/vhost/mod.rs
+index 6abca66868ce..ec7c4aa353fe 100644
+--- a/worker/storage/src/vhost/mod.rs
++++ b/worker/storage/src/vhost/mod.rs
+@@ -2,6 +2,7 @@ mod channel;
+ #[cfg(feature = "testing")]
+ pub mod ending;
+ mod inflight;
++mod late;
+ mod mapped;
+ mod queue;
+ mod request;
+@@ -38,6 +39,7 @@ use request::{LARGEST, SECTOR};
+ use workers::Workers;
+ 
+ pub use channel::Channel;
++pub use late::{Asks, LateMemory};
+ pub use mapped::{Landing, Mapped};
+ use room::Gate;
+ pub use room::{BUDGET, FileSystem, Free, Room, Watcher};
+@@ -313,6 +315,17 @@ impl<B: Block> Device<B> {
+         {
+             return Err(Error::InvalidParam);
+         }
++        // Asked for on this volume's own thread: until its rings are here, only
++        // this machine's disk waits.
++        if queue::ask_rings(&self.mapped, serving.memory.as_ref(), (&queue).into()).is_err() {
++            tracing::error!(
++                queue = index,
++                "a ring lies in memory of the machine that will not come; it is not started"
++            );
++            return Err(Error::InvalidOperation(
++                "a ring lies in memory that will not come",
++            ));
++        }
+         // With the vmm's region, the ring goes on from what the machine's
+         // memory says was answered, and what the region marks in flight is
+         // taken again, in the order it was first taken.
+diff --git a/worker/storage/src/vhost/queue.rs b/worker/storage/src/vhost/queue.rs
+index 7c35c3aa3b91..7feed010f822 100644
+--- a/worker/storage/src/vhost/queue.rs
++++ b/worker/storage/src/vhost/queue.rs
+@@ -5,11 +5,12 @@ use std::thread::JoinHandle;
+ 
+ use virtio_queue::desc::split::Descriptor;
+ use virtio_queue::{Queue, QueueT};
+-use vm_memory::{Bytes as _, GuestAddress, GuestMemoryMmap};
++use vm_memory::{ByteValued as _, Bytes as _, GuestAddress, GuestMemoryMmap};
+ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
+ 
+ use super::Block;
+ use super::inflight::Tracked;
++use super::late::{For, NeverComes};
+ use super::request::{self, Asked, ID_BYTES, Order};
+ use super::room::{Gate, Waiting};
+ use super::workers::Workers;
+@@ -81,6 +82,101 @@ fn chain_at(memory: &GuestMemoryMmap, table: u64, size: u16, head: u16) -> Optio
+     }
+ }
+ 
++/// Asks for the parts of a ring, if the machine's memory may be late.
++pub fn ask_rings(
++    mapped: &super::Mapped,
++    memory: &GuestMemoryMmap,
++    ring: Ring,
++) -> Result<(), NeverComes> {
++    let entries = u64::from(ring.size);
++    [
++        (ring.table, 16 * entries, For::Reading),
++        (ring.available, 6 + 2 * entries, For::Reading),
++        (ring.used, 6 + 8 * entries, For::Writing),
++    ]
++    .into_iter()
++    .try_for_each(|(at, len, then)| mapped.asks().ask(memory, at, len, then))
++}
++
++/// Where a ring lies in the machine's memory: it doesn't move while it runs.
++#[derive(Clone, Copy)]
++pub struct Ring {
++    table: u64,
++    available: u64,
++    used: u64,
++    size: u16,
++}
++
++impl From<&Queue> for Ring {
++    fn from(queue: &Queue) -> Self {
++        Self {
++            table: queue.desc_table(),
++            available: queue.avail_ring(),
++            used: queue.used_ring(),
++            size: queue.size(),
++        }
++    }
++}
++
++/// The descriptors of the chain at `head`, as the ring's iterator gives them,
++/// for a machine whose memory may be late. The iterator reads an indirect
++/// table where the guest may still change it, with no moment to ask for it
++/// first. Here each descriptor is read once, and an indirect table is asked for
++/// and then copied once: what is asked for is what is used.
++fn chain_asked(
++    mapped: &super::Mapped,
++    memory: &GuestMemoryMmap,
++    table: u64,
++    size: u16,
++    head: u16,
++) -> Result<Vec<Descriptor>, NeverComes> {
++    let mut chain = Vec::new();
++    let mut copied: Option<Vec<u8>> = None;
++    let (mut at, mut most, mut left) = (head, size, size);
++    while left > 0 && at < most {
++        let descriptor: Option<Descriptor> = match &copied {
++            Some(table) => {
++                let from = usize::from(at) * 16;
++                table.get(from..from + 16).map(|bytes| {
++                    let mut one = Descriptor::default();
++                    one.as_mut_slice().copy_from_slice(bytes);
++                    one
++                })
++            }
++            None => table
++                .checked_add(u64::from(at) * 16)
++                .and_then(|at| memory.read_obj(GuestAddress(at)).ok()),
++        };
++        let Some(descriptor) = descriptor else { break };
++        if descriptor.refers_to_indirect_table() {
++            let (from, bytes) = (descriptor.addr(), descriptor.len());
++            let entries = bytes / 16;
++            let (Ok(entries), true, None) =
++                (u16::try_from(entries), bytes.is_multiple_of(16), &copied)
++            else {
++                break;
++            };
++            mapped
++                .asks()
++                .ask(memory, from.0, u64::from(bytes), For::Reading)?;
++            let mut copy = vec![0; usize::from(entries) * 16];
++            if memory.read_slice(&mut copy, from).is_err() {
++                break;
++            }
++            copied = Some(copy);
++            (at, most, left) = (0, entries, entries);
++            continue;
++        }
++        chain.push(descriptor);
++        left -= 1;
++        match descriptor.has_next() {
++            true => at = descriptor.next(),
++            false => break,
++        }
++    }
++    Ok(chain)
++}
++
+ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+ }
+@@ -99,6 +195,8 @@ pub enum Broken {
+     },
+     #[error(transparent)]
+     Queue(#[from] virtio_queue::Error),
++    #[error(transparent)]
++    NeverComes(#[from] NeverComes),
+ }
+ 
+ /// Whether the ring the guest wrote is one a queue can take from: no more
+@@ -197,6 +295,9 @@ impl<B: Block> Shared<B> {
+ 
+     fn take(self: &Arc<Self>) -> Result<bool, Broken> {
+         let memory = self.serving.memory.as_ref();
++        if self.serving.mapped.asks().may_be_late() {
++            return self.take_asking();
++        }
+         let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
+         let more = {
+             let mut queue = locked(&self.queue);
+@@ -216,6 +317,36 @@ impl<B: Block> Shared<B> {
+         Ok(more)
+     }
+ 
++    /// As [`take`](Self::take) for a machine whose memory may be late. What a
++    /// request says is read after the queue is let go of, so that others of it
++    /// are answered while this thread waits for a page.
++    fn take_asking(self: &Arc<Self>) -> Result<bool, Broken> {
++        let memory = self.serving.memory.as_ref();
++        let mapped = self.serving.mapped.as_ref();
++        let ring = Ring::from(&*locked(&self.queue));
++        ask_rings(mapped, memory, ring)?;
++        let mut heads = Vec::new();
++        let more = {
++            let mut queue = locked(&self.queue);
++            reachable(&queue, memory)?;
++            queue.disable_notification(memory)?;
++            while let Some(chain) = queue.pop_descriptor_chain(memory) {
++                heads.push(chain.head_index());
++            }
++            queue.enable_notification(memory)?
++        };
++        if let Some(tracked) = &self.tracked {
++            for head in &heads {
++                tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
++            }
++        }
++        for head in heads {
++            let chain = chain_asked(mapped, memory, ring.table, ring.size, head)?;
++            self.dispatch(vec![(head, chain)]);
++        }
++        Ok(more)
++    }
++
+     /// Takes again what the vmm's region marks in flight, in the order it was
+     /// first taken, before anything new: marked still, it is carried out as
+     /// when it was taken.
+@@ -226,8 +357,15 @@ impl<B: Block> Shared<B> {
+             (queue.desc_table(), queue.size())
+         };
+         let mut again = Vec::with_capacity(heads.len());
++        let mapped = self.serving.mapped.as_ref();
+         for head in heads {
+-            match chain_at(memory, table, size, *head) {
++            let chain = match mapped.asks().may_be_late() {
++                true => chain_asked(mapped, memory, table, size, *head)
++                    .ok()
++                    .filter(|chain| !chain.is_empty()),
++                false => chain_at(memory, table, size, *head),
++            };
++            match chain {
+                 Some(descriptors) => again.push((*head, descriptors)),
+                 None => {
+                     tracing::error!(
+@@ -245,7 +383,7 @@ impl<B: Block> Shared<B> {
+         let memory = self.serving.memory.as_ref();
+         *locked(&self.in_flight) += taken.len();
+         for (head, descriptors) in taken {
+-            let asked = request::asked(memory, &descriptors);
++            let asked = request::asked_late(&self.serving.mapped, memory, &descriptors);
+             match asked.order() {
+                 Order::Goes => self.carry_out(head, descriptors, asked, None),
+                 Order::Changes { flush } => {
+diff --git a/worker/storage/src/vhost/request.rs b/worker/storage/src/vhost/request.rs
+index a98143317f11..03a9ba65c76a 100644
+--- a/worker/storage/src/vhost/request.rs
++++ b/worker/storage/src/vhost/request.rs
+@@ -2,6 +2,7 @@ use virtio_queue::desc::split::Descriptor;
+ use vm_memory::{Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap};
+ 
+ use super::Block;
++use super::late::For;
+ 
+ pub const SECTOR: u64 = 512;
+ pub const ID_BYTES: usize = 20;
+@@ -177,6 +178,64 @@ pub fn asked(memory: &GuestMemoryMmap, descriptors: &[Descriptor]) -> Asked {
+     Asked(read_header(memory, &header))
+ }
+ 
++/// As [`asked`], for a request of a machine whose memory may be late: the
++/// header is asked for first. One that will not come is a request that fails.
++pub fn asked_late(
++    mapped: &super::Mapped,
++    memory: &GuestMemoryMmap,
++    descriptors: &[Descriptor],
++) -> Asked {
++    let mut left = HEADER;
++    for descriptor in descriptors
++        .iter()
++        .filter(|descriptor| !descriptor.is_write_only())
++    {
++        let len = left.min(u64::from(descriptor.len()));
++        if mapped
++            .asks()
++            .ask(memory, descriptor.addr().0, len, For::Reading)
++            .is_err()
++        {
++            return Asked(Err(Status::Failed));
++        }
++        left -= len;
++        if left == 0 {
++            break;
++        }
++    }
++    asked(memory, descriptors)
++}
++
++/// Asks for what [`serve`] will touch of a machine's memory that may be late,
++/// before a lock is taken that another machine's disk may need. More than a
++/// request may carry is not asked for: it is refused before it is touched.
++fn ask_for(
++    mapped: &super::Mapped,
++    memory: &GuestMemoryMmap,
++    kind: Kind,
++    data_out: &Runs,
++    data_in: &Runs,
++) -> Result<(), Status> {
++    let asks = mapped.asks();
++    if !asks.may_be_late() {
++        return Ok(());
++    }
++    let (id, _) = data_in.split_at(ID_BYTES as u64);
++    let (runs, then) = match kind {
++        Kind::In => (data_in, For::Writing),
++        Kind::Id => (&id, For::Writing),
++        Kind::Out | Kind::Discard | Kind::WriteZeroes => (data_out, For::Reading),
++        Kind::Flush | Kind::Other => return Ok(()),
++    };
++    if runs.len() > LARGEST {
++        return Ok(());
++    }
++    runs.0.iter().try_for_each(|run| {
++        asks.ask(memory, run.at, run.len, then)
++            .map_err(|_| Status::Failed)
++    })
++}
++
+ /// Serves a request as `asked` says, the header read when it was taken: the
+ /// header is not read again.
+ pub fn handle<B: Block>(
+@@ -207,7 +266,23 @@ pub fn handle<B: Block>(
+     };
+     let (data_in, status) = writable.split_at(status_at);
+     let (_, data_out) = readable.split_at(HEADER);
+-    let (outcome, written) = match asked.0 {
++    // Where the answer goes is asked for before anything is done.
++    for run in &status.0 {
++        if mapped
++            .asks()
++            .ask(memory, run.at, run.len, For::Writing)
++            .is_err()
++        {
++            return Answer {
++                written: 0,
++                given_up: false,
++            };
++        }
++    }
++    let ready = asked.0.and_then(|(kind, sector)| {
++        ask_for(mapped, memory, kind, &data_out, &data_in).map(|()| (kind, sector))
++    });
++    let (outcome, written) = match ready {
+         Ok((kind, sector)) => serve(
+             memory,
+             mapped,

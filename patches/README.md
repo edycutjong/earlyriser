@@ -11,6 +11,13 @@ its Rust side are under different ones, so no patch changes files of both:
 |---|---|---|
 | `module/` | the code that runs in the kernel: `worker/kernel/c`, `worker/kernel/zig`, `worker/kernel/Kbuild` | GPL-2.0-only |
 | `storage/` | the storage server: `worker/storage` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
-| `worker/` | the worker, and the Rust that speaks to the module: `worker/bin`, `worker/vmm`, `worker/kernel/src`, `worker/kernel/tests` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
+| `worker/` | the worker, the Rust that speaks to the module, and the one file its settings are read in: `worker/bin`, `worker/vmm`, `worker/kernel/src`, `worker/kernel/tests`, `cluster/src/configuration.rs` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
 
 `../tools/patch-licences.py` checks these places, and the licences against virtax's own `REUSE.toml`.
+
+The three parts work only as one set. The module's interface has another
+number than stock's, which virtax's own programs refuse, and the worker and
+the storage server, which are one program, speak a longer language with each
+other. `[own] early_wake = true` in the worker's settings turns the early start
+on. Without it the worker brings all of a machine's memory first, as virtax
+does.

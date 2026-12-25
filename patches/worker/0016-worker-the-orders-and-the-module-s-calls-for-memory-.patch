@@ -1,0 +1,497 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:34:01 +0700
+Subject: [PATCH] worker: the orders and the module's calls for memory that
+ comes in late
+
+The storage server is asked to bring a layer early, with what was used of it
+before, and is told of which volumes the machine's memory may be late: first
+thing on every link, since a server that has not heard it asks for all. The
+module makes a region over layers still coming in and says how far they are.
+Nothing uses these yet.
+---
+ worker/bin/src/link.rs    | 126 +++++++++++++++++++++++++++++++++++++-
+ worker/bin/src/main.rs    |  18 +++---
+ worker/bin/src/measure.rs |   6 ++
+ worker/bin/src/memory.rs  |  91 +++++++++++++++++++++++++++
+ worker/bin/src/waiting.rs |   2 +
+ 5 files changed, 232 insertions(+), 11 deletions(-)
+
+diff --git a/worker/bin/src/link.rs b/worker/bin/src/link.rs
+index aa5db3a6b413..8127a879a7fa 100644
+--- a/worker/bin/src/link.rs
++++ b/worker/bin/src/link.rs
+@@ -1,6 +1,6 @@
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::path::PathBuf;
+-use std::sync::{Arc, Mutex};
++use std::sync::{Arc, Mutex, PoisonError};
+ use std::time::{Duration, Instant};
+ 
+ use tokio::sync::{mpsc, watch};
+@@ -56,6 +56,19 @@ pub enum Order {
+     },
+     Save(MemoryLayerName),
+     Bring(Vec<MemoryLayerName>),
++    /// Bring a layer a machine may run over before all of it is here: the
++    /// pages it used the last times first, but for those it waits for.
++    BringEarly {
++        layer: MemoryLayerName,
++        used_before: UsedBefore,
++    },
++    /// The volumes, all of them, whose machine's memory is not all here,
++    /// said again as the first word of each conversation. A later number is a
++    /// later word.
++    MemoryLate {
++        number: u64,
++        volumes: Vec<VolumeName>,
++    },
+     Keep {
+         point: PointId,
+         state: Saved,
+@@ -142,6 +155,17 @@ pub enum Order {
+     Delete(Vec<(PoolVolumeName, u64, Option<AnyLayer>)>),
+ }
+ 
++/// Runs of a machine's memory, (start, bytes). There may be thousands: said as
++/// how many.
++#[derive(Clone, Default, PartialEq, Eq)]
++pub struct UsedBefore(pub Arc<Vec<(u64, u64)>>);
++
++impl std::fmt::Debug for UsedBefore {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        write!(f, "{} runs", self.0.len())
++    }
++}
++
+ impl From<Order> for wire::Ordered {
+     fn from(order: Order) -> Self {
+         ordered_wire(order, None)
+@@ -175,6 +199,21 @@ fn ordered_wire(order: Order, trace: Option<virtax_program::TraceContext>) -> wi
+             Order::Bring(layers) => O::Bring(wire::OrderBring {
+                 layers: layers.into_iter().map(|layer| layer.0).collect(),
+             }),
++            Order::BringEarly { layer, used_before } => O::BringEarly(wire::OrderBringEarly {
++                layers: vec![layer.0],
++                used_before: used_before
++                    .0
++                    .iter()
++                    .map(|(from, size)| wire::Range {
++                        from: *from,
++                        size: *size,
++                    })
++                    .collect(),
++            }),
++            Order::MemoryLate { number, volumes } => O::MemoryLate(wire::OrderMemoryLate {
++                number,
++                volumes: volumes.into_iter().map(|volume| volume.0).collect(),
++            }),
+             Order::Keep { point, state, seen } => O::Keep(wire::OrderKeep {
+                 point: point.0,
+                 state: state.0,
+@@ -297,6 +336,24 @@ impl TryFrom<wire::Ordered> for Order {
+             },
+             O::Save(save) => Order::Save(save.layer.into()),
+             O::Bring(bring) => Order::Bring(bring.layers.into_iter().map(Into::into).collect()),
++            // One layer an order: what this worker gives, and gets back in a failure.
++            O::BringEarly(bring) => Order::BringEarly {
++                layer: match <[String; 1]>::try_from(bring.layers) {
++                    Ok([layer]) => layer.into(),
++                    Err(_) => return Err(()),
++                },
++                used_before: UsedBefore(Arc::new(
++                    bring
++                        .used_before
++                        .iter()
++                        .map(|range| (range.from, range.size))
++                        .collect(),
++                )),
++            },
++            O::MemoryLate(late) => Order::MemoryLate {
++                number: late.number,
++                volumes: late.volumes.into_iter().map(Into::into).collect(),
++            },
+             O::Keep(keep) => Order::Keep {
+                 point: keep.point.into(),
+                 state: Saved(keep.state),
+@@ -435,6 +492,8 @@ pub struct Heard {
+     /// The pool volumes the storage server said let go of a given-back
+     /// segment's bytes when ordered: none from a server of a build before.
+     pub deletes_given_back: BTreeSet<PoolVolumeName>,
++    /// The last MemoryLate the storage server took on this link.
++    pub late_taken: Option<u64>,
+     /// The released volumes taken back since they were last ordered.
+     pub resumed: BTreeSet<VolumeName>,
+     /// The volumes taken over here that the storage server holds released
+@@ -553,6 +612,7 @@ impl Heard {
+         self.lets_go = false;
+         self.pinned.clear();
+         self.deletes_given_back.clear();
++        self.late_taken = None;
+     }
+ }
+ 
+@@ -567,6 +627,8 @@ pub enum PinnedHere {
+ }
+ 
+ pub struct Hearing {
++    /// The last MemoryLate ordered: each conversation begins with it.
++    late: Mutex<Option<Order>>,
+     heard: Mutex<Heard>,
+     changed: watch::Sender<u64>,
+     unanswered: Mutex<Vec<Order>>,
+@@ -621,6 +683,7 @@ pub struct Disk {
+ impl Default for Hearing {
+     fn default() -> Self {
+         Self {
++            late: Mutex::default(),
+             heard: Mutex::default(),
+             changed: watch::Sender::default(),
+             unanswered: Mutex::default(),
+@@ -660,6 +723,7 @@ impl Order {
+             | Order::Freeze { .. }
+             | Order::Save(_)
+             | Order::Bring(_)
++            | Order::BringEarly { .. }
+             | Order::Keep { .. }
+             | Order::Fetch { .. }
+             | Order::Drop { .. }
+@@ -675,6 +739,7 @@ impl Order {
+             | Order::Pin { .. }
+             | Order::Unpin { .. }
+             | Order::Local
++            | Order::MemoryLate { .. }
+             | Order::Unfollow(_)
+             | Order::KeepLog { .. }
+             | Order::Delete(_) => false,
+@@ -706,6 +771,8 @@ impl Order {
+             Order::Freeze { .. }
+             | Order::Save(_)
+             | Order::Bring(_)
++            | Order::BringEarly { .. }
++            | Order::MemoryLate { .. }
+             | Order::Grow { .. }
+             | Order::KnownStore { .. }
+             | Order::Forget(_)
+@@ -719,13 +786,20 @@ impl Order {
+     /// started again is not carrying out, and which skips a layer whole or
+     /// held already.
+     fn is_given_again(&self) -> bool {
+-        self.is_repeatable() || matches!(self, Order::Save(_) | Order::Bring(_))
++        self.is_repeatable()
++            || matches!(
++                self,
++                Order::Save(_) | Order::Bring(_) | Order::BringEarly { .. }
++            )
+     }
+ 
+     /// Whether `other` is the same order, for the same thing.
+     fn same(&self, other: &Order) -> bool {
+         match (self, other) {
+             (Order::Keep { point, .. }, Order::Keep { point: other, .. }) => point == other,
++            (Order::BringEarly { layer, .. }, Order::BringEarly { layer: other, .. }) => {
++                layer == other
++            }
+             _ => self == other,
+         }
+     }
+@@ -1050,6 +1124,9 @@ impl Hearing {
+     }
+ 
+     fn ordered(&self, order: &Order) {
++        if let Order::MemoryLate { .. } = order {
++            *self.late.lock().unwrap_or_else(PoisonError::into_inner) = Some(order.clone());
++        }
+         if !order.is_answered() {
+             return;
+         }
+@@ -1068,6 +1145,15 @@ impl Hearing {
+             .retain_mut(|order| !answered(order));
+     }
+ 
++    /// The last MemoryLate ordered, and its number.
++    fn said_late(&self) -> Option<(u64, Order)> {
++        let late = self.late.lock().unwrap_or_else(PoisonError::into_inner);
++        match late.as_ref()? {
++            order @ Order::MemoryLate { number, .. } => Some((*number, order.clone())),
++            _ => None,
++        }
++    }
++
+     /// How many conversations with the storage server have begun: what a
+     /// worker gave it that is not followed by an answer, such as a disk's
+     /// size, is given again once this grows.
+@@ -1203,6 +1289,8 @@ impl Link {
+             Order::Freeze { .. }
+             | Order::Save(_)
+             | Order::Bring(_)
++            | Order::BringEarly { .. }
++            | Order::MemoryLate { .. }
+             | Order::Keep { .. }
+             | Order::Grow { .. }
+             | Order::KnownStore { .. }
+@@ -1272,11 +1360,31 @@ async fn talk<C: Cluster>(
+                 "the orders the storage server did not answer before the conversation broke are sent again"
+             );
+         }
+-        if send_again(&sending, lost, &mut in_flight).await {
++        // Until its first word of whose memory may be late, the storage server
++        // asks for everybody's. One taken from the queue after that and older
++        // than what was sent is no news.
++        let late = heard.said_late();
++        let mut late_sent = late.as_ref().map(|(number, _)| *number);
++        let first = match late {
++            Some((_, order)) => {
++                let request = wire::TalkRequest {
++                    from_worker: Some(wire::talk_request::FromWorker::Ordered(order.into())),
++                };
++                sending.send(request).await.is_ok()
++            }
++            None => true,
++        };
++        if first && send_again(&sending, lost, &mut in_flight).await {
+             loop {
+                 tokio::select! {
+                     order = orders.recv() => {
+                         let Some((order, trace)) = order else { return };
++                        if let Order::MemoryLate { number, .. } = &order {
++                            if late_sent.is_some_and(|sent| *number <= sent) {
++                                continue;
++                            }
++                            late_sent = Some(*number);
++                        }
+                         if order.is_answered() {
+                             in_flight.retain(|(waiting, _)| !waiting.same(&order));
+                             in_flight.push((order.clone(), trace.clone()));
+@@ -1881,6 +1989,15 @@ async fn hear<C: Cluster>(
+                         );
+                     });
+                 }
++                // Which layers are known, and how far they have come, the host
++                // module says; this is the word to look.
++                T::Known(known) => {
++                    tracing::info!(layer = known.layer, "told known: its pages come");
++                    heard.change(|_| {});
++                }
++                T::MemoryLate(taken) => {
++                    heard.change(|heard| heard.late_taken = Some(taken.number));
++                }
+                 T::Kept(kept) => {
+                     let point = PointId::from(kept.point);
+                     heard.answered(|order| matches!(order, Order::Keep { point: ordered, .. } if *ordered == point));
+@@ -1927,6 +2044,7 @@ async fn hear<C: Cluster>(
+                                         layers.retain(|layer| layer != here);
+                                         layers.is_empty()
+                                     }
++                                    Order::BringEarly { layer, .. } => layer == here,
+                                     _ => false,
+                                 })
+                             }
+@@ -2144,6 +2262,8 @@ fn change(told: wire::told::Told, node: &NodeName) -> Option<Change> {
+         | T::Resumed(_)
+         | T::Followed(_)
+         | T::Behind(_)
++        | T::Known(_)
++        | T::MemoryLate(_)
+         | T::Pinned(_) => {
+             return None;
+         }
+diff --git a/worker/bin/src/main.rs b/worker/bin/src/main.rs
+index 746e2b0da95c..0b84683d3347 100644
+--- a/worker/bin/src/main.rs
++++ b/worker/bin/src/main.rs
+@@ -1189,11 +1189,11 @@ async fn serve<C: cluster::Cluster>(
+                 "[own] put_away is set and the loaded host module holds its locks while it copies to the worker: a move, a capture and a hibernation read memory put away only through a module that copies outside its locks"
+             );
+             away::settle(put_away, measure::host_memory())?;
+-            true
++            Some(away::keep(put_away, measure::host_memory()))
+         }
+         None => {
+             away::stop_if_unused();
+-            false
++            None
+         }
+     };
+     let move_still = seconds(nodes.common().move_still, "move_still")?;
+@@ -1209,11 +1209,10 @@ async fn serve<C: cluster::Cluster>(
+     let worker = work::Worker::new(work::Parts {
+         cluster: cluster.clone(),
+         link,
+-        memory: Arc::new(memory::Module::new(
+-            move_reader,
+-            move_self_check,
+-            putting_away,
+-        )),
++        memory: Arc::new(
++            memory::Module::new(move_reader, move_self_check, putting_away.is_some())
++                .keeping(putting_away),
++        ),
+         processes,
+         paths,
+         spare: usize::try_from(own.worker().spare)?,
+@@ -1262,7 +1261,10 @@ async fn serve<C: cluster::Cluster>(
+         async { replica.await?.map_err(anyhow::Error::from) },
+         async { workers.await?.map_err(anyhow::Error::from) },
+         worker.work(stop.clone()),
+-        async { measure::on_own_thread(cluster.clone(), stop.clone(), putting_away, heard).await },
++        async {
++            measure::on_own_thread(cluster.clone(), stop.clone(), putting_away.is_some(), heard)
++                .await
++        },
+         async {
+             pinned::keep(&*cluster, &pinning, stop.clone()).await;
+             anyhow::Ok(())
+diff --git a/worker/bin/src/measure.rs b/worker/bin/src/measure.rs
+index badfbbeaf0d0..d30fd7d81794 100644
+--- a/worker/bin/src/measure.rs
++++ b/worker/bin/src/measure.rs
+@@ -72,6 +72,12 @@ fn memory_in_use(meminfo: &str) -> Option<u64> {
+     Some(total.saturating_sub(available))
+ }
+ 
++/// How much of the host's memory the kernel could hand out now.
++pub fn memory_available() -> Option<u64> {
++    let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
++    bytes(&meminfo, "MemAvailable:")
++}
++
+ /// How much of the memory not in use the kernel would first have to reclaim,
+ /// the page cache above all: what it could hand out but has not free now. In
+ /// use, reclaimable and free together are all of the host's memory.
+diff --git a/worker/bin/src/memory.rs b/worker/bin/src/memory.rs
+index ed626fd5d0da..c62bec154ccf 100644
+--- a/worker/bin/src/memory.rs
++++ b/worker/bin/src/memory.rs
+@@ -34,6 +34,43 @@ pub trait Memory: Send + Sync + 'static {
+         own: &MemoryLayerName,
+     ) -> anyhow::Result<Made>;
+ 
++    /// As [`Memory::create`], over layers of which some may still be coming
++    /// in, once the host module knows which pages they will have.
++    fn create_early(
++        &self,
++        size: u64,
++        over: &[MemoryLayerName],
++        own: &MemoryLayerName,
++    ) -> anyhow::Result<Made> {
++        self.create(size, over, own)
++    }
++
++    /// How far a layer that is handed in has come, and who needs it: None
++    /// when the host module has no such layer.
++    fn arriving(&self, layer: &MemoryLayerName) -> anyhow::Result<Option<module::Arriving>> {
++        let _ = layer;
++        Ok(None)
++    }
++
++    /// The layers whose pages are known and not all here, given up ones
++    /// included.
++    fn all_arriving(&self) -> anyhow::Result<Vec<MemoryLayerName>> {
++        Ok(Vec::new())
++    }
++
++    /// The pages of `layer` that machines needed while it was coming in: runs
++    /// of (start in the region, bytes).
++    fn used(&self, layer: &MemoryLayerName) -> anyhow::Result<Vec<(u64, u64)>> {
++        let _ = layer;
++        Ok(Vec::new())
++    }
++
++    /// How many bytes of layers may come here with nothing here put away or
++    /// taken from anybody for them; None when it cannot be told.
++    fn room(&self) -> Option<u64> {
++        None
++    }
++
+     fn map(&self, region: &RegionName, into: &str, at: u64) -> anyhow::Result<()>;
+ 
+     fn freeze(&self, region: &RegionName, own: &MemoryLayerName) -> anyhow::Result<Made>;
+@@ -591,6 +628,8 @@ pub struct Module {
+     reader: MoveReader,
+     check: bool,
+     put_away: bool,
++    /// How much of the machines' memory stays in memory, with `put_away`.
++    keeping: Option<u64>,
+     /// Where each region is mapped, by the memory it is mapped into: what
+     /// laying through the module goes by.
+     placed: std::sync::Mutex<std::collections::HashMap<String, Vec<(u64, RegionName)>>>,
+@@ -714,6 +753,11 @@ impl Module {
+         }
+     }
+ 
++    pub fn keeping(mut self, keeping: Option<u64>) -> Self {
++        self.keeping = keeping;
++        self
++    }
++
+     /// Lays `len` bytes at `at` of the memory named `memory`, `data` or
+     /// zeros, through the host module's write, region by region, with no
+     /// mapping of the memory: a mapping takes the memory, which a vmm built
+@@ -855,6 +899,53 @@ impl Memory for Module {
+         Ok(control()?.create(Bytes(size), &over, &layer(own)?)??.into())
+     }
+ 
++    fn create_early(
++        &self,
++        size: u64,
++        over: &[MemoryLayerName],
++        own: &MemoryLayerName,
++    ) -> anyhow::Result<Made> {
++        let over = over.iter().map(layer).collect::<anyhow::Result<Vec<_>>>()?;
++        Ok(control()?
++            .create_early(Bytes(size), &over, &layer(own)?)??
++            .into())
++    }
++
++    fn arriving(&self, name: &MemoryLayerName) -> anyhow::Result<Option<module::Arriving>> {
++        Ok(control()?.arriving(&layer(name)?)?.ok())
++    }
++
++    fn all_arriving(&self) -> anyhow::Result<Vec<MemoryLayerName>> {
++        if !std::path::Path::new(module::CONTROL).exists() {
++            return Ok(Vec::new());
++        }
++        let all = control()?.all_arriving()?;
++        Ok(all.iter().map(|one| one.layer.as_str().into()).collect())
++    }
++
++    fn used(&self, name: &MemoryLayerName) -> anyhow::Result<Vec<(u64, u64)>> {
++        let runs = control()?.used(&layer(name)?)??;
++        Ok(runs.iter().map(|run| (run.from.0, run.size.0)).collect())
++    }
++
++    fn room(&self) -> Option<u64> {
++        let control = control().ok()?;
++        // What is on its way here already was counted by nobody else.
++        let coming: u64 = control
++            .all_arriving()
++            .ok()?
++            .iter()
++            .filter(|one| one.stage == module::Stage::Known)
++            .map(|one| one.declared.0.saturating_sub(one.arrived.0))
++            .sum();
++        let free = crate::measure::memory_available()?;
++        let kept = match self.keeping {
++            Some(keeping) => keeping.saturating_sub(control.held().ok()?.in_memory.0),
++            None => u64::MAX,
++        };
++        Some(free.min(kept).saturating_sub(coming))
++    }
++
+     fn map(&self, region: &RegionName, into: &str, at: u64) -> anyhow::Result<()> {
+         let memory = module::MemoryName::try_from(into)?;
+         control()?.map(&region_name(region)?, &memory, Bytes(at))??;
+diff --git a/worker/bin/src/waiting.rs b/worker/bin/src/waiting.rs
+index 03bce7410797..4202cb991d9f 100644
+--- a/worker/bin/src/waiting.rs
++++ b/worker/bin/src/waiting.rs
+@@ -9,6 +9,8 @@ use crate::names::MachineId;
+ pub enum Source {
+     /// The worker cannot make the machine as the state wants it.
+     Worker,
++    /// The machine runs while its memory still comes from the pool.
++    Memory,
+     /// A capture of the machine asked for has not gone through on this
+     /// worker yet: it is tried again on a later pass.
+     Capture,

@@ -1,0 +1,532 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Edy Cu <edycutjong@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 17:08:40 +0700
+Subject: [PATCH] storage: the early bring against the real host module
+
+The slowed pool of the tests before, with the module in place of the stand-in
+and threads that touch the memory as a machine's processors do: what they touch
+is read next, they wait across a bring that was cut off, and a damaged piece is
+an error to them and never its bytes.
+---
+ worker/storage/tests/engine.rs              |   3 +
+ worker/storage/tests/engine/early.rs        |  89 ++++--
+ worker/storage/tests/engine/early_module.rs | 295 ++++++++++++++++++++
+ 3 files changed, 362 insertions(+), 25 deletions(-)
+ create mode 100644 worker/storage/tests/engine/early_module.rs
+
+diff --git a/worker/storage/tests/engine.rs b/worker/storage/tests/engine.rs
+index 54abc67be38a..8d9fcbf51966 100644
+--- a/worker/storage/tests/engine.rs
++++ b/worker/storage/tests/engine.rs
+@@ -4977,6 +4977,9 @@ mod follow;
+ #[path = "engine/early.rs"]
+ mod early;
+ 
++#[path = "engine/early_module.rs"]
++mod early_module;
++
+ #[path = "engine/zonal_store.rs"]
+ mod zonal_store;
+ 
+diff --git a/worker/storage/tests/engine/early.rs b/worker/storage/tests/engine/early.rs
+index ba2ddade1931..b9bf76394fd1 100644
+--- a/worker/storage/tests/engine/early.rs
++++ b/worker/storage/tests/engine/early.rs
+@@ -8,7 +8,7 @@ use std::sync::{Condvar, mpsc};
+ use virtax_host_module::GivenUp;
+ use virtax_storage::engine::{EARLY_READS, EarlySink};
+ 
+-const PAGE: u64 = 4096;
++pub(super) const PAGE: u64 = 4096;
+ 
+ /// Stands in for the host module: one layer, and who waits for its pages. It
+ /// outlives the bring that fills it, as the module does.
+@@ -64,7 +64,11 @@ impl Module {
+     }
+ 
+     fn here(&self) -> usize {
+-        self.held.lock().expect("no test failed holding it").here.len()
++        self.held
++            .lock()
++            .expect("no test failed holding it")
++            .here
++            .len()
+     }
+ 
+     fn declared(held: &Layer) -> impl Iterator<Item = u64> + '_ {
+@@ -135,7 +139,11 @@ impl EarlySink for Handle {
+         if why == GivenUp::CalledOff && self.0.under.load(Ordering::SeqCst) {
+             return Err(std::io::ErrorKind::ResourceBusy.into());
+         }
+-        self.0.held.lock().expect("no test failed holding it").given_up = Some(why);
++        self.0
++            .held
++            .lock()
++            .expect("no test failed holding it")
++            .given_up = Some(why);
+         self.0.changed.notify_all();
+         Ok(())
+     }
+@@ -163,13 +171,13 @@ impl PageSink for Handle {
+ 
+ /// A pool whose reads of whole pieces are written down as they are given, and answered
+ /// one by one when the test says so.
+-struct Slow {
++pub(super) struct Slow {
+     pool: Arc<dyn PoolIo>,
+-    reads: Mutex<Reads>,
++    pub(super) reads: Mutex<Reads>,
+ }
+ 
+ #[derive(Default)]
+-struct Reads {
++pub(super) struct Reads {
+     /// Where each was, whether the pool counts it as background, and in order.
+     given: Vec<(u64, bool)>,
+     held: VecDeque<Held>,
+@@ -179,7 +187,7 @@ struct Reads {
+     background_most: usize,
+     fail: u32,
+     /// Reads that cover this place come back wrong, as many as this.
+-    damage: Option<(u64, u32)>,
++    pub(super) damage: Option<(u64, u32)>,
+ }
+ 
+ impl Slow {
+@@ -190,18 +198,30 @@ impl Slow {
+         })
+     }
+ 
+-    fn given(&self) -> Vec<(u64, bool)> {
+-        self.reads.lock().expect("no test failed holding it").given.clone()
++    pub(super) fn given(&self) -> Vec<(u64, bool)> {
++        self.reads
++            .lock()
++            .expect("no test failed holding it")
++            .given
++            .clone()
+     }
+ 
+     /// Answers the read that was given first.
+-    fn answer(&self) -> bool {
+-        let held = self.reads.lock().expect("no test failed holding it").held.pop_front();
++    pub(super) fn answer(&self) -> bool {
++        let held = self
++            .reads
++            .lock()
++            .expect("no test failed holding it")
++            .held
++            .pop_front();
+         held.map(|held| held()).is_some()
+     }
+ 
+-    fn open(&self) {
+-        self.reads.lock().expect("no test failed holding it").let_through = u64::MAX;
++    pub(super) fn open(&self) {
++        self.reads
++            .lock()
++            .expect("no test failed holding it")
++            .let_through = u64::MAX;
+         while self.answer() {}
+     }
+ }
+@@ -264,16 +284,16 @@ through!(Slowly);
+ 
+ /// A layer of `size` bytes in a pool of one place after another, and the engine
+ /// that brings it.
+-struct Bench {
++pub(super) struct Bench {
+     _place: Place,
+-    pool: Arc<Slow>,
++    pub(super) pool: Arc<Slow>,
+     engine: Arc<Engine>,
+-    memory: Vec<u8>,
+-    layers: Vec<MemoryLayerName>,
++    pub(super) memory: Vec<u8>,
++    pub(super) layers: Vec<MemoryLayerName>,
+ }
+ 
+ impl Bench {
+-    fn new(sizes: &[u64]) -> Self {
++    pub(super) fn new(sizes: &[u64]) -> Self {
+         // One segment holds a whole layer: a piece is one read.
+         let mut place = Place::new(512 * MIB, 64 * MIB, 2 * MIB);
+         place.bucket = None;
+@@ -284,7 +304,11 @@ impl Bench {
+             .iter()
+             .enumerate()
+             .map(|(number, size)| {
+-                let layer = MemoryLayerName::try_from(format!("early-{number}").as_str()).expect("a name");
++                // A name of its own in the host module too, which has one of each.
++                static BENCHES: AtomicU64 = AtomicU64::new(0);
++                let bench = BENCHES.fetch_add(1, Ordering::SeqCst);
++                let name = format!("early-{}-{bench}-{number}", std::process::id());
++                let layer = MemoryLayerName::try_from(name.as_str()).expect("a name");
+                 let source = Source {
+                     pages: vec![Pages {
+                         from: Bytes(0),
+@@ -315,12 +339,23 @@ impl Bench {
+         number: usize,
+         module: &Arc<Module>,
+         used_before: Vec<Pages>,
++    ) -> mpsc::Receiver<Result<(), EngineError>> {
++        let module = Arc::clone(module);
++        self.bring_into(number, move || Handle(module), used_before)
++    }
++
++    /// The sink is made on the thread that brings, as the server does.
++    pub(super) fn bring_into<S: PageSink>(
++        &self,
++        number: usize,
++        sink: impl FnOnce() -> S + Send + 'static,
++        used_before: Vec<Pages>,
+     ) -> mpsc::Receiver<Result<(), EngineError>> {
+         let (known, is_known) = mpsc::channel();
+         let (ends, ended) = mpsc::channel();
+         let (engine, layer) = (Arc::clone(&self.engine), self.layers[number].clone());
+-        let sink = Handle(Arc::clone(module));
+         thread::spawn(move || {
++            let sink = sink();
+             let brought = engine.bring_memory_early(&layer, &sink, &used_before, &|| {
+                 let _ = known.send(());
+             });
+@@ -334,7 +369,7 @@ impl Bench {
+ 
+     /// Waits until `count` pieces were asked of the pool, and says where they
+     /// lie, in pieces from the first.
+-    fn read(&self, count: usize) -> Vec<(u64, bool)> {
++    pub(super) fn read(&self, count: usize) -> Vec<(u64, bool)> {
+         until(&format!("{count} pieces to be read"), || {
+             self.pool.given().len() >= count
+         });
+@@ -345,13 +380,17 @@ impl Bench {
+             .collect()
+     }
+ 
+-    fn first(&self) -> u64 {
++    pub(super) fn first(&self) -> u64 {
+         let given = self.pool.given();
+-        given.iter().map(|(at, _)| *at).min().expect("a piece was read")
++        given
++            .iter()
++            .map(|(at, _)| *at)
++            .min()
++            .expect("a piece was read")
+     }
+ }
+ 
+-fn until(what: &str, done: impl Fn() -> bool) {
++pub(super) fn until(what: &str, done: impl Fn() -> bool) {
+     let started = Instant::now();
+     while !done() {
+         assert!(
+@@ -362,7 +401,7 @@ fn until(what: &str, done: impl Fn() -> bool) {
+     }
+ }
+ 
+-fn ended(bring: &mpsc::Receiver<Result<(), EngineError>>) -> Result<(), EngineError> {
++pub(super) fn ended(bring: &mpsc::Receiver<Result<(), EngineError>>) -> Result<(), EngineError> {
+     bring
+         .recv_timeout(Duration::from_secs(30))
+         .expect("the bring ends")
+diff --git a/worker/storage/tests/engine/early_module.rs b/worker/storage/tests/engine/early_module.rs
+new file mode 100644
+index 000000000000..b8f3c25606e3
+--- /dev/null
++++ b/worker/storage/tests/engine/early_module.rs
+@@ -0,0 +1,295 @@
++//! The same bring as in `early`, from a slowed pool into the real host module,
++//! with threads that touch the memory as a machine's processors do.
++
++use super::early::{Bench, PAGE, ended, until};
++use super::*;
++use virtax_host_module::{Arriving, Control, GivenUp, Memory, MemoryName, Region, Stage};
++use virtax_storage::engine::{EARLY_READS, EarlySink};
++
++/// A region over a layer that is coming in, mapped as a machine's memory is.
++struct Machine {
++    control: Control,
++    layer: MemoryLayerName,
++    region: Region,
++    address: usize,
++    size: usize,
++    _memory: Memory,
++}
++
++impl Machine {
++    fn over(layer: &MemoryLayerName, size: u64) -> Self {
++        let control = Control::open().expect("the host module");
++        let own = MemoryLayerName::try_from(format!("{layer}-own").as_str()).expect("a name");
++        let region = control
++            .create_early(Bytes(size), std::slice::from_ref(layer), &own)
++            .expect("the module answers")
++            .expect("a region over a layer that is known");
++        let name = MemoryName::try_from(format!("{layer}-memory")).expect("a name");
++        control
++            .map(&region.name, &name, Bytes(0))
++            .expect("the module answers")
++            .expect("the region is there");
++        let memory = Memory::take(&name)
++            .expect("the module answers")
++            .expect("the memory is there");
++        let size = size as usize;
++        // SAFETY: a new shared mapping of a descriptor that Machine keeps open.
++        let address = unsafe {
++            libc::mmap(
++                std::ptr::null_mut(),
++                size,
++                libc::PROT_READ | libc::PROT_WRITE,
++                libc::MAP_SHARED,
++                std::os::fd::AsRawFd::as_raw_fd(memory.file()),
++                0,
++            )
++        };
++        assert_ne!(address, libc::MAP_FAILED);
++        Self {
++            control,
++            layer: layer.clone(),
++            region,
++            address: address.addr(),
++            size,
++            _memory: memory,
++        }
++    }
++
++    fn at(&self, at: u64) -> *mut libc::c_void {
++        assert!(at as usize + PAGE as usize <= self.size);
++        std::ptr::with_exposed_provenance_mut(self.address + at as usize)
++    }
++
++    /// Asks for the page as a processor's fault does, waiting for it, and gives
++    /// its bytes, or the error when it will never come.
++    fn needs(&self, at: u64) -> std::io::Result<Vec<u8>> {
++        // SAFETY: the page lies inside the live mapping, and is only asked for.
++        if unsafe { libc::madvise(self.at(at), PAGE as usize, libc::MADV_POPULATE_READ) } != 0 {
++            return Err(std::io::Error::last_os_error());
++        }
++        // SAFETY: the page is there, stays there, and lies inside the live mapping.
++        Ok(unsafe { std::slice::from_raw_parts(self.at(at).cast::<u8>(), PAGE as usize) }.to_vec())
++    }
++
++    fn arriving(&self) -> Arriving {
++        self.control
++            .arriving(&self.layer)
++            .expect("the module answers")
++            .expect("the layer is there")
++    }
++}
++
++impl Drop for Machine {
++    fn drop(&mut self) {
++        // SAFETY: the address and size are those mmap returned; nothing borrows from it.
++        unsafe { libc::munmap(self.at(0), self.size) };
++        let _ = self.control.remove(&self.region.name);
++        let _ = self.control.forget(&self.layer);
++    }
++}
++
++fn receive(layer: &MemoryLayerName, size: u64) {
++    Control::open()
++        .expect("the host module")
++        .receive(layer, Bytes(size))
++        .expect("the module answers")
++        .expect("no layer of that name yet");
++}
++
++/// Opens the layer to hand it in; the write that covers `refuse` fails.
++fn sink(layer: &MemoryLayerName, refuse: Option<u64>) -> impl FnOnce() -> Module + use<> {
++    let layer = layer.clone();
++    move || Module {
++        sink: virtax_storage::memory::module()
++            .incoming(&layer)
++            .expect("the layer was received"),
++        refuse,
++    }
++}
++
++/// The real module, but for one write that is refused as if the server had
++/// stopped there: its handle is closed and the layer left as it is.
++struct Module {
++    sink: Box<dyn PageSink>,
++    refuse: Option<u64>,
++}
++
++impl Module {
++    fn real(&self) -> &dyn EarlySink {
++        self.sink
++            .early()
++            .expect("the real module takes layers early")
++    }
++}
++
++impl EarlySink for Module {
++    fn declare(&self, pages: &[Pages]) -> std::io::Result<()> {
++        self.real().declare(pages)
++    }
++
++    fn lacks(&self) -> std::io::Result<Vec<Pages>> {
++        self.real().lacks()
++    }
++
++    fn wanted(&self, patience: Duration) -> std::io::Result<Vec<u64>> {
++        self.real().wanted(patience)
++    }
++
++    fn write(&self, from: u64, data: &[u8]) -> std::io::Result<()> {
++        let run = from..from + data.len() as u64;
++        if self.refuse.is_some_and(|at| run.contains(&at)) {
++            return Err(std::io::ErrorKind::StorageFull.into());
++        }
++        self.real().write(from, data)
++    }
++
++    fn give_up(&self, why: GivenUp) -> std::io::Result<()> {
++        self.real().give_up(why)
++    }
++
++    fn finish(&self) -> std::io::Result<bool> {
++        self.real().finish()
++    }
++}
++
++impl PageSink for Module {
++    fn write(&self, from: u64, data: &[u8]) -> std::io::Result<()> {
++        EarlySink::write(self, from, data)
++    }
++
++    fn finish(&self) -> std::io::Result<()> {
++        EarlySink::finish(self).map(|_| ())
++    }
++
++    fn early(&self) -> Option<&dyn EarlySink> {
++        Some(self)
++    }
++}
++
++fn same(machine: &Machine, bench: &Bench, at: u64) {
++    let page = machine.needs(at).expect("the page comes");
++    assert!(
++        page == bench.memory[at as usize..(at + PAGE) as usize],
++        "wrong bytes at {at}"
++    );
++}
++
++/// Ten processors touch five pages of one piece far behind: it is the next that
++/// is read, once, and all of them go on while most of the memory is not here.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn what_ten_processors_touch_is_read_next_and_once_and_they_go_on_before_the_rest() {
++    const SIZE: u64 = 48 * MIB;
++    let bench = Bench::new(&[SIZE]);
++    let layer = &bench.layers[0];
++    receive(layer, SIZE);
++    let bring = bench.bring_into(0, sink(layer, None), Vec::new());
++    let machine = Machine::over(layer, SIZE);
++    bench.read(EARLY_READS);
++    thread::scope(|scope| {
++        for number in 0..10 {
++            let (machine, bench) = (&machine, &bench);
++            scope.spawn(move || same(machine, bench, 40 * MIB + number / 2 * PAGE));
++        }
++        until("ten to wait", || machine.arriving().waiting == 10);
++        let read = bench.read(EARLY_READS + 1);
++        assert_eq!(read[EARLY_READS], (40, false), "the piece waited for");
++        // Those given before it, then the piece itself.
++        for _ in 0..=EARLY_READS {
++            assert!(bench.pool.answer());
++        }
++    });
++    let now = machine.arriving();
++    assert_eq!(now.stage, Stage::Known);
++    assert!(
++        now.arrived.0 <= (2 * EARLY_READS as u64 + 1) * MIB,
++        "{now:?}"
++    );
++    assert_eq!(now.waits, 10);
++    bench.pool.open();
++    ended(&bring).expect("the layer is whole");
++    assert_eq!(machine.arriving().stage, Stage::Whole);
++    assert_eq!(bench.read(48).len(), 48, "each piece is read once");
++    for at in (0..SIZE).step_by(PAGE as usize) {
++        same(&machine, &bench, at);
++    }
++}
++
++/// The server stops half way. Who waits goes on waiting with nobody handing the
++/// layer in, and gets the page from the next bring, which reads only what is
++/// missing.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_processor_waits_across_a_bring_that_was_cut_off_and_the_next_brings_only_the_rest() {
++    const SIZE: u64 = 32 * MIB;
++    let bench = Bench::new(&[SIZE]);
++    let layer = &bench.layers[0];
++    receive(layer, SIZE);
++    let bring = bench.bring_into(0, sink(layer, Some(25 * MIB)), Vec::new());
++    let machine = Machine::over(layer, SIZE);
++    thread::scope(|scope| {
++        let waits = scope.spawn(|| same(&machine, &bench, 25 * MIB + 3 * PAGE));
++        until("it to wait", || machine.arriving().waiting == 1);
++        bench.pool.open();
++        ended(&bring).expect_err("a page was refused");
++        let (left, read) = (machine.arriving(), bench.pool.given().len() as u64);
++        assert_eq!((left.stage, left.waiting), (Stage::Known, 1));
++        thread::sleep(Duration::from_millis(200));
++        assert!(!waits.is_finished(), "it waits with no server there");
++        let bring = bench.bring_into(0, sink(layer, None), Vec::new());
++        ended(&bring).expect("the layer is whole");
++        let lacked = left.declared.0 - left.arrived.0;
++        assert!(lacked > 0);
++        assert_eq!(
++            bench.pool.given().len() as u64 - read,
++            lacked.div_ceil(MIB),
++            "only what was missing is read"
++        );
++    });
++    assert_eq!(machine.arriving().stage, Stage::Whole);
++    for at in (0..SIZE).step_by(PAGE as usize) {
++        same(&machine, &bench, at);
++    }
++}
++
++/// A piece that is wrong in the pool: who needs it gets an error and not a
++/// byte of it, what came before stays readable, and the module names the
++/// region that met it.
++#[test]
++#[ignore = "needs root and the host module loaded"]
++fn a_processor_that_needs_a_damaged_piece_gets_an_error_and_never_its_bytes() {
++    const SIZE: u64 = 16 * MIB;
++    let bench = Bench::new(&[SIZE]);
++    let layer = &bench.layers[0];
++    receive(layer, SIZE);
++    let bring = bench.bring_into(0, sink(layer, None), Vec::new());
++    let machine = Machine::over(layer, SIZE);
++    bench.read(EARLY_READS);
++    let at = bench.first() + 3 * MIB + 77;
++    bench.pool.reads.lock().unwrap().damage = Some((at, u32::MAX));
++    thread::scope(|scope| {
++        let waits = scope.spawn(|| machine.needs(3 * MIB));
++        until("it to wait", || machine.arriving().waiting == 1);
++        bench.pool.open();
++        let error = waits.join().unwrap().expect_err("the page never comes");
++        assert_eq!(error.raw_os_error(), Some(libc::EFAULT));
++    });
++    let error = ended(&bring).expect_err("the layer is damaged");
++    assert!(matches!(error, EngineError::Corrupt(..)), "{error}");
++    let now = machine.arriving();
++    assert_eq!(now.stage, Stage::GivenUp(GivenUp::Damaged));
++    assert_eq!(now.met.len(), 1);
++    assert_eq!(now.met[0].0, machine.region.name);
++    let (mut here, mut missing) = (0, 0);
++    for at in (0..SIZE).step_by(PAGE as usize) {
++        match machine.needs(at) {
++            Ok(page) => {
++                assert!(page == bench.memory[at as usize..(at + PAGE) as usize]);
++                here += PAGE;
++            }
++            Err(_) => missing += PAGE,
++        }
++    }
++    assert_eq!(here, now.arrived.0);
++    assert!(missing >= MIB, "{missing}");
++}

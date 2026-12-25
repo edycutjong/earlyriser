@@ -23,7 +23,13 @@ ALLOWED = {
 PLACES = {
     "module": ("worker/kernel/c/", "worker/kernel/zig/", "worker/kernel/Kbuild"),
     "storage": ("worker/storage/",),
-    "worker": ("worker/bin/", "worker/vmm/", "worker/kernel/src/", "worker/kernel/tests/"),
+    "worker": (
+        "worker/bin/",
+        "worker/vmm/",
+        "worker/kernel/src/",
+        "worker/kernel/tests/",
+        "cluster/src/configuration.rs",
+    ),
 }
 
 
