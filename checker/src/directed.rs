@@ -9,12 +9,12 @@ use std::time::{Duration, Instant};
 use crate::access::{Hand, next_write};
 use crate::asker::Asker;
 use crate::cases::{gone, machine, received, whole};
-use crate::content::Page;
+use crate::content::{Page, WORDS};
 use crate::dice::Dice;
 use crate::fill::{self, Buffer};
-use crate::model::{Layer, Region};
+use crate::model::{Chain, Layer, Region};
 use crate::module::{self, Arriving, CALLED_OFF, Control, DAMAGED, Incoming, LAYER_INCOMPLETE, Mapping, Name, PAGE, must};
-use crate::report::wrong;
+use crate::report::{case_begins, wrong};
 use crate::touch;
 
 const PAGES: usize = 1024;
@@ -101,6 +101,7 @@ impl<'a> Arrival<'a> {
 }
 
 fn say(what: &str, how: &str) {
+    case_begins();
     println!("checker: {what}: {how}");
 }
 
@@ -153,6 +154,38 @@ fn waits(arrival: &Arrival<'_>, page: usize, what: &str, access: impl FnOnce(&mu
     say(what, "waited for its page and had the right bytes");
 }
 
+/// The WRITE call puts pages into a machine's own layer without a look at the layers below. Given back, such a page is
+/// late after all: the one way a page that was here becomes late.
+fn given_back(control: &Control, arrival: &Arrival<'_>, under: &[Arc<Layer>], page: usize) {
+    let (own, memory) = (Name::new("late-put-own"), Name::new("late-put-memory"));
+    let over: Vec<Name> = under.iter().map(|layer| layer.name).collect();
+    let name = must("making a region", control.create(true, PAGES, &over, own));
+    must("mapping a region", control.map(name, memory, 0));
+    let holds = Page::of(next_write());
+    let mut words = vec![0; WORDS];
+    crate::content::copy(holds, page, &mut words);
+    must("WRITE", control.write(name, page, 1, Some(&words)));
+    let told = must("WRITTEN", control.written(name));
+    if told.len() != 1 || (told[0].from as usize, told[0].size as usize) != (page * PAGE, PAGE) {
+        wrong(&format!("WRITTEN says {told:?} after a WRITE of page {page}"));
+    }
+    let region = Arc::new(Region::new(
+        name,
+        memory,
+        vec![Mapping::of(memory, PAGES)],
+        Chain { under: under.to_vec(), own },
+        PAGES,
+    ));
+    region.put(page, holds);
+    let mut hand = Hand::new(control, None, 0);
+    let mut dice = Dice::new(11);
+    hand.load(&region, &mut dice, page);
+    hand.release(&region, &mut dice, page);
+    waits(arrival, page, "a page of the machine's own, given back", |hand| hand.load(&region, &mut Dice::new(11), page));
+    drop(hand);
+    crate::cases::gone(control, vec![region], &[]);
+}
+
 fn no_page_of_its_own(control: &Control, region: &Region, what: &str) {
     let own = region.chain().own;
     let runs = must("HOLDS", control.holds(own));
@@ -165,6 +198,7 @@ fn no_page_of_its_own(control: &Control, region: &Region, what: &str) {
 }
 
 pub fn late_paths(control: &Control, directory: &str) {
+    case_begins();
     let asker = Asker::open();
     let disk = std::fs::OpenOptions::new()
         .read(true)
@@ -185,6 +219,8 @@ pub fn late_paths(control: &Control, directory: &str) {
 
     let page = next();
     waits(&arrival, page, "a load", |hand| hand.load(&region, &mut dice(), page));
+    let page = next();
+    given_back(control, &arrival, &under, page);
     let page = next();
     waits(&arrival, page, "a store", |hand| {
         assert!(hand.store(&region, &mut dice(), page));
@@ -669,6 +705,40 @@ fn room_again(control: &Control, directory: &str) {
 }
 
 /// The time without anybody who hands the layer in: the module's own setting is used, a minute.
+/// A copy in a system call that gets a signal every 10 ms and nobody's page: how long until it ends with an error.
+fn copy_with_signals(it: &One<'_>) -> Duration {
+    let thread = AtomicI32::new(0);
+    let over = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let (from, thread, over) = (at(&it.region, 400), &thread, &over);
+        let began = Instant::now();
+        let copier = scope.spawn(move || {
+            let from = from;
+            // SAFETY: the calls take no memory but the page and a name.
+            let wrote = unsafe {
+                thread.store(libc::gettid(), Ordering::SeqCst);
+                let pipe = libc::memfd_create(c"signals".as_ptr(), 0);
+                let wrote = libc::write(pipe, from.0.cast(), PAGE);
+                libc::close(pipe);
+                wrote
+            };
+            over.store(true, Ordering::SeqCst);
+            (wrote, began.elapsed())
+        });
+        it.arrival.until_waiting(1, "a copy that nobody helps");
+        while !over.load(Ordering::SeqCst) {
+            // SAFETY: the thread lives until it is joined below.
+            unsafe { libc::syscall(libc::SYS_tgkill, libc::getpid(), thread.load(Ordering::SeqCst), libc::SIGUSR1) };
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (wrote, took) = copier.join().unwrap_or_else(|_| wrong("a reader panicked"));
+        if wrote > 0 {
+            wrong("a copy of a page that nobody brought was served");
+        }
+        took
+    })
+}
+
 fn limits(control: &Control) {
     std::thread::scope(|scope| {
         scope.spawn(|| {
@@ -681,6 +751,33 @@ fn limits(control: &Control) {
                 wrong(&format!("a layer nobody hands in is in state {}, reason {}", said.state, said.reason));
             }
             say("a wait without a filler", &format!("an error after {:.1} s", took.as_secs_f64()));
+            it.end();
+        });
+        scope.spawn(|| {
+            let it = one(control, "limit-signals");
+            it.arrival.close();
+            let took = copy_with_signals(&it);
+            within("a copy with signals and without a filler", took, 59_900, 63_500);
+            say("a copy with signals and without a filler", &format!("an error after {:.1} s", took.as_secs_f64()));
+            it.end();
+        });
+        scope.spawn(|| {
+            // Nobody waits while nobody hands the layer in: that time doesn't count.
+            let it = one(control, "limit-idle");
+            it.arrival.close();
+            std::thread::sleep(Duration::from_secs(70));
+            std::thread::scope(|scope| {
+                let region = &it.region;
+                let reader = scope.spawn(move || Hand::new(control, None, 0).load(region, &mut Dice::new(1), 400));
+                it.arrival.until_waiting(1, "a load after a long time without a filler");
+                std::thread::sleep(Duration::from_secs(5));
+                it.arrival.open();
+                std::thread::sleep(Duration::from_secs(5));
+                it.arrival.page(400);
+                reader.join().unwrap_or_else(|_| wrong("a reader panicked"));
+            });
+            it.arrival.rest();
+            say("a machine that needed nothing for 70 s without a filler", "waits for the next one, and has the right bytes");
             it.end();
         });
         scope.spawn(|| {
@@ -782,6 +879,7 @@ fn unmapped(control: &Control) {
 }
 
 pub fn kill(control: &Control, directory: &str) {
+    case_begins();
     killed_readers(control);
     signals(control);
     killed_filler(control);

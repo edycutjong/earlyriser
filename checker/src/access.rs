@@ -7,7 +7,7 @@ use std::os::fd::{AsRawFd, FromRawFd};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::content::{PART_WORDS, PARTS, WORDS};
+use crate::content::{FORGOTTEN, PART_WORDS, PARTS, WORDS};
 use crate::dice::Dice;
 use crate::fill::Buffer;
 use crate::model::{Look, Region};
@@ -228,6 +228,8 @@ impl<'a> Hand<'a> {
     pub fn read_calls(&mut self, region: &Region, page: usize, pages: usize) {
         self.watch.begin(7, page);
         let looks: Vec<Look> = (page..page + pages).map(|page| region.look(page)).collect();
+        // So that a page the call forgets is not taken for right by what an earlier one left there.
+        self.buffer.words()[..pages * WORDS].fill(FORGOTTEN);
         let bytes = self.buffer.words().as_mut_ptr().cast::<u8>();
         // SAFETY: the buffer has 64 pages.
         let bytes = unsafe { std::slice::from_raw_parts_mut(bytes, pages * PAGE) };

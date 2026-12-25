@@ -9,6 +9,8 @@ pub const PARTS: usize = 4;
 pub const PART_WORDS: usize = WORDS / PARTS;
 /// The number of the write that every page starts with: all zeros.
 pub const NOTHING: u64 = 0;
+/// What no page ever holds.
+pub const FORGOTTEN: u64 = 0xdead_beef_dead_beef;
 /// A part nobody can say anything about any more.
 const ANYTHING: u64 = u64::MAX;
 const PLACE: u64 = 0x5bd1_e995_7f4a_7c15;
@@ -89,6 +91,11 @@ impl Page {
 
     pub const fn of(write: u64) -> Self {
         Self([Part::of(write); PARTS])
+    }
+
+    /// Whether some part may hold anything, because too many writes met there.
+    pub fn is_open(&self) -> bool {
+        self.0.iter().any(|part| part.is_open())
     }
 
     pub fn or(self, other: Self) -> Self {

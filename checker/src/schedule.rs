@@ -7,12 +7,12 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use crate::access::{Hand, next_write};
-use crate::content::WORDS;
+use crate::content::{self, NOTHING, Page, WORDS};
 use crate::dice::Dice;
 use crate::fill::{self, Plan};
 use crate::model::{Chain, Fill, Layer, Region, scattered};
 use crate::module::{Control, Held, LAYER_IN_USE, LAYER_INCOMPLETE, Mapping, REGION_IN_USE, Name, PAGE, Refused, must};
-use crate::report::{COUNTS, SEED, add, count, wrong};
+use crate::report::{COUNTS, SEED, add, case_begins, count, wrong};
 
 /// What a run of many schedules is asked for.
 #[derive(Clone)]
@@ -32,6 +32,35 @@ struct World<'a> {
     /// Every layer the module knows by a name of ours.
     layers: Mutex<Vec<Name>>,
     names: AtomicUsize,
+}
+
+/// Puts some runs of pages, or of zeros, into a region's own layer with the module's WRITE call, over whatever is below,
+/// late or not; and has the module say which pages were written.
+pub fn put(control: &Control, dice: &mut Dice, region: Name, pages: usize) -> Vec<(usize, Page)> {
+    let mut put = std::collections::BTreeMap::new();
+    for _ in 0..dice.between(1, 6) {
+        let first = dice.below(pages);
+        let run = dice.between(1, 24).min(pages - first);
+        let holds = if dice.percent(40) { Page::of(NOTHING) } else { Page::of(next_write()) };
+        let words = (holds != Page::NOTHING).then(|| {
+            let mut words = vec![0; run * WORDS];
+            for (at, words) in words.chunks_exact_mut(WORDS).enumerate() {
+                content::copy(holds, first + at, words);
+            }
+            words
+        });
+        let took = must("WRITE", control.write(region, first, run, words.as_deref()));
+        put.extend((first..first + took).map(|page| (page, holds)));
+        add(&COUNTS.written, took as u64);
+    }
+    let told: Vec<usize> = must("WRITTEN", control.written(region))
+        .iter()
+        .flat_map(|run| run.from as usize / PAGE..(run.from + run.size) as usize / PAGE)
+        .collect();
+    if !told.iter().eq(put.keys()) {
+        wrong(&format!("WRITTEN says {told:?} after WRITE of {:?}", put.keys()));
+    }
+    put.into_iter().collect()
 }
 
 impl World<'_> {
@@ -55,8 +84,14 @@ impl World<'_> {
         let over: Vec<Name> = under.iter().map(|layer| layer.name).collect();
         let name = must("making a region", self.control.create(early, self.pages, &over, own));
         must("mapping a region", self.control.map(name, memory, 0));
+        // The WRITE call only takes pages for a region whose memory nobody has yet.
+        let put = if dice.percent(40) { put(self.control, dice, name, self.pages) } else { Vec::new() };
         let maps = (0..dice.between(1, 2)).map(|_| Mapping::of(memory, self.pages)).collect();
-        Arc::new(Region::new(name, memory, maps, Chain { under, own }, self.pages))
+        let region = Region::new(name, memory, maps, Chain { under, own }, self.pages);
+        for (page, holds) in put {
+            region.put(page, holds);
+        }
+        Arc::new(region)
     }
 
     fn remove(&self, region: Arc<Region>) {
@@ -223,6 +258,7 @@ fn plan(dice: &mut Dice, late: bool, declared: usize, room: Option<(u64, u64)>) 
 
 /// Runs the schedule of one seed. What the module held before has to be what it holds after.
 pub fn run(control: &Control, asked: &Asked, seed: u64) {
+    case_begins();
     SEED.store(seed, Ordering::Relaxed);
     let mut dice = Dice::new(seed);
     let before = held(control);
@@ -374,9 +410,8 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     });
 
     let mut hand = Hand::new(control, None, 0);
-    if !fails {
-        world.sweep(&mut hand, &mut dice);
-    }
+    // Also where a layer was given up: what is there has to be right to the end.
+    world.sweep(&mut hand, &mut dice);
     for layer in &layers {
         if late && !layer.is_file {
             // A merge may have put another in its place.

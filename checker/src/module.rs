@@ -15,6 +15,7 @@ pub const NO_SUCH_LAYER: u32 = 1;
 pub const LAYER_IN_USE: u32 = 6;
 pub const REGION_IN_USE: u32 = 7;
 pub const LAYER_INCOMPLETE: u32 = 8;
+pub const NO_ROOM: u32 = 10;
 pub const LAYER_FAILED: u32 = 11;
 
 pub const DAMAGED: u32 = 1;
@@ -124,6 +125,29 @@ struct Merge {
     into: Name,
     missing: Name,
     region: RegionSaid,
+}
+
+#[repr(C)]
+struct Write {
+    region: Name,
+    from: u64,
+    size: u64,
+    buffer: u64,
+    written: u64,
+    failure: u32,
+    reserved: u32,
+}
+
+#[repr(C)]
+struct Written {
+    region: Name,
+    runs: u64,
+    capacity: u64,
+    count: u64,
+    from: u64,
+    next: u64,
+    failure: u32,
+    reserved: u32,
 }
 
 #[repr(C)]
@@ -403,6 +427,41 @@ impl Control {
         self.call(14, &mut *argument)?;
         zeros.truncate(argument.count as usize);
         answer(argument.failure, zeros)
+    }
+
+    /// Puts pages into a region's own layer before anybody has its memory, as virtax's worker does when it makes a
+    /// machine's memory itself: these words, or zeros. The module doesn't look at the layers below. Says how many pages
+    /// it took, fewer only for lack of room.
+    pub fn write(&self, region: Name, first: usize, pages: usize, words: Option<&[u64]>) -> Answer<usize> {
+        let mut argument = zeroed::<Write>();
+        argument.region = region;
+        argument.from = (first * PAGE) as u64;
+        argument.size = (pages * PAGE) as u64;
+        if let Some(words) = words {
+            assert_eq!(size_of_val(words), pages * PAGE);
+            argument.buffer = words.as_ptr() as u64;
+        }
+        self.call(15, &mut *argument)?;
+        let took = argument.written as usize / PAGE;
+        if argument.failure == NO_ROOM && took < pages {
+            return Ok(Ok(took));
+        }
+        answer(argument.failure, took)
+    }
+
+    /// The pages written since this was last asked.
+    pub fn written(&self, region: Name) -> Answer<Vec<Run>> {
+        let mut runs = vec![Run::default(); 1 << 16];
+        let mut argument = zeroed::<Written>();
+        argument.region = region;
+        argument.runs = runs.as_mut_ptr() as u64;
+        argument.capacity = runs.len() as u64;
+        self.call(6, &mut *argument)?;
+        if argument.failure == 0 && argument.next != u64::MAX {
+            crate::report::wrong("WRITTEN wants to be asked again though there was room for all of it");
+        }
+        runs.truncate(argument.count as usize);
+        answer(argument.failure, runs)
     }
 
     pub fn receive(&self, layer: Name, pages: usize) -> Answer<()> {

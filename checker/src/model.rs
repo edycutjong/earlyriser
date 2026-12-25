@@ -131,6 +131,13 @@ impl Region {
         Self { name, memory, maps, chain: RwLock::new(chain), cells }
     }
 
+    /// The page was put into the region's own layer before anybody had its memory.
+    pub fn put(&self, page: usize, holds: Page) {
+        let mut state = locked(&self.cells[page].state);
+        state.was = vec![holds];
+        state.own = Some(holds);
+    }
+
     pub fn pages(&self) -> usize {
         self.cells.len()
     }
@@ -163,6 +170,9 @@ impl Region {
         count(&COUNTS.pages_compared);
         if allowed.len() > 1 {
             count(&COUNTS.changing);
+        }
+        if allowed.iter().any(Page::is_open) {
+            count(&COUNTS.open);
         }
         if let Some(at) = content::differs(found, look.page, allowed) {
             let text = content::explain(found, look.page, allowed);
@@ -226,6 +236,9 @@ impl Region {
         locked(&self.cells[page].state).was.push(below);
         release();
         let mut state = locked(&self.cells[page].state);
+        if state.own.is_some() && chain.under.iter().any(|layer| layer.may_be_late(page)) {
+            count(&COUNTS.late_again);
+        }
         state.own = None;
         state.done = state.was.len() - 1;
         true

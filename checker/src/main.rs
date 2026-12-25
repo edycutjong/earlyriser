@@ -127,14 +127,19 @@ fn random(options: &Options, control: &Control) {
         }
     }
     summary(began);
-    if late && options.put_away && seed - options.seed >= LONG {
+    if late {
+        // A run in which the hard cases were rare is no proof, and fails. The least a schedule, on the whole.
+        let ran = COUNTS.schedules.load(Ordering::Relaxed);
+        let away = if options.put_away { 1.0 } else { 0.0 };
         for (what, counted, least) in [
-            ("waits", &COUNTS.waits, 100_000),
-            ("late pages put away", &COUNTS.late_put_away, 1_000),
-            ("cuts", &COUNTS.cuts, 1_000),
+            ("waits", &COUNTS.waits, 10.0),
+            ("late pages put away", &COUNTS.late_put_away, 0.1 * away),
+            ("cuts", &COUNTS.cuts, 0.1),
+            ("pages given back over a late one", &COUNTS.late_again, 0.01),
         ] {
             let counted = counted.load(Ordering::Relaxed);
-            if counted < least {
+            let least = (ran as f64 * least) as u64;
+            if ran >= 100 && counted < least {
                 println!("checker: a run that says nothing: {counted} {what}, and {least} are the least");
                 std::process::exit(1);
             }
@@ -142,9 +147,6 @@ fn random(options: &Options, control: &Control) {
     }
     println!("checker: seeds {} to {}: 0 wrong bytes, 0 threads stuck", options.seed, seed - 1);
 }
-
-/// From so many schedules on, a run in which the hard cases were rare is no proof, and fails.
-const LONG: u64 = 10_000;
 
 /// One checker at a time: there is one module, and the next to start would empty the file that the module has put the
 /// first one's pages away in. Those then read as zeros, and it looks as if the module had lost them.

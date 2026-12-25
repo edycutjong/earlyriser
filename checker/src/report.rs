@@ -31,6 +31,8 @@ counts! {
     read_calls_refused: "READ calls refused, a page was late",
     asked: "ranges asked for with madvise",
     released: "pages given back",
+    written: "pages put into a machine's memory by the WRITE call",
+    late_again: "pages of a machine's own given back over a late one",
     freezes: "freezes",
     forks: "forks",
     merges: "merges",
@@ -52,6 +54,7 @@ counts! {
     failed_layers: "layers failed on purpose",
     failed_faults: "accesses that met a page that will never come",
     changing: "pages compared while they were written",
+    open: "pages compared of which a part could not be, after three writes at once",
 }
 
 pub fn count(which: &AtomicU64) {
@@ -122,6 +125,14 @@ fn now_ms() -> u64 {
     BEGAN.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
 }
 
+/// When the schedule or the case that runs now began. Whoever hangs outside a [`Watch`] is found by it.
+static CASE: AtomicU64 = AtomicU64::new(0);
+const LONGEST_CASE_MS: u64 = 300_000;
+
+pub fn case_begins() {
+    CASE.store(now_ms(), Ordering::Release);
+}
+
 /// A thread's place under the watchdog.
 pub struct Watch(&'static Watched);
 
@@ -160,6 +171,10 @@ pub fn watch(limit: Duration) {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(Duration::from_millis(500));
+            let case = CASE.load(Ordering::Acquire);
+            if case != 0 && now_ms().saturating_sub(case) > LONGEST_CASE_MS.max(limit.as_millis() as u64) {
+                wrong("STUCK: a schedule or a case has gone on for five minutes");
+            }
             for watched in &WATCH {
                 let since = watched.since.load(Ordering::Acquire);
                 if since == 0 || now_ms().saturating_sub(since) < limit.as_millis() as u64 {
