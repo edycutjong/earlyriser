@@ -8,7 +8,7 @@
 #   --into     where the log, the table and the environment go (work/their-tests unless given); what an earlier run
 #              left there is moved aside, never overwritten
 #   --against  a table of an earlier run: a test that failed there may fail here too, and nothing else may
-#   FILTER     names or parts of names of tests; every test unless given
+#   FILTER     names or parts of names of tests; every test of virtax's unless given
 #
 # EARLYRISER_STALL_SECONDS (1500, as in virtax's rig): a suite that takes longer is taken for stuck. Then the stacks of
 # its threads go into stuck.log, and it is killed.
@@ -74,6 +74,10 @@ leave() {
 trap leave EXIT
 trap 'exit 130' INT TERM
 
+# The tests our patches add stand in one file of the same program; checker/our-tests.sh runs those.
+choice=("${filters[@]}")
+[ ${#filters[@]} -gt 0 ] || choice=(--skip arriving::)
+
 bad=0
 wrong() { say "$*"; bad=1; }
 note start
@@ -83,7 +87,7 @@ follower=$!
 sudo insmod "$out/virtax_host.ko"
 status=0 limit=$((SECONDS + ${EARLYRISER_STALL_SECONDS:-1500}))
 sudo env VIRTAX_TRY_QUIET=1 VIRTAX_TRY_DIR=/tmp VIRTAX_TRY_AWAY_DIR="$away" \
-    "$out/memory-test" --ignored --nocapture --test-threads 1 "${filters[@]}" >"$into/suite.log" 2>&1 &
+    "$out/memory-test" --ignored --nocapture --test-threads 1 "${choice[@]}" >"$into/suite.log" 2>&1 &
 suite=$!
 running() { [ -d "/proc/$suite" ] && ! grep -q '^State:.Z' "/proc/$suite/status" 2>/dev/null; }
 while running && [ "$SECONDS" -lt "$limit" ]; do sleep 1; done
