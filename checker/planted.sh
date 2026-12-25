@@ -4,6 +4,7 @@
 # made in a source tree of their own and are never installed.
 #
 # usage: checker/planted.sh [--into DIRECTORY]        (after tools/source.sh)
+# shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"

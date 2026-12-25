@@ -5,6 +5,7 @@
 #
 # usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]
 #        (after tools/source.sh and tools/build-module.sh, on that kernel)
+# shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"
