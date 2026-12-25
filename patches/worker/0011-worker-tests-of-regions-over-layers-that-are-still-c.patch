@@ -4,17 +4,17 @@ Date: Fri, 25 Dec 2026 07:11:29 +0700
 Subject: [PATCH] worker: tests of regions over layers that are still coming in
 
 ---
- worker/kernel/tests/memory/arriving.rs | 489 +++++++++++++++++++++++++
+ worker/kernel/tests/memory/arriving.rs | 506 +++++++++++++++++++++++++
  worker/kernel/tests/memory/main.rs     |   1 +
- 2 files changed, 490 insertions(+)
+ 2 files changed, 507 insertions(+)
  create mode 100644 worker/kernel/tests/memory/arriving.rs
 
 diff --git a/worker/kernel/tests/memory/arriving.rs b/worker/kernel/tests/memory/arriving.rs
 new file mode 100644
-index 000000000000..33af9e0f9c2a
+index 000000000000..acadd179ca7c
 --- /dev/null
 +++ b/worker/kernel/tests/memory/arriving.rs
-@@ -0,0 +1,489 @@
+@@ -0,0 +1,506 @@
 +//! Regions over layers that are still coming in: whoever needs a page that isn't there yet waits for it, and gets
 +//! that page and no other.
 +
@@ -120,6 +120,18 @@ index 000000000000..33af9e0f9c2a
 +    }
 +}
 +
++/// Gives the layer up when the test fails, so that whoever still waits for a
++/// page ends, and the test with it.
++struct Ends<'a>(&'a Incoming);
++
++impl Drop for Ends<'_> {
++    fn drop(&mut self) {
++        if std::thread::panicking() {
++            let _ = self.0.give_up(GivenUp::Damaged);
++        }
++    }
++}
++
 +/// Runs `needs`, which needs a page of the layer that is late, and lays the page once it waits.
 +fn waited_for<T: Send>(
 +    control: &Control,
@@ -129,6 +141,7 @@ index 000000000000..33af9e0f9c2a
 +) -> T {
 +    let before = said(control, coming).waits;
 +    let found = std::thread::scope(|scope| {
++        let _ends = Ends(incoming);
 +        let waiter = scope.spawn(needs);
 +        until_waiting(control, coming, 1);
 +        std::thread::sleep(Duration::from_millis(20));
@@ -352,6 +365,7 @@ index 000000000000..33af9e0f9c2a
 +    mapping.write(1, 0x22);
 +    let first = mapping.address();
 +    let under = std::thread::scope(|scope| {
++        let _ends = Ends(&incoming);
 +        let waiter = scope.spawn(|| read(&first, 2));
 +        until_waiting(&control, &coming, 1);
 +        let frozen = freeze(&control, &region);
@@ -493,7 +507,10 @@ index 000000000000..33af9e0f9c2a
 +        .read(&region.name, span(0, 4), &mut bytes)
 +        .unwrap()
 +        .unwrap();
-+    assert!(control.read(&region.name, span(2, 4), &mut bytes).is_err());
++    let refused = control
++        .read(&region.name, span(2, 4), &mut bytes)
++        .unwrap_err();
++    assert_eq!(refused.kind(), std::io::ErrorKind::WouldBlock);
 +    assert_eq!(said(&control, &coming).waits, 0, "the call does not wait");
 +    incoming.write(4 * PAGE, &stamped(4, BYTE)).unwrap();
 +    control

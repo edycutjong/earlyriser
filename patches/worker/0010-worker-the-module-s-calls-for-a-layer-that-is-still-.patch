@@ -8,13 +8,13 @@ What a layer will have is declared, what is waited for is asked, a hand-in is
 given up, a region is made over layers that are not all there, and how far
 each has come is told.
 ---
- worker/kernel/src/abi.rs      |  80 +++++++++++++++++++++++++-
- worker/kernel/src/arriving.rs | 103 +++++++++++++++++++++++++++++++++
- worker/kernel/src/control.rs  | 104 ++++++++++++++++++++++++++++++++--
+ worker/kernel/src/abi.rs      |  80 ++++++++++++++++++++++-
+ worker/kernel/src/arriving.rs | 103 ++++++++++++++++++++++++++++++
+ worker/kernel/src/control.rs  | 115 ++++++++++++++++++++++++++++++++--
  worker/kernel/src/failures.rs |   8 +++
  worker/kernel/src/lib.rs      |  25 +++++++-
- worker/kernel/src/storage.rs  |  88 +++++++++++++++++++++++++++-
- 6 files changed, 398 insertions(+), 10 deletions(-)
+ worker/kernel/src/storage.rs  |  88 +++++++++++++++++++++++++-
+ 6 files changed, 408 insertions(+), 11 deletions(-)
  create mode 100644 worker/kernel/src/arriving.rs
 
 diff --git a/worker/kernel/src/abi.rs b/worker/kernel/src/abi.rs
@@ -244,7 +244,7 @@ index 000000000000..5bc331dc24ef
 +    }
 +}
 diff --git a/worker/kernel/src/control.rs b/worker/kernel/src/control.rs
-index eadada6c4ceb..2e310df85509 100644
+index eadada6c4ceb..62af32881ac5 100644
 --- a/worker/kernel/src/control.rs
 +++ b/worker/kernel/src/control.rs
 @@ -6,10 +6,11 @@ use std::path::Path;
@@ -313,7 +313,32 @@ index eadada6c4ceb..2e310df85509 100644
              abi::LAYER_EXISTS => Err(CreateFailure::LayerExists(LayerExists {
                  layer: own.clone(),
              })),
-@@ -464,6 +491,73 @@ impl Control {
+@@ -285,7 +312,9 @@ impl Control {
+     /// the runs that are all zeros are only named, in the answer, and left
+     /// as they were in `into`. The machine may go on writing meanwhile: ask
+     /// [`Control::written`] for the pages before reading them, and a page it
+-    /// writes during the read is told again next time.
++    /// writes during the read is told again next time. With one of the pages
++    /// late, over a layer that is still coming in, nothing is waited for: the
++    /// answer is an error of the kind `WouldBlock`.
+     pub fn read(
+         &self,
+         region: &RegionName,
+@@ -319,6 +348,13 @@ impl Control {
+                     region: region.clone(),
+                 }));
+             }
++            // Its own answer, since what a machine needs may still come.
++            abi::LAYER_INCOMPLETE => {
++                return Err(io::Error::new(
++                    io::ErrorKind::WouldBlock,
++                    "a page of the region has not come yet",
++                ));
++            }
+             other => return Err(unknown(other)),
+         }
+         zeros.truncate(usize::try_from(argument.count).map_err(|_| io::ErrorKind::InvalidData)?);
+@@ -464,6 +500,73 @@ impl Control {
          })
      }
  
