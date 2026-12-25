@@ -243,13 +243,16 @@ pub fn run(control: &Control, layer: &Arc<Layer>, plan: Plan, first: Option<Inco
     let mut buffer = Buffer::new(PIECE);
     let mut handle = Some(first.unwrap_or_else(|| open(layer)));
     let mut brought = 0;
+    let mut most_away = 0;
     let mut there: Vec<(usize, usize)> = Vec::new();
     loop {
         watch.begin(14, left.last().map_or(0, |piece| piece.0));
         let Some(open_now) = &handle else {
             if plan.declare {
                 let said = must("ARRIVING", control.arriving(layer.name));
-                add(&COUNTS.late_put_away, said.away);
+                // Each page once: only what is more than at any cut before.
+                add(&COUNTS.late_put_away, said.away.saturating_sub(most_away));
+                most_away = most_away.max(said.away);
             }
             let again = open(layer);
             if plan.declare {

@@ -11,7 +11,7 @@ use crate::content::{self, NOTHING, Page, WORDS};
 use crate::dice::Dice;
 use crate::fill::{self, Plan};
 use crate::model::{Chain, Fill, Layer, Region, scattered};
-use crate::module::{Control, Held, LAYER_IN_USE, LAYER_INCOMPLETE, Mapping, REGION_IN_USE, Name, PAGE, Refused, must};
+use crate::module::{Control, Held, LAYER_FAILED, LAYER_IN_USE, LAYER_INCOMPLETE, Mapping, REGION_IN_USE, Name, PAGE, Refused, must};
 use crate::report::{COUNTS, SEED, add, case_begins, count, wrong};
 
 /// What a run of many schedules is asked for.
@@ -78,11 +78,15 @@ impl World<'_> {
     }
 
     /// A machine's memory over these layers, mapped twice: by its vmm and by the storage server.
-    fn region(&self, dice: &mut Dice, under: Vec<Arc<Layer>>) -> Arc<Region> {
+    /// None when one of the layers was given up.
+    fn region(&self, dice: &mut Dice, under: Vec<Arc<Layer>>) -> Option<Arc<Region>> {
         let early = under.iter().any(|layer| !layer.is_whole());
         let (own, memory) = (self.name("own"), self.name("memory"));
         let over: Vec<Name> = under.iter().map(|layer| layer.name).collect();
-        let name = must("making a region", self.control.create(early, self.pages, &over, own));
+        let name = match self.control.create(early, self.pages, &over, own) {
+            Ok(Err(Refused(LAYER_FAILED))) if under.iter().any(|layer| is_failed(layer)) => return None,
+            made => must("making a region", made),
+        };
         must("mapping a region", self.control.map(name, memory, 0));
         // The WRITE call only takes pages for a region whose memory nobody has yet.
         let put = if dice.percent(40) { put(self.control, dice, name, self.pages) } else { Vec::new() };
@@ -91,7 +95,7 @@ impl World<'_> {
         for (page, holds) in put {
             region.put(page, holds);
         }
-        Arc::new(region)
+        Some(Arc::new(region))
     }
 
     fn remove(&self, region: Arc<Region>) {
@@ -155,7 +159,9 @@ fn operate(world: &World<'_>, dice: &mut Dice, times: usize, watch: &crate::repo
                 if under.iter().any(|layer| is_failed(layer)) {
                     continue;
                 }
-                let made = world.region(dice, under);
+                let Some(made) = world.region(dice, under) else {
+                    continue; // given up since
+                };
                 world.regions.write().unwrap_or_else(|_| wrong("a thread panicked")).push(made);
                 count(&COUNTS.forks);
             }
@@ -284,7 +290,7 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
         let long = if dice.percent(15) { dice.between(1, pages) } else { pages };
         let holds = scattered(&mut dice, long, share, next_write());
         let fill = (!is_file).then(|| Fill::of(&holds));
-        layers.push(Arc::new(Layer { name: world.name(if is_file { "file" } else { "layer" }), pages: holds, is_file, fill }));
+        layers.push(Arc::new(Layer { name: world.name(if is_file { "file" } else { "layer" }), pages: holds, is_file, fill, unsure: Vec::new() }));
     }
     let declared: usize = layers.iter().filter_map(|layer| layer.fill.as_ref()).map(|fill| fill.declared).sum();
 
@@ -350,7 +356,7 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     }
 
     for _ in 0..dice.between(1, 3) {
-        let made = world.region(&mut dice, layers.clone());
+        let made = world.region(&mut dice, layers.clone()).unwrap_or_else(|| wrong("a layer is given up before it began"));
         world.regions.write().unwrap_or_else(|_| wrong("a thread panicked")).push(made);
     }
     let hands = dice.between(2, 6);

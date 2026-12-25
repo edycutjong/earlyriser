@@ -1,7 +1,7 @@
 #!/bin/bash
-# On a kernel built with KASAN and lockdep (tools/debug-kernel.sh makes one): shows first that both speak up
-# about a mistake made on purpose, the one for KASAN in the module's Zig, and then that they have nothing to say about
-# the module itself while the checker runs on it. A report of either fails the run.
+# On a kernel built with KASAN and lockdep (tools/debug-kernel.sh makes one): shows that they have
+# nothing to say about the module while the checker runs on it, and then that both do speak up about a mistake made on
+# purpose, the one for KASAN in the module's Zig.
 #
 # usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]
 #        (after tools/source.sh and tools/build-module.sh, on that kernel)

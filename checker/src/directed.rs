@@ -334,6 +334,33 @@ pub fn late_paths(control: &Control, directory: &str) {
     });
     say("two machines and one page", "asked for once, laid once, right for both");
 
+    // A store that waits while its machine is frozen: the frozen layer must not have the page, and the store lands after.
+    let page = next();
+    let frozen = std::thread::scope(|scope| {
+        let store = scope.spawn(|| Hand::new(control, None, 0).store(&plain, &mut Dice::new(1), page));
+        arrival.until_waiting(1, "a store before a freeze");
+        let own = Name::new("late-plain-next");
+        let frozen = plain.freeze(own, || must("a freeze", control.freeze(plain.name, own)));
+        let layers = [under[0].clone(), under[1].clone(), Arc::new(Layer::without_pages(frozen.name, PAGES))];
+        let has = |when: &str| {
+            let runs = must("HOLDS", control.holds(frozen.name));
+            if runs.iter().any(|run| (run.from..run.from + run.size).contains(&((page * PAGE) as u64))) {
+                wrong(&format!("{when}, the frozen layer has a page that was only going to be written"));
+            }
+        };
+        has("before the page came");
+        arrival.page(page);
+        assert!(store.join().unwrap_or_else(|_| wrong("a writer panicked")));
+        has("after the store");
+        // The fork reads the bytes that came, and not the store's: the plain copy says so for this machine alone.
+        let fork = machine(control, "late-fork", &layers, PAGES, 1);
+        hand.load(&fork, &mut Dice::new(2), page);
+        hand.load(&plain, &mut Dice::new(2), page);
+        gone(control, vec![fork], &[]);
+        frozen.name
+    });
+    say("a store of a machine that is frozen meanwhile", "lands in the new layer; a fork has the bytes from before");
+
     // A machine that is frozen and forked while it waits: neither waits for the page.
     let page = next();
     waits(&arrival, page, "a load of a machine that is frozen meanwhile", |_| {
@@ -391,7 +418,64 @@ pub fn late_paths(control: &Control, directory: &str) {
         wrong(&format!("USED says {used:?}"));
     }
     drop(hand);
-    region_own_layers(control, vec![region, plain], &under, &[Name::new("late-one-own")]);
+    region_own_layers(control, vec![region, plain], &under, &[Name::new("late-one-own"), frozen]);
+    beside_put_away(control, directory);
+}
+
+/// Pages of the arriving layer that were put away are brought back while their neighbours are late: what is mapped
+/// around a page, what makes room, and the look itself meet both kinds at once.
+fn beside_put_away(control: &Control, directory: &str) {
+    let below = whole(control, "beside-below", PAGES);
+    let arrival = Arrival::new(control, "beside-arriving");
+    let under = [below, arrival.layer.clone()];
+    let region = machine(control, "beside-one", &under, PAGES, 1);
+    // Of every sixteen pages the first eight come now, and the others only when somebody waits for them.
+    let (early, late): (Vec<usize>, Vec<usize>) = (0..PAGES).step_by(2).partition(|page| page % 16 < 8);
+    for page in &early {
+        arrival.page(*page);
+    }
+    let holds: Vec<usize> = must("HOLDS", control.holds(arrival.layer.name))
+        .iter()
+        .flat_map(|run| run.from as usize / PAGE..(run.from + run.size) as usize / PAGE)
+        .collect();
+    if holds != early {
+        wrong(&format!("HOLDS of a layer that is arriving says {holds:?}"));
+    }
+    arrival.close();
+    let away = format!("{directory}/away");
+    must("ordering put-away", control.put_away(Some((&away, (64 * PAGE) as u64))));
+    let began = Instant::now();
+    while arrival.said().away < early.len() as u64 / 2 {
+        if began.elapsed() > Duration::from_secs(10) {
+            wrong(&format!("only {} pages of the arriving layer were put away", arrival.said().away));
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let before = arrival.said();
+    let mut hand = Hand::new(control, None, 0);
+    for page in (0..PAGES).filter(|page| page % 2 == 1 || page % 16 < 8) {
+        hand.load(&region, &mut Dice::new(page as u64), page);
+    }
+    if arrival.said().waits != before.waits {
+        wrong("somebody waited for a page that was only put away");
+    }
+    arrival.open();
+    for page in late.iter().step_by(16) {
+        waits(&arrival, *page, "a late page beside pages put away", |hand| {
+            if page % 32 == 8 {
+                assert!(hand.store(&region, &mut Dice::new(3), *page));
+            }
+            hand.load(&region, &mut Dice::new(3), *page);
+        });
+    }
+    crate::schedule::put_away_off(control);
+    arrival.rest();
+    for page in 0..PAGES {
+        hand.load(&region, &mut Dice::new(page as u64), page);
+    }
+    say("pages put away beside late ones", &format!("{} put away, brought back without a wait, the late ones waited for", before.away));
+    drop(hand);
+    gone(control, vec![region], &under);
 }
 
 /// What can't be done with a layer before all of it is here.
@@ -575,11 +659,30 @@ fn killed_filler(control: &Control) {
     for page in (0..64).step_by(2) {
         it.arrival.page(page);
     }
+    // The handle is another process's alone, which then is killed.
+    // SAFETY: the child does nothing but sleep.
+    let filler = unsafe { libc::fork() };
+    if filler == 0 {
+        // SAFETY: as above.
+        unsafe {
+            libc::sleep(600);
+            libc::_exit(0)
+        }
+    }
     it.arrival.close();
+    match Incoming::open(it.arrival.layer.name) {
+        Err(error) if error.raw_os_error() == Some(libc::EBUSY) => {}
+        _ => wrong("a second handle to hand a layer in was given out"),
+    }
     std::thread::scope(|scope| {
         let region = &it.region;
         let reader = scope.spawn(move || Hand::new(control, None, 0).load(region, &mut Dice::new(1), 300));
         it.arrival.until_waiting(1, "a load without a filler");
+        // SAFETY: the child made above.
+        unsafe {
+            libc::kill(filler, libc::SIGKILL);
+            libc::waitpid(filler, std::ptr::null_mut(), 0);
+        }
         for page in 0..64 {
             hand.load(&it.region, &mut Dice::new(1), page);
         }
@@ -819,7 +922,7 @@ fn refused_for_room(control: &Control, directory: &str) {
                 left.arrival.close();
             });
             let after = took - (closed - began);
-            within("a wait after a refusal, with nobody back", after, 89_500, 92_500);
+            within("a wait after a refusal, with nobody back", after, 89_900, 92_000);
             say("a wait after a refusal, with nobody back", &format!("an error {:.1} s after it", after.as_secs_f64()));
         });
         scope.spawn(|| {

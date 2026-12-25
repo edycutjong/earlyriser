@@ -2,10 +2,10 @@ A mistake, made on purpose, for a kernel with lockdep: opening a handle takes
 one lock and then the other, closing it takes them the other way round.
 
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
-index 2d5526b..71ced0c 100644
+index ae7fca4..740374f 100644
 --- a/worker/kernel/c/late.c
 +++ b/worker/kernel/c/late.c
-@@ -113,11 +113,15 @@ static u64 virtax_late_without(struct virtax_late *late)
+@@ -125,11 +125,15 @@ static void virtax_late_clock(struct virtax_late *late)
  }
  
  /* A handle was opened. It stops the clock but doesn't set it back: only a page that comes does. */
@@ -18,16 +18,17 @@ index 2d5526b..71ced0c 100644
  	spin_lock(&late->lock);
 +	spin_lock(&virtax_late_other);
 +	spin_unlock(&virtax_late_other);
- 	late->without = virtax_late_without(late);
- 	late->closed_at = 0;
+ 	late->open = true;
+ 	virtax_late_clock(late);
  	late->filler++;
-@@ -128,9 +132,11 @@ void virtax_late_closed(void *of)
+@@ -140,10 +144,12 @@ void virtax_late_closed(void *of)
  {
  	struct virtax_late *late = of;
  
 +	spin_lock(&virtax_late_other);
  	spin_lock(&late->lock);
- 	late->closed_at = virtax_late_now();
+ 	late->open = false;
+ 	virtax_late_clock(late);
  	spin_unlock(&late->lock);
 +	spin_unlock(&virtax_late_other);
  }

@@ -28,7 +28,7 @@ const WHOLE: Plan = Plan {
 
 /// A layer the module knows, and will have the pages of.
 pub fn received(control: &Control, name: &str, pages: Vec<Option<Page>>) -> Arc<Layer> {
-    let layer = Layer { name: Name::new(name), fill: Some(Fill::of(&pages)), pages, is_file: false };
+    let layer = Layer { name: Name::new(name), fill: Some(Fill::of(&pages)), pages, is_file: false, unsure: Vec::new() };
     must("receiving a layer", control.receive(layer.name, layer.pages.len()));
     Arc::new(layer)
 }
@@ -83,14 +83,16 @@ pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads
     const THREADS: usize = 4;
     const SPREAD_NS: usize = 150_000;
     let below = whole(control, "shared-below", PAGES);
-    let (above, handle) = if early {
+    let above = if early {
         let layer = received(control, "shared-above", vec![Some(Page::of(next_write())); PAGES]);
         let handle = fill::open(&layer);
         fill::declare(&handle, &layer);
         lay_all(&handle, &layer, 0, PAGES - 1);
-        (layer, Some(handle))
+        // Its pages are put away only while no handle is open.
+        drop(handle);
+        layer
     } else {
-        (whole(control, "shared-above", PAGES), None)
+        whole(control, "shared-above", PAGES)
     };
     let last = above.clone();
     let layers = [below, above];
@@ -142,13 +144,18 @@ pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads
         COUNTS.pages_compared.load(Ordering::Relaxed)
     );
     println!("checker: shared: {:?}", control.held());
-    if let Some(handle) = handle {
+    if early {
+        let came = must("asking how the upper layer came", control.arriving(last.name));
+        if came.away == 0 || came.arrived != PAGES as u64 - 1 {
+            wrong(&format!("the layer still coming in has {} pages, {} of them put away: nothing was tried", came.arrived, came.away));
+        }
+        println!("checker: shared: of the layer still coming in, {} of {} pages arrived, {} put away", came.arrived, came.declared, came.away);
+        let handle = fill::open(&last);
+        fill::declare(&handle, &last);
         lay_all(&handle, &last, PAGES - 1, 1);
         handle.finish().unwrap_or_else(|error| wrong(&format!("the finish of the upper layer: {error}")));
         last.fill.as_ref().expect("a layer that is handed in").finished.store(true, Ordering::Release);
         Hand::new(control, None, 0).load(&machines[0], &mut Dice::new(seed), PAGES - 1);
-        let came = must("asking how the upper layer came", control.arriving(last.name));
-        println!("checker: shared: of the layer that was coming in, {} of {} pages arrived", came.arrived, came.declared);
     }
     drop(last);
     gone(control, machines, &layers);

@@ -212,7 +212,7 @@ impl<'a> Hand<'a> {
         if read == PAGE as isize {
             self.compare(region, look, "a look from outside");
             count(&COUNTS.outside);
-        } else if Region::was_late(&[look]) {
+        } else if region.was_late(&[look]) {
             count(&COUNTS.outside_refused);
         } else {
             wrong(&format!("a look from outside at page {page}, which was there, ended with {}", error()));
@@ -246,7 +246,7 @@ impl<'a> Hand<'a> {
                 }
                 count(&COUNTS.read_calls);
             }
-            Ok(Err(refused)) if refused.0 == LAYER_INCOMPLETE && Region::was_late(&looks) => {
+            Ok(Err(refused)) if refused.0 == LAYER_INCOMPLETE && region.was_late(&looks) => {
                 count(&COUNTS.read_calls_refused);
             }
             other => wrong(&format!("READ of {pages} pages at {page}, all there, gave {other:?}")),

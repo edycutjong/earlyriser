@@ -46,11 +46,21 @@ pub struct Layer {
     pub pages: Vec<Option<Page>>,
     pub is_file: bool,
     pub fill: Option<Fill>,
+    /// Pages that were being written when the layer was frozen: it has them or not.
+    pub unsure: Vec<bool>,
 }
 
 impl Layer {
     fn page(&self, page: usize) -> Option<Page> {
         self.pages.get(page).copied().flatten()
+    }
+
+    pub fn without_pages(name: Name, pages: usize) -> Self {
+        Self { name, pages: vec![None; pages], is_file: false, fill: None, unsure: Vec::new() }
+    }
+
+    fn is_unsure(&self, page: usize) -> bool {
+        self.unsure.get(page).copied().unwrap_or(false)
     }
 
     /// Whether a look for the page may meet LATE in this layer.
@@ -76,6 +86,20 @@ impl Chain {
     pub fn below(&self, page: usize) -> Page {
         self.under.iter().rev().find_map(|layer| layer.page(page)).unwrap_or(Page::NOTHING)
     }
+
+    /// Asks the layer in which a look for the page ends, or each in which it may. What an older one lacks is no excuse
+    /// where a newer one has the page.
+    fn ends_where(&self, page: usize, is: impl Fn(&Layer) -> bool) -> bool {
+        for layer in self.under.iter().rev().filter(|layer| layer.page(page).is_some()) {
+            if is(layer) {
+                return true;
+            }
+            if !layer.is_unsure(page) {
+                return false;
+            }
+        }
+        false
+    }
 }
 
 struct State {
@@ -85,6 +109,16 @@ struct State {
     done: usize,
     own: Option<Page>,
     coming: Option<Page>,
+    /// The machine's own page is being given back, and it may be gone already.
+    going: bool,
+    /// How often one was given back over a late page.
+    late_again: usize,
+}
+
+impl State {
+    fn has_own(&self) -> bool {
+        self.own.is_some() && !self.going
+    }
 }
 
 struct Cell {
@@ -106,6 +140,7 @@ pub struct Look {
     page: usize,
     since: usize,
     late: bool,
+    late_again: usize,
 }
 
 /// A write that has begun.
@@ -124,7 +159,14 @@ impl Region {
     pub fn new(name: Name, memory: Name, maps: Vec<Mapping>, chain: Chain, pages: usize) -> Self {
         let cells = (0..pages)
             .map(|page| Cell {
-                state: Mutex::new(State { was: vec![chain.below(page)], done: 0, own: None, coming: None }),
+                state: Mutex::new(State {
+                    was: vec![chain.below(page)],
+                    done: 0,
+                    own: None,
+                    coming: None,
+                    going: false,
+                    late_again: 0,
+                }),
                 writer: Mutex::new(()),
             })
             .collect();
@@ -146,20 +188,21 @@ impl Region {
         self.chain.read().unwrap_or_else(|_| wrong("a thread of the checker panicked"))
     }
 
-    /// Whether the page may be late in any layer, seen from now on.
-    pub fn may_be_late(&self, page: usize) -> bool {
-        self.chain().under.iter().any(|layer| layer.may_be_late(page))
-    }
-
+    /// Whether the machine may meet a page here that will never come.
     pub fn may_fail(&self, page: usize) -> bool {
-        self.chain().under.iter().any(|layer| layer.may_fail(page))
+        let chain = self.chain();
+        !locked(&self.cells[page].state).has_own() && chain.ends_where(page, |layer| layer.may_fail(page))
     }
 
     pub fn look(&self, page: usize) -> Look {
-        let late = self.may_be_late(page);
-        let since = locked(&self.cells[page].state).done;
+        let chain = self.chain();
+        let state = locked(&self.cells[page].state);
+        let late = !state.has_own() && chain.ends_where(page, |layer| layer.may_be_late(page));
+        let look = Look { page, since: state.done, late, late_again: state.late_again };
+        drop(state);
+        drop(chain);
         fence(Ordering::SeqCst);
-        Look { page, since, late }
+        look
     }
 
     /// Compares what was read since the look with what the page may have held meanwhile.
@@ -208,9 +251,10 @@ impl Region {
         count(&COUNTS.failed_faults);
     }
 
-    /// A look that doesn't wait was refused; right only where a page was still missing when it began.
-    pub fn was_late(looks: &[Look]) -> bool {
-        looks.iter().any(|look| look.late)
+    /// A look that doesn't wait was refused; right only where a page was still missing when it began, or was given back
+    /// over a missing one since.
+    pub fn was_late(&self, looks: &[Look]) -> bool {
+        looks.iter().any(|look| look.late || locked(&self.cells[look.page].state).late_again != look.late_again)
     }
 
     /// Begins a write to some parts of a page, unless somebody else is at it.
@@ -233,12 +277,17 @@ impl Region {
         };
         let chain = self.chain();
         let below = chain.below(page);
-        locked(&self.cells[page].state).was.push(below);
-        release();
         let mut state = locked(&self.cells[page].state);
-        if state.own.is_some() && chain.under.iter().any(|layer| layer.may_be_late(page)) {
+        state.was.push(below);
+        if state.own.is_some() && chain.ends_where(page, |layer| layer.may_be_late(page)) {
+            state.late_again += 1;
             count(&COUNTS.late_again);
         }
+        state.going = true;
+        drop(state);
+        release();
+        let mut state = locked(&self.cells[page].state);
+        state.going = false;
         state.own = None;
         state.done = state.was.len() - 1;
         true
@@ -248,6 +297,7 @@ impl Region {
     pub fn freeze(&self, own: Name, freeze: impl FnOnce()) -> Arc<Layer> {
         let mut chain = self.chain.write().unwrap_or_else(|_| wrong("a thread of the checker panicked"));
         freeze();
+        let mut unsure = vec![false; self.pages()];
         let pages = (0..self.pages())
             .map(|page| {
                 let mut state = locked(&self.cells[page].state);
@@ -255,11 +305,14 @@ impl Region {
                 match state.coming {
                     None => had,
                     // Written while it is frozen: the frozen page has it or not, word by word.
-                    Some(coming) => Some(had.unwrap_or_else(|| chain.below(page)).or(coming)),
+                    Some(coming) => {
+                        unsure[page] = had.is_none();
+                        Some(had.unwrap_or_else(|| chain.below(page)).or(coming))
+                    }
                 }
             })
             .collect();
-        let layer = Arc::new(Layer { name: chain.own, pages, is_file: false, fill: None });
+        let layer = Arc::new(Layer { name: chain.own, pages, is_file: false, fill: None, unsure });
         chain.under.push(layer.clone());
         chain.own = own;
         layer
@@ -273,8 +326,10 @@ impl Region {
         if !merge(&names) {
             return None;
         }
-        let pages = (0..self.pages()).map(|page| merged.iter().rev().find_map(|layer| layer.page(page))).collect();
-        let layer = Arc::new(Layer { name, pages, is_file: false, fill: None });
+        let newest = |page: usize| merged.iter().rev().find(move |layer| layer.page(page).is_some());
+        let pages = (0..self.pages()).map(|page| newest(page).and_then(|layer| layer.page(page))).collect();
+        let unsure = (0..self.pages()).map(|page| newest(page).is_some_and(|layer| layer.is_unsure(page))).collect();
+        let layer = Arc::new(Layer { name, pages, is_file: false, fill: None, unsure });
         chain.under.splice(at..at + count, [layer.clone()]);
         Some(layer)
     }
