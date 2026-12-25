@@ -185,7 +185,7 @@ index d5615635fc32..8df9a78673c4 100644
  struct page *virtax_store_bring(struct xarray *store, u64 index, u64 slot, struct page *page, bool *brought);
  struct page *virtax_store_take(struct xarray *store, u64 index);
 diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
-index b2bddc3974d1..742598e8fd44 100644
+index 9a55c3a4be4c..7e6e8c236432 100644
 --- a/worker/kernel/zig/Layer.zig
 +++ b/worker/kernel/zig/Layer.zig
 @@ -22,6 +22,10 @@ touched: [*]u64,

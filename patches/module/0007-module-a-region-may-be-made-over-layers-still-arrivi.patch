@@ -15,19 +15,19 @@ waits, as it is removed, until every such wait has left its code.
 
 A region made by CREATE is served as before: one flag is looked at.
 ---
- worker/kernel/c/late.c        | 60 +++++++++++++++++++++
- worker/kernel/c/virtax.h      |  3 ++
+ worker/kernel/c/late.c        | 54 +++++++++++++++++++
+ worker/kernel/c/virtax.h      |  2 +
  worker/kernel/zig/Chain.zig   | 30 +++++++++++
  worker/kernel/zig/Region.zig  |  3 +-
  worker/kernel/zig/abi.zig     |  3 ++
  worker/kernel/zig/control.zig | 21 ++++++--
  worker/kernel/zig/fault.zig   | 98 ++++++++++++++++++++++++++++++++---
- worker/kernel/zig/kernel.zig  | 17 ++++++
+ worker/kernel/zig/kernel.zig  | 15 ++++++
  worker/kernel/zig/merge.zig   |  1 +
- 9 files changed, 222 insertions(+), 14 deletions(-)
+ 9 files changed, 213 insertions(+), 14 deletions(-)
 
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
-index 9de22224f931..d45417dbe16c 100644
+index 0ea483d26f2c..5c4876a37764 100644
 --- a/worker/kernel/c/late.c
 +++ b/worker/kernel/c/late.c
 @@ -39,6 +39,8 @@ struct virtax_late {
@@ -39,8 +39,8 @@ index 9de22224f931..d45417dbe16c 100644
  	/* When the last page came, and when one was last refused for room or memory (ms, 0: never). */
  	u64 page_at;
  	u64 refused_at;
-@@ -243,6 +245,64 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
- 	spin_unlock(&late->lock);
+@@ -265,6 +267,58 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+ 		virtax_layer_given_up(layer);
  }
  
 +/*
@@ -95,26 +95,19 @@ index 9de22224f931..d45417dbe16c 100644
 +		     current->comm);
 +}
 +
-+/* A page that was mapped is late: it can't be, since a page that is here stays here. */
-+void virtax_late_under_a_mapping(void)
-+{
-+	WARN_ONCE(1, "virtax_host: a page that is mapped is late\n");
-+}
-+
  /* Whether somebody waits whom the handle that asks was not told of. */
  static bool virtax_late_untold(struct virtax_late *late)
  {
 diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
-index cb5e38d41e6c..80ca4e7614d6 100644
+index cb5e38d41e6c..9d1055d8cbb0 100644
 --- a/worker/kernel/c/virtax.h
 +++ b/worker/kernel/c/virtax.h
-@@ -55,6 +55,9 @@ void virtax_late_laid(void *of, u64 first, u64 count);
+@@ -55,6 +55,8 @@ void virtax_late_laid(void *of, u64 first, u64 count);
  void virtax_late_wake(void *of);
  void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most);
  int virtax_late_wanted(void *of, struct virtax_wanted *wanted);
 +u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most);
 +void virtax_late_turned_away(void *of);
-+void virtax_late_under_a_mapping(void);
  void virtax_late_enter(void);
  void virtax_late_leave(void);
  void virtax_late_stop(void);
@@ -258,7 +251,7 @@ index d0d43a6a6e08..d35106fffc02 100644
          abi.control.map => mapRegion(@ptrCast(@alignCast(argument))),
          abi.control.freeze => freezeRegion(@ptrCast(@alignCast(argument))),
 diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
-index 92a9598066ce..59457a28ae5e 100644
+index 92a9598066ce..ae69e46cdfd3 100644
 --- a/worker/kernel/zig/fault.zig
 +++ b/worker/kernel/zig/fault.zig
 @@ -88,11 +88,79 @@ fn around(memory: *Memory, region: *Region, offset: u64, index: u64, fault: *ker
@@ -289,8 +282,8 @@ index 92a9598066ce..59457a28ae5e 100644
 +    const layer = found.layer;
 +    const declared = layer.known() orelse return .{ .answer = -E.IO };
 +    if (current != null) {
-+        // page_mkwrite: as for room below, the access faults again through ->fault.
-+        kernel.late.underMapping();
++        // page_mkwrite, for a page of the machine's own that was given back
++        // meanwhile: as for room below, the access faults again through ->fault.
 +        region.zap(index, 1);
 +        return .{ .answer = @intCast(kernel.fault.nopage()) };
 +    }
@@ -380,10 +373,10 @@ index 92a9598066ce..59457a28ae5e 100644
 +    }
  }
 diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
-index 4570398d0263..cf5e3399e84f 100644
+index 4570398d0263..1a29e8f3fff2 100644
 --- a/worker/kernel/zig/kernel.zig
 +++ b/worker/kernel/zig/kernel.zig
-@@ -230,6 +230,12 @@ pub const late = struct {
+@@ -230,6 +230,11 @@ pub const late = struct {
      extern fn virtax_late_over(of: *Late) bool;
      extern fn virtax_late_laid(of: *Late, first: u64, count: u64) void;
      extern fn virtax_late_wake(of: *Late) void;
@@ -392,11 +385,10 @@ index 4570398d0263..cf5e3399e84f 100644
 +    extern fn virtax_late_leave() void;
 +    extern fn virtax_late_caller(fault: *VmFault, state: *u32, most: *u64) u32;
 +    extern fn virtax_late_turned_away(of: *Late) void;
-+    extern fn virtax_late_under_a_mapping() void;
      extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
      pub const new = virtax_late_new;
      pub const free = virtax_late_free;
-@@ -240,6 +246,17 @@ pub const late = struct {
+@@ -240,6 +245,16 @@ pub const late = struct {
      pub const laid = virtax_late_laid;
      pub const wake = virtax_late_wake;
      pub const wanted = virtax_late_wanted;
@@ -404,7 +396,6 @@ index 4570398d0263..cf5e3399e84f 100644
 +    pub const enter = virtax_late_enter;
 +    pub const leave = virtax_late_leave;
 +    pub const turnedAway = virtax_late_turned_away;
-+    pub const underMapping = virtax_late_under_a_mapping;
 +
 +    /// What a caller that needs a late page can do (virtax_late_caller).
 +    pub const Caller = enum(u32) { waits = 0, comes_back = 1, looks_in = 2, holds_on = 3 };
@@ -415,7 +406,7 @@ index 4570398d0263..cf5e3399e84f 100644
  
  /// The module's test hooks (VIRTAX_MODULE_TEST_HOOKS): each answers as a
 diff --git a/worker/kernel/zig/merge.zig b/worker/kernel/zig/merge.zig
-index 46437a9b9101..faea154c003b 100644
+index 096d782abedf..c1b0fb9806ec 100644
 --- a/worker/kernel/zig/merge.zig
 +++ b/worker/kernel/zig/merge.zig
 @@ -36,6 +36,7 @@ pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Layer.Error

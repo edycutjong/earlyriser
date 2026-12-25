@@ -16,13 +16,13 @@ a merge finds its pages the same way.
 ---
  worker/kernel/c/store.c       | 14 ++++++++++++++
  worker/kernel/c/virtax.h      |  1 +
- worker/kernel/zig/Layer.zig   | 19 +++++++++++++++----
+ worker/kernel/zig/Layer.zig   | 33 +++++++++++++++++++++++++--------
  worker/kernel/zig/fault.zig   | 22 +++++++++++++++-------
  worker/kernel/zig/kernel.zig  | 15 +++++++++++++++
  worker/kernel/zig/merge.zig   |  9 +++------
  worker/kernel/zig/read.zig    | 22 ++++++++++++----------
  worker/kernel/zig/storage.zig |  8 +++++---
- 8 files changed, 80 insertions(+), 30 deletions(-)
+ 8 files changed, 90 insertions(+), 34 deletions(-)
 
 diff --git a/worker/kernel/c/store.c b/worker/kernel/c/store.c
 index a4023942b18e..13516f161904 100644
@@ -62,16 +62,35 @@ index 60da3e6147c7..2d9c92cc0274 100644
  struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed);
  int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
 diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
-index 86b90d536a2c..4742c254cfb4 100644
+index 86b90d536a2c..e1ed035bbe8a 100644
 --- a/worker/kernel/zig/Layer.zig
 +++ b/worker/kernel/zig/Layer.zig
-@@ -173,11 +173,22 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+@@ -164,20 +164,37 @@ pub fn keep(layer: *Layer, index: u64, page: *kernel.Page) Error!?*kernel.Page {
+     return found;
+ }
+ 
+-pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+-    const found = switch (layer.origin) {
+-        .file => try layer.fromFile(index),
+-        .received, .kept => try layer.fromStore(index),
++/// As [`lookup`], for whoever isn't a machine: the page counts as no more used
++/// than before.
++pub fn fetch(layer: *Layer, index: u64) Error!?*kernel.Page {
++    return switch (layer.origin) {
++        .file => layer.fromFile(index),
++        .received, .kept => layer.fromStore(index),
+     };
++}
++
++pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
++    const found = try layer.fetch(index);
+     if (found != null) layer.touch(index);
      return found;
  }
  
 +/// How often a page put away is looked for again when it was not in its slot
 +/// any more. The evictor holds the bucket of every region over the layer, so
-+/// once is enough; more often than this is a mistake of ours, and is told.
++/// once is enough; more often than this is a mistake of ours, and an error.
 +const most_looks = 100;
 +
  fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
@@ -166,7 +185,7 @@ index 804ddcdf6b12..0b7533da134e 100644
      extern fn virtax_store_restore(of: *Store, index: u64, slot: u64, page: *Page) bool;
      pub const restore = virtax_store_restore;
 diff --git a/worker/kernel/zig/merge.zig b/worker/kernel/zig/merge.zig
-index 213d9bc57379..46437a9b9101 100644
+index 213d9bc57379..096d782abedf 100644
 --- a/worker/kernel/zig/merge.zig
 +++ b/worker/kernel/zig/merge.zig
 @@ -2,7 +2,6 @@ const std = @import("std");
@@ -186,9 +205,9 @@ index 213d9bc57379..46437a9b9101 100644
 -            if (slot == 0) continue;
 -            break :brought (try Away.bring(from, index, slot - 1)) orelse continue;
 -        };
-+        // `lookup` rather than a look of its own, so that a page brought back
-+        // meanwhile is never left out of the merged layer.
-+        const page = (try from.lookup(index)) orelse continue;
++        // Not a look of its own, so that a page brought back meanwhile is never
++        // left out of the merged layer.
++        const page = (try from.fetch(index)) orelse continue;
          kernel.page.get(page);
          _ = (try into.keep(index, page)) orelse return error.OutOfMemory;
      }

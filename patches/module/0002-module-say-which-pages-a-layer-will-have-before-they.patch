@@ -263,7 +263,7 @@ index 000000000000..52b8be6d5586
 +    return false;
 +}
 diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
-index 4742c254cfb4..b2bddc3974d1 100644
+index e1ed035bbe8a..9a55c3a4be4c 100644
 --- a/worker/kernel/zig/Layer.zig
 +++ b/worker/kernel/zig/Layer.zig
 @@ -2,6 +2,7 @@ const abi = @import("abi.zig");

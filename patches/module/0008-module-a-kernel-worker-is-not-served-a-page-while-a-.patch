@@ -12,15 +12,16 @@ own meanwhile, which stays 0.
 ---
  worker/kernel/c/late.c       | 30 ++++++++++++++++++++++++++++++
  worker/kernel/c/virtax.h     |  1 +
+ worker/kernel/zig/Chain.zig  | 11 +++++++----
  worker/kernel/zig/fault.zig  | 28 +++++++++++++++++++++-------
  worker/kernel/zig/kernel.zig |  4 +++-
- 4 files changed, 55 insertions(+), 8 deletions(-)
+ 5 files changed, 62 insertions(+), 12 deletions(-)
 
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
-index d45417dbe16c..25de22b86f5f 100644
+index 5c4876a37764..077b400b7121 100644
 --- a/worker/kernel/c/late.c
 +++ b/worker/kernel/c/late.c
-@@ -260,6 +260,10 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+@@ -282,6 +282,10 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
   * 1 comes back later: KVM's first try, which may drop nothing.
   * 2 looks in from another process (/proc/pid/mem, a debugger): it must not
   *   hold up the machine it looks at, so it gets an error.
@@ -31,7 +32,7 @@ index d45417dbe16c..25de22b86f5f 100644
   * 3 can't let go of the memory lock. Were it to wait, the next to want that
   *   lock for writing would wait behind it, and every fault behind that one: an
   *   error as well, counted and told, since a machine's own programs have no
-@@ -271,6 +275,12 @@ u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most)
+@@ -293,6 +297,12 @@ u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most)
  
  	*state = TASK_KILLABLE;
  	*most = 0;
@@ -44,7 +45,7 @@ index d45417dbe16c..25de22b86f5f 100644
  	if (flags & FAULT_FLAG_REMOTE)
  		return 2;
  	if (!(flags & FAULT_FLAG_ALLOW_RETRY))
-@@ -297,6 +307,26 @@ void virtax_late_turned_away(void *of)
+@@ -319,6 +329,26 @@ void virtax_late_turned_away(void *of)
  		     current->comm);
  }
  
@@ -68,11 +69,11 @@ index d45417dbe16c..25de22b86f5f 100644
 +		atomic64_inc(&virtax_late_copies);
 +}
 +
- /* A page that was mapped is late: it can't be, since a page that is here stays here. */
- void virtax_late_under_a_mapping(void)
+ /* Whether somebody waits whom the handle that asks was not told of. */
+ static bool virtax_late_untold(struct virtax_late *late)
  {
 diff --git a/worker/kernel/c/virtax.h b/worker/kernel/c/virtax.h
-index 80ca4e7614d6..8f4d6db1cb67 100644
+index 9d1055d8cbb0..71c084d08870 100644
 --- a/worker/kernel/c/virtax.h
 +++ b/worker/kernel/c/virtax.h
 @@ -57,6 +57,7 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most);
@@ -80,18 +81,52 @@ index 80ca4e7614d6..8f4d6db1cb67 100644
  u32 virtax_late_caller(struct vm_fault *vmf, u32 *state, u64 *most);
  void virtax_late_turned_away(void *of);
 +void virtax_late_copied(void);
- void virtax_late_under_a_mapping(void);
  void virtax_late_enter(void);
  void virtax_late_leave(void);
+ void virtax_late_stop(void);
+diff --git a/worker/kernel/zig/Chain.zig b/worker/kernel/zig/Chain.zig
+index 3ad90e4293e3..22dca739b45a 100644
+--- a/worker/kernel/zig/Chain.zig
++++ b/worker/kernel/zig/Chain.zig
+@@ -50,16 +50,18 @@ pub fn find(chain: *const Chain, index: u64) ?Found {
+     return null;
+ }
+ 
+-pub const Owned = struct { page: *kernel.Page, displaced: ?*kernel.Page };
++/// `is_copy`: made now, from the layers below or, with nothing there, from
++/// zeros; and not a page of zeros that was the machine's own already.
++pub const Owned = struct { page: *kernel.Page, displaced: ?*kernel.Page, is_copy: bool };
+ 
+ pub fn owned(chain: *const Chain, index: u64) Layer.Error!Owned {
+     const top_layer = chain.top();
+     if (try top_layer.lookup(index)) |page| {
+-        if (page != kernel.page.zero()) return .{ .page = page, .displaced = null };
++        if (page != kernel.page.zero()) return .{ .page = page, .displaced = null, .is_copy = false };
+         const fresh = kernel.page.new() orelse return error.OutOfMemory;
+         const found = kernel.store.unzero(top_layer.store, index, fresh);
+         if (found != fresh) kernel.page.put(fresh);
+-        return .{ .page = found orelse return error.OutOfMemory, .displaced = page };
++        return .{ .page = found orelse return error.OutOfMemory, .displaced = page, .is_copy = false };
+     }
+     const page = kernel.page.new() orelse return error.OutOfMemory;
+     const from = chain.below(index, chain.depth - 1) catch |failure| {
+@@ -68,5 +70,6 @@ pub fn owned(chain: *const Chain, index: u64) Layer.Error!Owned {
+     };
+     if (from) |original| kernel.page.copy(page, original);
+     const found = (try top_layer.keep(index, page)) orelse return error.OutOfMemory;
+-    return .{ .page = found, .displaced = if (found == page) from orelse kernel.page.zero() else null };
++    const is_copy = found == page;
++    return .{ .page = found, .displaced = if (is_copy) from orelse kernel.page.zero() else null, .is_copy = is_copy };
+ }
 diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
-index 59457a28ae5e..2d38c9a7080b 100644
+index ae69e46cdfd3..80acdd39a1e9 100644
 --- a/worker/kernel/zig/fault.zig
 +++ b/worker/kernel/zig/fault.zig
 @@ -14,6 +14,7 @@ fn served(region: *Region, index: u64, fault: *kernel.VmFault, write: bool, curr
          return kernel.page.insert(fault, page, false);
      }
      const own = try chain.owned(index);
-+    if (own.displaced != null and @atomicLoad(bool, &chain.early, .monotonic) and chain.isArriving()) kernel.late.copied();
++    if (own.is_copy and @atomicLoad(bool, &chain.early, .monotonic) and chain.isArriving()) kernel.late.copied();
      region.markWritten(index);
      const stale = if (current) |mapped|
          mapped != own.page
@@ -147,7 +182,7 @@ index 59457a28ae5e..2d38c9a7080b 100644
              return .{ .answer = -E.IO };
          },
 diff --git a/worker/kernel/zig/kernel.zig b/worker/kernel/zig/kernel.zig
-index cf5e3399e84f..fc7d69f3d88c 100644
+index 1a29e8f3fff2..f4a33d72f131 100644
 --- a/worker/kernel/zig/kernel.zig
 +++ b/worker/kernel/zig/kernel.zig
 @@ -235,6 +235,7 @@ pub const late = struct {
@@ -155,15 +190,14 @@ index cf5e3399e84f..fc7d69f3d88c 100644
      extern fn virtax_late_caller(fault: *VmFault, state: *u32, most: *u64) u32;
      extern fn virtax_late_turned_away(of: *Late) void;
 +    extern fn virtax_late_copied() void;
-     extern fn virtax_late_under_a_mapping() void;
      extern fn virtax_late_wanted(of: *Late, wanted: *anyopaque) c_int;
      pub const new = virtax_late_new;
-@@ -250,10 +251,11 @@ pub const late = struct {
+     pub const free = virtax_late_free;
+@@ -249,9 +250,10 @@ pub const late = struct {
      pub const enter = virtax_late_enter;
      pub const leave = virtax_late_leave;
      pub const turnedAway = virtax_late_turned_away;
 +    pub const copied = virtax_late_copied;
-     pub const underMapping = virtax_late_under_a_mapping;
  
      /// What a caller that needs a late page can do (virtax_late_caller).
 -    pub const Caller = enum(u32) { waits = 0, comes_back = 1, looks_in = 2, holds_on = 3 };

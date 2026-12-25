@@ -14,8 +14,8 @@ page came.
 Nothing waits yet: no region can be made over a layer that is not whole.
 ---
  worker/kernel/Kbuild           |   2 +-
- worker/kernel/c/abi.h          |  22 +++
- worker/kernel/c/late.c         | 345 +++++++++++++++++++++++++++++++++
+ worker/kernel/c/abi.h          |  22 ++
+ worker/kernel/c/late.c         | 367 +++++++++++++++++++++++++++++++++
  worker/kernel/c/main.c         |   1 +
  worker/kernel/c/storage.c      |  21 ++
  worker/kernel/c/virtax.h       |  20 ++
@@ -24,7 +24,7 @@ Nothing waits yet: no region can be made over a layer that is not whole.
  worker/kernel/zig/abi.zig      |  20 +-
  worker/kernel/zig/kernel.zig   |  23 +++
  worker/kernel/zig/storage.zig  |  53 ++++-
- 11 files changed, 552 insertions(+), 6 deletions(-)
+ 11 files changed, 574 insertions(+), 6 deletions(-)
  create mode 100644 worker/kernel/c/late.c
 
 diff --git a/worker/kernel/Kbuild b/worker/kernel/Kbuild
@@ -83,10 +83,10 @@ index c072fd1696fc..9eadf103b2f5 100644
  #endif
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
 new file mode 100644
-index 000000000000..9de22224f931
+index 000000000000..0ea483d26f2c
 --- /dev/null
 +++ b/worker/kernel/c/late.c
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,367 @@
 +#include <linux/ktime.h>
 +#include <linux/list.h>
 +#include <linux/sched.h>
@@ -131,9 +131,13 @@ index 000000000000..9de22224f931
 +	/* When the last page came, and when one was last refused for room or memory (ms, 0: never). */
 +	u64 page_at;
 +	u64 refused_at;
-+	/* Since when no handle is open; 0 while one is. */
-+	u64 closed_at;
-+	/* How long none was before that, added up since the last page came. */
++	bool open;
++	/*
++	 * The limit's clock runs while somebody waits and no handle is open: since
++	 * when it does (0: it stands), and what it had come to before that, added
++	 * up since the last page came.
++	 */
++	u64 runs_at;
 +	u64 without;
 +};
 +
@@ -174,6 +178,7 @@ index 000000000000..9de22224f931
 +	INIT_LIST_HEAD(&late->waiters);
 +	init_waitqueue_head(&late->asking);
 +	late->filler = 1;
++	late->open = true;
 +	return late;
 +}
 +
@@ -182,11 +187,11 @@ index 000000000000..9de22224f931
 +	kfree(of);
 +}
 +
-+/* For how long nobody has been handing the layer in, as the limit counts it. Under the lock. */
++/* For how long pages were waited for with nobody handing the layer in. Under the lock. */
 +static u64 virtax_late_without(struct virtax_late *late)
 +{
 +	u64 now = virtax_late_now();
-+	u64 from = late->closed_at;
++	u64 from = late->runs_at;
 +
 +	if (!from)
 +		return late->without;
@@ -195,14 +200,21 @@ index 000000000000..9de22224f931
 +	return late->without + (now > from ? now - from : 0);
 +}
 +
++/* After `open` or `waiting` changed, under the lock. */
++static void virtax_late_clock(struct virtax_late *late)
++{
++	late->without = virtax_late_without(late);
++	late->runs_at = !late->open && late->waiting ? virtax_late_now() : 0;
++}
++
 +/* A handle was opened. It stops the clock but doesn't set it back: only a page that comes does. */
 +void virtax_late_opened(void *of)
 +{
 +	struct virtax_late *late = of;
 +
 +	spin_lock(&late->lock);
-+	late->without = virtax_late_without(late);
-+	late->closed_at = 0;
++	late->open = true;
++	virtax_late_clock(late);
 +	late->filler++;
 +	spin_unlock(&late->lock);
 +}
@@ -212,7 +224,8 @@ index 000000000000..9de22224f931
 +	struct virtax_late *late = of;
 +
 +	spin_lock(&late->lock);
-+	late->closed_at = virtax_late_now();
++	late->open = false;
++	virtax_late_clock(late);
 +	spin_unlock(&late->lock);
 +}
 +
@@ -226,13 +239,14 @@ index 000000000000..9de22224f931
 +	spin_unlock(&late->lock);
 +}
 +
++/* Whether to give the layer up. Never while a handle is open, however late it was. */
 +bool virtax_late_over(void *of)
 +{
 +	struct virtax_late *late = of;
 +	bool over;
 +
 +	spin_lock(&late->lock);
-+	over = virtax_late_without(late) > READ_ONCE(late_limit_ms);
++	over = !late->open && virtax_late_without(late) > READ_ONCE(late_limit_ms);
 +	spin_unlock(&late->lock);
 +	return over;
 +}
@@ -280,15 +294,19 @@ index 000000000000..9de22224f931
 + *	W5 still missing: sleeps, then W4
 + *	W6 the lock: unlinks itself
 + *
-+ * F2 after W3: F3 finds the waiter linked, and wakes it. If that is before W5,
-+ * the wake sets the state W4 set back to running, and the sleep returns at
-+ * once. F2 before W3: the lock puts F1 before W4, which sees the page. There is
-+ * no third case. A layer given up is the same, its mark in the place of F1. The
-+ * look of W4 is loads only, since the state is set: nothing sleeps or allocates.
++ * F2 before W3: the lock puts F1 before W4, which sees the page. F2 after W3:
++ * F3 finds the waiter linked. If F3 comes after W4 has set the state, it sets it
++ * back to running, and the sleep returns at once or ends. If it comes before, it
++ * changes nothing, and need not: setting the state and waking both order what
++ * went before against the state (set_current_state, wake_up_process), so the
++ * look of W4 sees F1. A layer given up is the same, its mark in the place of F1.
++ * The look of W4 is loads only, since the state is set: nothing sleeps or
++ * allocates.
 + *
 + * The sleep is a second at most, not for a wake-up that might be lost, but so
 + * that somebody notices that nobody hands the layer in any more: nothing else
-+ * would.
++ * would. Whoever leaves looks as well: signals may end every one of its sleeps
++ * before the second is over, and it comes back each time.
 + */
 +void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
 +{
@@ -300,6 +318,7 @@ index 000000000000..9de22224f931
 +	spin_lock(&late->lock);
 +	list_add_tail(&waiter.at, &late->waiters);
 +	late->waiting++;
++	virtax_late_clock(late);
 +	late->waits++;
 +	spin_unlock(&late->lock);
 +	wake_up_interruptible(&late->asking);
@@ -327,9 +346,12 @@ index 000000000000..9de22224f931
 +	spin_lock(&late->lock);
 +	list_del(&waiter.at);
 +	late->waiting--;
++	virtax_late_clock(late);
 +	late->waited_ns += took;
 +	late->longest_ns = max(late->longest_ns, took);
 +	spin_unlock(&late->lock);
++	if (virtax_late_over(late))
++		virtax_layer_given_up(layer);
 +}
 +
 +/* Whether somebody waits whom the handle that asks was not told of. */
@@ -564,7 +586,7 @@ index 52b8be6d5586..3b01e2fdbd3b 100644
      if (answer.* == 0) return declared;
      declared.free();
 diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
-index 8967b2609e54..7748dd89c1c2 100644
+index 9c42890dea93..d9104b4c4dcf 100644
 --- a/worker/kernel/zig/Layer.zig
 +++ b/worker/kernel/zig/Layer.zig
 @@ -30,6 +30,9 @@ declared: ?*Declared,

@@ -9,12 +9,12 @@ given up, a region is made over layers that are not all there, and how far
 each has come is told.
 ---
  worker/kernel/src/abi.rs      |  80 +++++++++++++++++++++++++-
- worker/kernel/src/arriving.rs | 102 +++++++++++++++++++++++++++++++++
+ worker/kernel/src/arriving.rs | 103 +++++++++++++++++++++++++++++++++
  worker/kernel/src/control.rs  | 104 ++++++++++++++++++++++++++++++++--
  worker/kernel/src/failures.rs |   8 +++
  worker/kernel/src/lib.rs      |  25 +++++++-
  worker/kernel/src/storage.rs  |  88 +++++++++++++++++++++++++++-
- 6 files changed, 397 insertions(+), 10 deletions(-)
+ 6 files changed, 398 insertions(+), 10 deletions(-)
  create mode 100644 worker/kernel/src/arriving.rs
 
 diff --git a/worker/kernel/src/abi.rs b/worker/kernel/src/abi.rs
@@ -136,10 +136,10 @@ index e9eeb0c8917c..136cf75fee93 100644
  );
 diff --git a/worker/kernel/src/arriving.rs b/worker/kernel/src/arriving.rs
 new file mode 100644
-index 000000000000..7ea099d842ae
+index 000000000000..5bc331dc24ef
 --- /dev/null
 +++ b/worker/kernel/src/arriving.rs
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,103 @@
 +use std::io;
 +use std::time::Duration;
 +
@@ -190,7 +190,8 @@ index 000000000000..7ea099d842ae
 +    pub since_page: Duration,
 +    /// Since a page was last refused for lack of room or memory.
 +    pub since_refused: Option<Duration>,
-+    /// For how long nobody has handed it in, as the module's limit counts it.
++    /// For how long its pages were waited for with nobody handing it in, added
++    /// up since the last page came: what the module's limit counts.
 +    pub without_filler: Duration,
 +    /// Callers that could not wait and got an error.
 +    pub turned_away: u64,

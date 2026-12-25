@@ -17,7 +17,7 @@ Nothing waits yet, and no region can be made over a layer that is not whole.
  4 files changed, 63 insertions(+), 19 deletions(-)
 
 diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
-index 742598e8fd44..8967b2609e54 100644
+index 7e6e8c236432..9c42890dea93 100644
 --- a/worker/kernel/zig/Layer.zig
 +++ b/worker/kernel/zig/Layer.zig
 @@ -7,7 +7,11 @@ const Declared = @import("Declared.zig");
@@ -33,8 +33,8 @@ index 742598e8fd44..8967b2609e54 100644
  
  name: abi.Name,
  is: abi.Is,
-@@ -199,13 +203,37 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
- /// once is enough; more often than this is a mistake of ours, and is told.
+@@ -205,13 +209,37 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
+ /// once is enough; more often than this is a mistake of ours, and an error.
  const most_looks = 100;
  
 +/// What the layer has at an index, from one load of its entry and without
@@ -156,7 +156,7 @@ index 837b4302cc2a..92a9598066ce 100644
      if (brought) around(memory, region, offset, index, fault);
      return @intCast(answer);
 diff --git a/worker/kernel/zig/read.zig b/worker/kernel/zig/read.zig
-index ed47214d6ef8..4e338e31040a 100644
+index ed47214d6ef8..917e239a42ed 100644
 --- a/worker/kernel/zig/read.zig
 +++ b/worker/kernel/zig/read.zig
 @@ -10,7 +10,11 @@ const page_size = kernel.page_size;
@@ -189,10 +189,10 @@ index ed47214d6ef8..4e338e31040a 100644
              .empty => {},
          }
          if (layer.origin != .file or kernel.store.isAbsent(layer.store, index)) continue;
-@@ -77,6 +82,14 @@ const Scratch = struct {
- /// Reads the group's pages put away, each run of them from one store in
- /// one read where it can (Away.readAway), the rest one by one; each lands
- /// in its bounce and is held. Under the group's bucket lock.
+@@ -74,6 +79,14 @@ const Scratch = struct {
+     gathered: [runs.Writer.gathered]abi.Pages,
+ };
+ 
 +fn answered(failure: Error) c_int {
 +    return switch (failure) {
 +        error.OutOfMemory => -E.NOMEM,
@@ -201,9 +201,9 @@ index ed47214d6ef8..4e338e31040a 100644
 +    };
 +}
 +
- fn readAways(scratch: *Scratch, first: u64, looked: u64) Error!void {
-     var at: u64 = 0;
-     while (at < looked) {
+ /// Reads the group's pages put away, each run of them from one store in
+ /// one read where it can (Away.readAway), the rest one by one; each lands
+ /// in its bounce and is held. Under the group's bucket lock.
 @@ -141,18 +154,12 @@ pub fn pages(region: *Region, first: u64, count: u64, buffer: u64, zeros: u64, c
          while (index + looked < group_end) : (looked += 1) {
              scratch.aways[looked] = null;
