@@ -21,19 +21,19 @@ grep -rnE 'own\.early_wake|self\.early_wake' worker/bin/src --include='*.rs'
 looked=$(grep -rhE '\bif self\.early_wake\b' worker/bin/src --include='*.rs' | wc -l)
 [ "$looked" = 1 ] || die "$looked places decide by the setting, and this script was written for one: read them"
 
-run() { # package, how many there must be, filter
+run() { # package, which of its programs, how many there must be, filter
     local log
     log=$(mktemp)
-    cargo test --quiet --package "$1" --lib --bins -- "$3" >"$log" 2>&1 || { cat "$log"; die "a test failed"; }
+    cargo test --quiet --package "$1" "$2" -- "$4" >"$log" 2>&1 || { cat "$log"; die "a test failed"; }
     local ok
     ok=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
     rm "$log"
-    [ "$ok" = "$2" ] || die "$ok tests of $1 ran for '$3', and there are $2"
-    say "$1, $3: $ok passed"
+    [ "$ok" = "$3" ] || die "$ok tests of $1 ran for '$4', and there are $3"
+    say "$1, $4: $ok passed"
 }
 # A wake gives the orders and makes the region it did before; and a worker that comes back with the setting off still
 # looks after what was coming in.
-run virtax-worker 2 early_wake_off
+run virtax-worker --bins 2 early_wake_off
 # The storage server asks for everybody's memory until it was told whose is late, and then for nobody else's.
-run virtax-storage 1 until_the_worker_says
+run virtax-storage --lib 1 until_the_worker_says
 say "with the setting off, the worker gives the orders and makes the region of a virtax wake (tests with fakes; not timed)"
