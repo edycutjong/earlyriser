@@ -3,9 +3,17 @@
 A sleeping [virtax](https://github.com/boxd-sh/virtax) machine has to load all its memory before it can answer.
 Early Riser is a change to virtax that lets it answer before its memory has arrived.
 
-**State: being built.** What is here so far is the base: virtax pinned to one release, its host module built from
-source, and virtax's own tests run on it unchanged, so that every later change has something to be compared with.
-Nothing in `patches/` yet.
+**State: being built.** The host module part is here: a machine can run over memory that has not all arrived. A program
+or a processor that needs a page that isn't there yet waits for that page, and never gets an older one or zeros. Who
+can't wait gets an error at once: a look from another process, and a caller that can't let go of its memory lock. The
+storage server and the worker, which will use this, come next; until then no virtax machine wakes any faster.
+
+| Folder | What is in it |
+|---|---|
+| `patches/` | the change to virtax 0.1.20, one step a patch |
+| `checker/` | what tries to get a wrong byte out of the module, and the tests |
+| `results/` | logs of the runs, with the commands |
+| `emulated/` | unmodified virtax on a processor that QEMU emulates |
 
 ## Build and test the module
 
@@ -16,6 +24,8 @@ tools/toolchain.sh          # packages, kernel headers, Rust, Zig
 tools/source.sh             # virtax 0.1.20 with the patches applied; --stock leaves them out
 tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/out
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
+checker/our-tests.sh        # the tests the patches add
+checker/run random          # 100 random schedules, every byte compared with a plain copy
 ```
 
 These tests need no KVM: they show what the module does with memory, not that a virtax machine runs. For that there is
