@@ -1,0 +1,6 @@
+$ checker shared --early --minutes 3
+2026-12-25T02:04:56Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 8669 times 4 threads of 4 machines met at one page of a shared layer, 1118528 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 135168, put_away: 66969600, room: 1006772224, layers: 6, regions: 4 })
+checker: shared: of the layer still coming in, 8191 of 8192 pages arrived, 8158 put away
+exit 0

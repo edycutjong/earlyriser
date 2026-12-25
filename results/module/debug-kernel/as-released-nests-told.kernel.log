@@ -1,0 +1,133 @@
+[   34.711356] earlyriser: checker 1798162121803500096 start
+[   34.743793] virtax_host: loading out-of-tree module taints kernel.
+
+[   35.449075] ======================================================
+[   35.450277] WARNING: possible circular locking dependency detected
+[   35.451784] 7.0.14-erdebug #2 Tainted: G           O       
+[   35.452892] ------------------------------------------------------
+[   35.453981] virtax-away/1320 is trying to acquire lock:
+[   35.454635] ffff0000c0c5a420 (sb_writers#8){.+.+}-{0:0}, at: vfs_iter_write+0x27c/0x2f8
+[   35.455760] 
+               but task is already holding lock:
+[   35.456865] ffff0000137c0068 (&table[bucket]){+.+.}-{4:4}, at: virtax_bucket_lock+0x8c/0xc0 [virtax_host]
+[   35.458618] 
+               which lock already depends on the new lock.
+
+[   35.460167] 
+               the existing dependency chain (in reverse order) is:
+[   35.462025] 
+               -> #4 (&table[bucket]){+.+.}-{4:4}:
+[   35.463565]        __mutex_lock+0x144/0xaf0
+[   35.464401]        mutex_lock_nested+0x30/0x70
+[   35.464999]        virtax_bucket_lock+0x58/0xc0 [virtax_host]
+[   35.465705]        virtax_fault+0x1ac/0x700 [virtax_host]
+[   35.466628]        virtax_memory_fault+0x80/0xf8 [virtax_host]
+[   35.467453]        __do_fault+0x78/0x278
+[   35.467870]        do_fault+0x580/0x880
+[   35.468448]        __handle_mm_fault+0x540/0xfc0
+[   35.469039]        handle_mm_fault+0x154/0x420
+[   35.469736]        do_page_fault+0x1fc/0x9e8
+[   35.470660]        do_translation_fault+0x8c/0xd8
+[   35.471481]        do_mem_abort+0x68/0x120
+[   35.471891]        el0_da+0x74/0x2a8
+[   35.472465]        el0t_64_sync_handler+0xf0/0x108
+[   35.473666]        el0t_64_sync+0x1b8/0x1c0
+[   35.474162] 
+               -> #3 (vm_lock){++++}-{0:0}:
+[   35.475061]        __vma_start_exclude_readers+0x174/0x448
+[   35.475708]        __vma_start_write+0xc0/0x1e8
+[   35.476104]        vma_expand+0xfc/0x508
+[   35.476538]        relocate_vma_down+0x184/0x2e0
+[   35.477096]        setup_arg_pages+0x2b4/0x580
+[   35.477587]        load_elf_binary+0x5f4/0x1f90
+[   35.478229]        bprm_execve+0x49c/0xbe0
+[   35.478856]        kernel_execve+0x194/0x1f0
+[   35.479441]        call_usermodehelper_exec_async+0x140/0x200
+[   35.480191]        ret_from_fork+0x10/0x20
+[   35.480934] 
+               -> #2 (&mm->mmap_lock){++++}-{4:4}:
+[   35.482034]        __might_fault+0xc8/0x120
+[   35.482817]        _copy_from_iter+0xcc/0xa50
+[   35.483447]        copy_page_from_iter+0x140/0x170
+[   35.484301]        anon_pipe_write+0x348/0x948
+[   35.485054]        vfs_write+0x554/0x5a8
+[   35.485630]        ksys_write+0x190/0x1b0
+[   35.486082]        __arm64_sys_write+0x50/0x80
+[   35.486906]        invoke_syscall.constprop.0+0x9c/0x180
+[   35.487596]        el0_svc_common.constprop.0+0x80/0x180
+[   35.488310]        do_el0_svc+0x3c/0x70
+[   35.488961]        el0_svc+0x5c/0x2e0
+[   35.489974]        el0t_64_sync_handler+0xc0/0x108
+[   35.490593]        el0t_64_sync+0x1b8/0x1c0
+[   35.491386] 
+               -> #1 (&pipe->mutex){+.+.}-{4:4}:
+[   35.492421]        __mutex_lock+0x144/0xaf0
+[   35.493257]        mutex_lock_nested+0x30/0x70
+[   35.493642]        pipe_lock+0x60/0x90
+[   35.493923]        iter_file_splice_write+0x138/0x7b0
+[   35.494398]        do_splice+0x4c8/0xe40
+[   35.494689]        __arm64_sys_splice+0x32c/0x350
+[   35.495034]        invoke_syscall.constprop.0+0x9c/0x180
+[   35.495675]        el0_svc_common.constprop.0+0x80/0x180
+[   35.496067]        do_el0_svc+0x3c/0x70
+[   35.496439]        el0_svc+0x5c/0x2e0
+[   35.496713]        el0t_64_sync_handler+0xc0/0x108
+[   35.497064]        el0t_64_sync+0x1b8/0x1c0
+[   35.497465] 
+               -> #0 (sb_writers#8){.+.+}-{0:0}:
+[   35.497913]        __lock_acquire+0x1538/0x21e8
+[   35.498249]        lock_acquire+0x448/0x500
+[   35.498763]        percpu_down_read_internal.constprop.0+0x60/0x1e0
+[   35.499222]        vfs_iter_write+0x27c/0x2f8
+[   35.499753]        virtax_file_run_part+0x130/0x1c0 [virtax_host]
+[   35.500280]        virtax_file_run_io+0xec/0x1e0 [virtax_host]
+[   35.500816]        virtax_file_write_run+0x20/0x58 [virtax_host]
+[   35.501320]        Away_evictOne__1213+0x8bc/0xd40 [virtax_host]
+[   35.502014]        virtax_away_work+0xa0/0x188 [virtax_host]
+[   35.502505]        virtax_away_loop+0x100/0x598 [virtax_host]
+[   35.503080]        kthread+0x1f8/0x210
+[   35.503385]        ret_from_fork+0x10/0x20
+[   35.503694] 
+               other info that might help us debug this:
+
+[   35.505025] Chain exists of:
+                 sb_writers#8 --> vm_lock --> &table[bucket]
+
+[   35.505867]  Possible unsafe locking scenario:
+
+[   35.506411]        CPU0                    CPU1
+[   35.506741]        ----                    ----
+[   35.507181]   lock(&table[bucket]);
+[   35.507673]                                lock(vm_lock);
+[   35.508070]                                lock(&table[bucket]);
+[   35.508567]   rlock(sb_writers#8);
+[   35.508828] 
+                *** DEADLOCK ***
+
+[   35.509287] 2 locks held by virtax-away/1320:
+[   35.509645]  #0: ffff800008bf1848 (virtax_mutex){+.+.}-{4:4}, at: virtax_lock+0x28/0x50 [virtax_host]
+[   35.510390]  #1: ffff0000137c0068 (&table[bucket]){+.+.}-{4:4}, at: virtax_bucket_lock+0x8c/0xc0 [virtax_host]
+[   35.511225] 
+               stack backtrace:
+[   35.511648] CPU: 1 UID: 0 PID: 1320 Comm: virtax-away Tainted: G           O        7.0.14-erdebug #2 PREEMPT(lazy) 
+[   35.512393] Tainted: [O]=OOT_MODULE
+[   35.512762] Hardware name: QEMU QEMU Virtual Machine, BIOS edk2-stable202402-prebuilt.qemu.org 02/14/2024
+[   35.513536] Call trace:
+[   35.513936]  show_stack+0x24/0x50 (C)
+[   35.514294]  dump_stack_lvl+0xa0/0xf0
+[   35.514560]  dump_stack+0x20/0x48
+[   35.514887]  print_circular_bug+0x27c/0x2c8
+[   35.515178]  check_noncircular+0x198/0x1b8
+[   35.515468]  __lock_acquire+0x1538/0x21e8
+[   35.515764]  lock_acquire+0x448/0x500
+[   35.516175]  percpu_down_read_internal.constprop.0+0x60/0x1e0
+[   35.516583]  vfs_iter_write+0x27c/0x2f8
+[   35.516856]  virtax_file_run_part+0x130/0x1c0 [virtax_host]
+[   35.517329]  virtax_file_run_io+0xec/0x1e0 [virtax_host]
+[   35.517747]  virtax_file_write_run+0x20/0x58 [virtax_host]
+[   35.518255]  Away_evictOne__1213+0x8bc/0xd40 [virtax_host]
+[   35.518660]  virtax_away_work+0xa0/0x188 [virtax_host]
+[   35.519039]  virtax_away_loop+0x100/0x598 [virtax_host]
+[   35.519634]  kthread+0x1f8/0x210
+[   35.519980]  ret_from_fork+0x10/0x20
+[   39.181408] earlyriser: checker 1798162121803500096 end

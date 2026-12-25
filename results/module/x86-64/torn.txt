@@ -1,0 +1,2 @@
+word 503: c2c2c2c1c1c1c1c1
+9311870 copies of a page: the first word in halves 0 times, any other word 42 times

@@ -1,0 +1,13 @@
+virtax 0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+patches 0
+module source sha256 5b7bd35a4814320595fe3b185d9e370b0499db61b681d5a56c6b6036241926d8
+module source is the release's: yes
+kernel 7.0.0-1021-aws x86_64
+zig 0.17.1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+running 7.0.0-1021-aws x86_64, 4 processors, 15700 MiB
+module sha256 4c0b1b8dafe47bf492958a04f963ae360faaffc7aae45b2a2758440ce93c5a02
+filters none
+started 2026-12-25T02:07:59Z, load 1.88 1.72 2.62
+/dev is noexec here; for the suite alone it isn't
+ended 2026-12-25T02:23:13Z, exit 0, load 5.09 4.98 4.38

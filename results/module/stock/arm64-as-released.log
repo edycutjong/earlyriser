@@ -1,0 +1,8 @@
+seed 1 exit 1 after 6.4 s: checker: WRONG in the schedule of seed 1: WRONG BYTES at word 0 of page 3756, by a load, region region-2
+seed 2 exit 1 after 74.5 s: checker: WRONG in the schedule of seed 2: WRONG BYTES at word 0 of page 3560, by a load, region region-2
+seed 3 exit 1 after 47.1 s: checker: WRONG in the schedule of seed 3: WRONG BYTES at word 0 of page 3142, by a load, region region-2
+seed 4 exit 1 after 10.4 s: checker: WRONG in the schedule of seed 4: WRONG BYTES at word 0 of page 584, by a load, region region-4
+seed 5 exit 1 after 9.0 s: checker: WRONG in the schedule of seed 5: WRONG BYTES at word 0 of page 3317, by a load, region region-3
+seed 6 exit 1 after 9.3 s: checker: WRONG in the schedule of seed 6: WRONG BYTES at word 0 of page 7318, by a load, region region-3
+seed 7 exit 1 after 19.4 s: checker: WRONG in the schedule of seed 7: WRONG BYTES at word 0 of page 2359, by a load, region region-3
+seed 8 exit 1 after 18.8 s: checker: WRONG in the schedule of seed 8: WRONG BYTES at word 0 of page 7419, by a load, region region-1

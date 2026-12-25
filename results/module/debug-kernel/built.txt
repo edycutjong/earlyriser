@@ -1,0 +1,5 @@
+virtax 0.1.20 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c
+patches 11
+module source sha256 795999e8fa3bb88ff79d1ea77bcd3992c83e8651065c4d1f675da42766fbe714
+kernel 7.0.14-erdebug aarch64, with KASAN
+frames above 1,024 bytes, only with KASAN: control_createRegion__314 1216

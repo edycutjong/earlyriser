@@ -1,0 +1,28 @@
+== seed 1
+checker: WRONG in the schedule of seed 1: WRONG BYTES at word 0 of page 5712, by a load, region region-1
+    part 0: found page 5712 as write 1 left it; right would be page 5712, write 2
+    part 1: found page 5712 as write 1 left it; right would be page 5712, write 2
+    part 2: found page 5712 as write 1 left it; right would be page 5712, write 2
+    part 3: found page 5712 as write 1 left it; right would be page 5712, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+== seed 2
+checker: WRONG in the schedule of seed 2: WRONG BYTES at word 0 of page 3577, by a load, region region-1
+    part 0: found page 3577 as write 1 left it; right would be page 3577, write 2
+    part 1: found page 3577 as write 1 left it; right would be page 3577, write 2
+    part 2: found page 3577 as write 1 left it; right would be page 3577, write 2
+    part 3: found page 3577 as write 1 left it; right would be page 3577, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+== seed 3
+checker: WRONG in the schedule of seed 3: WRONG BYTES at word 0 of page 3569, by a load, region region-3
+    part 0: found page 3569 as write 1 left it; right would be page 3569, write 2
+    part 1: found page 3569 as write 1 left it; right would be page 3569, write 2
+    part 2: found page 3569 as write 1 left it; right would be page 3569, write 2
+    part 3: found page 3569 as write 1 left it; right would be page 3569, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+== seed 4
+checker: WRONG in the schedule of seed 4: WRONG BYTES at word 0 of page 3151, by a load, region region-1
+    part 0: found page 3151 as write 1 left it; right would be page 3151, write 2
+    part 1: found page 3151 as write 1 left it; right would be page 3151, write 2
+    part 2: found page 3151 as write 1 left it; right would be page 3151, write 2
+    part 3: found page 3151 as write 1 left it; right would be page 3151, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)

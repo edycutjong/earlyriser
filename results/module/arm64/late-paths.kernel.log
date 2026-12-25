@@ -1,0 +1,5 @@
+[  100.188510] earlyriser: checker 1798169651837464293 start
+[  100.196183] virtax_host: loading out-of-tree module taints kernel.
+[  100.196197] virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[  102.691078] virtax_host: checker needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)
+[  105.356504] earlyriser: checker 1798169651837464293 end

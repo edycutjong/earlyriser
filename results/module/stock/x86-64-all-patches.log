@@ -1,0 +1,40 @@
+== seed 1
+2026-12-25T06:14:48Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 251575 times 4 threads of 4 machines met at one page of a shared layer, 1006300 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3551232, put_away: 63565824, room: 1010073600, layers: 6, regions: 4 })
+exit 0
+== seed 2
+2026-12-25T06:29:52Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 251984 times 4 threads of 4 machines met at one page of a shared layer, 1007936 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3764224, put_away: 63344640, room: 1010397184, layers: 6, regions: 4 })
+exit 0
+== seed 3
+2026-12-25T06:44:56Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 251257 times 4 threads of 4 machines met at one page of a shared layer, 1005028 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3305472, put_away: 63803392, room: 1009938432, layers: 6, regions: 4 })
+exit 0
+== seed 4
+2026-12-25T06:58:48Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 252260 times 4 threads of 4 machines met at one page of a shared layer, 1009040 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 2715648, put_away: 64393216, room: 1009348608, layers: 6, regions: 4 })
+exit 0
+== seed 5
+2026-12-25T07:13:51Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 252281 times 4 threads of 4 machines met at one page of a shared layer, 1009124 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3633152, put_away: 63475712, room: 1009926144, layers: 6, regions: 4 })
+exit 0
+== seed 6
+2026-12-25T07:26:39Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 252525 times 4 threads of 4 machines met at one page of a shared layer, 1010100 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3969024, put_away: 63139840, room: 1008529408, layers: 6, regions: 4 })
+exit 0
+== seed 7
+2026-12-25T07:41:42Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 251592 times 4 threads of 4 machines met at one page of a shared layer, 1006368 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 2240512, put_away: 64868352, room: 1008873472, layers: 6, regions: 4 })
+exit 0
+== seed 8
+2026-12-25T07:56:46Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: shared: 252909 times 4 threads of 4 machines met at one page of a shared layer, 1011636 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3395584, put_away: 63713280, room: 1010028544, layers: 6, regions: 4 })
+exit 0

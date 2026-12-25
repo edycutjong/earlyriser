@@ -1,0 +1,162 @@
+$ checker random --schedules 10000 --minutes 120 --seed 200000
+2026-12-25T04:19:59Z, kernel 7.0.0-48-generic aarch64, 4 processors, module e901e6bb2f44291c
+checker: module interface 3, layers arriving while machines run, put-away in half of the schedules, seeds from 200000
+checker: 60 s, 205 schedules, last seed 200204, 1553963 pages compared, 15709 waits
+checker: 122 s, 417 schedules, last seed 200416, 3134843 pages compared, 30333 waits
+checker: 182 s, 566 schedules, last seed 200565, 4564660 pages compared, 45136 waits
+checker: 244 s, 720 schedules, last seed 200719, 6017656 pages compared, 59912 waits
+checker: 304 s, 916 schedules, last seed 200915, 8151396 pages compared, 74158 waits
+checker: 365 s, 1076 schedules, last seed 201075, 9663868 pages compared, 84777 waits
+checker: 425 s, 1267 schedules, last seed 201266, 11568834 pages compared, 96786 waits
+checker: 487 s, 1475 schedules, last seed 201474, 13224064 pages compared, 113004 waits
+checker: 548 s, 1642 schedules, last seed 201641, 14963663 pages compared, 127763 waits
+checker: 608 s, 1858 schedules, last seed 201857, 17758341 pages compared, 143766 waits
+checker: 669 s, 2058 schedules, last seed 202057, 19625498 pages compared, 160833 waits
+checker: 729 s, 2272 schedules, last seed 202271, 21701184 pages compared, 174773 waits
+checker: 789 s, 2418 schedules, last seed 202417, 23664320 pages compared, 183078 waits
+checker: 850 s, 2589 schedules, last seed 202588, 25578451 pages compared, 197107 waits
+checker: 910 s, 2770 schedules, last seed 202769, 26979260 pages compared, 210003 waits
+checker: 971 s, 2947 schedules, last seed 202946, 28224398 pages compared, 224918 waits
+checker: 1032 s, 3151 schedules, last seed 203150, 29908313 pages compared, 238988 waits
+checker: 1092 s, 3296 schedules, last seed 203295, 31261899 pages compared, 249551 waits
+checker: 1152 s, 3435 schedules, last seed 203434, 32526813 pages compared, 267941 waits
+checker: 1212 s, 3626 schedules, last seed 203625, 34361620 pages compared, 282250 waits
+checker: 1273 s, 3804 schedules, last seed 203803, 35729528 pages compared, 295866 waits
+checker: 1333 s, 3997 schedules, last seed 203996, 36972607 pages compared, 311938 waits
+checker: 1395 s, 4156 schedules, last seed 204155, 38529510 pages compared, 320625 waits
+checker: 1456 s, 4335 schedules, last seed 204334, 39744375 pages compared, 334942 waits
+checker: 1516 s, 4450 schedules, last seed 204449, 40621050 pages compared, 343813 waits
+checker: 1576 s, 4650 schedules, last seed 204649, 42150628 pages compared, 357242 waits
+checker: 1636 s, 4817 schedules, last seed 204816, 43276045 pages compared, 368570 waits
+checker: 1698 s, 4954 schedules, last seed 204953, 44558493 pages compared, 377302 waits
+checker: 1758 s, 5075 schedules, last seed 205074, 45459958 pages compared, 386432 waits
+checker: 1818 s, 5198 schedules, last seed 205197, 46622876 pages compared, 393830 waits
+checker: 1878 s, 5353 schedules, last seed 205352, 48082722 pages compared, 401975 waits
+checker: 1938 s, 5549 schedules, last seed 205548, 50003503 pages compared, 418765 waits
+checker: 1998 s, 5748 schedules, last seed 205747, 51593027 pages compared, 432438 waits
+checker: 2059 s, 5922 schedules, last seed 205921, 52815154 pages compared, 448157 waits
+checker: 2120 s, 6091 schedules, last seed 206090, 54118119 pages compared, 458954 waits
+checker: 2180 s, 6292 schedules, last seed 206291, 55741878 pages compared, 471482 waits
+checker: 2242 s, 6488 schedules, last seed 206487, 57466316 pages compared, 487780 waits
+checker: 2302 s, 6699 schedules, last seed 206698, 59511160 pages compared, 503397 waits
+checker: 2363 s, 6882 schedules, last seed 206881, 61309852 pages compared, 517797 waits
+checker: 2424 s, 7054 schedules, last seed 207053, 62948749 pages compared, 531755 waits
+checker: 2485 s, 7259 schedules, last seed 207258, 64472728 pages compared, 545686 waits
+checker: 2546 s, 7468 schedules, last seed 207467, 65856309 pages compared, 561915 waits
+checker: 2607 s, 7642 schedules, last seed 207641, 67832685 pages compared, 572468 waits
+checker: 2668 s, 7795 schedules, last seed 207794, 70446373 pages compared, 586047 waits
+checker: 2728 s, 7985 schedules, last seed 207984, 72161484 pages compared, 600242 waits
+checker: 2789 s, 8177 schedules, last seed 208176, 73788760 pages compared, 613893 waits
+checker: 2849 s, 8392 schedules, last seed 208391, 75088230 pages compared, 631779 waits
+checker: 2909 s, 8579 schedules, last seed 208578, 76487230 pages compared, 643176 waits
+checker: 2970 s, 8771 schedules, last seed 208770, 78294536 pages compared, 657635 waits
+checker: 3030 s, 8915 schedules, last seed 208914, 79381059 pages compared, 665452 waits
+checker: 3090 s, 9066 schedules, last seed 209065, 80534373 pages compared, 677482 waits
+checker: 3150 s, 9205 schedules, last seed 209204, 81930123 pages compared, 685048 waits
+checker: 3211 s, 9376 schedules, last seed 209375, 83127205 pages compared, 695766 waits
+checker: 3271 s, 9608 schedules, last seed 209607, 84903232 pages compared, 709411 waits
+checker: 3332 s, 9753 schedules, last seed 209752, 86207432 pages compared, 721544 waits
+checker: 3393 s, 9916 schedules, last seed 209915, 88413539 pages compared, 732920 waits
+checker: 3453 s, 10118 schedules, last seed 210117, 90814165 pages compared, 743774 waits
+checker: 3513 s, 10274 schedules, last seed 210273, 92245943 pages compared, 756664 waits
+checker: 3577 s, 10424 schedules, last seed 210423, 93411451 pages compared, 773394 waits
+checker: 3638 s, 10636 schedules, last seed 210635, 94794216 pages compared, 789759 waits
+checker: 3698 s, 10840 schedules, last seed 210839, 96439415 pages compared, 807232 waits
+checker: 3759 s, 10985 schedules, last seed 210984, 97395092 pages compared, 819766 waits
+checker: 3819 s, 11141 schedules, last seed 211140, 98472996 pages compared, 829150 waits
+checker: 3880 s, 11299 schedules, last seed 211298, 99824384 pages compared, 838184 waits
+checker: 3942 s, 11450 schedules, last seed 211449, 101204985 pages compared, 851883 waits
+checker: 4002 s, 11637 schedules, last seed 211636, 103004892 pages compared, 865825 waits
+checker: 4062 s, 11779 schedules, last seed 211778, 104109288 pages compared, 874990 waits
+checker: 4122 s, 11960 schedules, last seed 211959, 105925660 pages compared, 891671 waits
+checker: 4182 s, 12124 schedules, last seed 212123, 107136946 pages compared, 910002 waits
+checker: 4242 s, 12232 schedules, last seed 212231, 107977955 pages compared, 917783 waits
+checker: 4303 s, 12385 schedules, last seed 212384, 109532355 pages compared, 927859 waits
+checker: 4363 s, 12534 schedules, last seed 212533, 110900332 pages compared, 936394 waits
+checker: 4424 s, 12709 schedules, last seed 212708, 112272748 pages compared, 948702 waits
+checker: 4484 s, 12916 schedules, last seed 212915, 114433175 pages compared, 963787 waits
+checker: 4544 s, 13122 schedules, last seed 213121, 115701984 pages compared, 977375 waits
+checker: 4604 s, 13312 schedules, last seed 213311, 117175401 pages compared, 993382 waits
+checker: 4665 s, 13473 schedules, last seed 213472, 118473516 pages compared, 1004875 waits
+checker: 4725 s, 13652 schedules, last seed 213651, 120066507 pages compared, 1016479 waits
+checker: 4786 s, 13750 schedules, last seed 213749, 121893603 pages compared, 1021757 waits
+checker: 4846 s, 13896 schedules, last seed 213895, 123368967 pages compared, 1031869 waits
+checker: 4908 s, 14099 schedules, last seed 214098, 125596123 pages compared, 1045712 waits
+checker: 4970 s, 14228 schedules, last seed 214227, 126684366 pages compared, 1059498 waits
+checker: 5030 s, 14408 schedules, last seed 214407, 128683733 pages compared, 1071674 waits
+checker: 5090 s, 14638 schedules, last seed 214637, 131340579 pages compared, 1083983 waits
+checker: 5156 s, 14765 schedules, last seed 214764, 132370091 pages compared, 1091347 waits
+checker: 5216 s, 14910 schedules, last seed 214909, 134049233 pages compared, 1104241 waits
+checker: 5277 s, 15065 schedules, last seed 215064, 135828840 pages compared, 1115147 waits
+checker: 5337 s, 15168 schedules, last seed 215167, 137262841 pages compared, 1123218 waits
+checker: 5398 s, 15344 schedules, last seed 215343, 139093014 pages compared, 1135501 waits
+checker: 5458 s, 15531 schedules, last seed 215530, 141145615 pages compared, 1148296 waits
+checker: 5518 s, 15711 schedules, last seed 215710, 143026465 pages compared, 1159205 waits
+checker: 5578 s, 15868 schedules, last seed 215867, 144771878 pages compared, 1168366 waits
+checker: 5639 s, 16017 schedules, last seed 216016, 145787759 pages compared, 1186000 waits
+checker: 5699 s, 16163 schedules, last seed 216162, 147269292 pages compared, 1196648 waits
+checker: 5759 s, 16327 schedules, last seed 216326, 148640757 pages compared, 1205132 waits
+checker: 5819 s, 16460 schedules, last seed 216459, 149754074 pages compared, 1220015 waits
+checker: 5886 s, 16619 schedules, last seed 216618, 151030312 pages compared, 1233058 waits
+checker: 5946 s, 16808 schedules, last seed 216807, 153141978 pages compared, 1242767 waits
+checker: 6006 s, 16960 schedules, last seed 216959, 154760634 pages compared, 1257590 waits
+checker: 6067 s, 17166 schedules, last seed 217165, 156301477 pages compared, 1271123 waits
+checker: 6127 s, 17317 schedules, last seed 217316, 157918278 pages compared, 1284678 waits
+checker: 6188 s, 17528 schedules, last seed 217527, 160031878 pages compared, 1295938 waits
+checker: 6248 s, 17729 schedules, last seed 217728, 161866599 pages compared, 1308574 waits
+checker: 6309 s, 17828 schedules, last seed 217827, 162921694 pages compared, 1316170 waits
+checker: 6369 s, 18011 schedules, last seed 218010, 164290599 pages compared, 1327444 waits
+checker: 6429 s, 18222 schedules, last seed 218221, 165933606 pages compared, 1341028 waits
+checker: 6490 s, 18391 schedules, last seed 218390, 167469213 pages compared, 1349930 waits
+checker: 6550 s, 18608 schedules, last seed 218607, 168816176 pages compared, 1363214 waits
+checker: 6611 s, 18791 schedules, last seed 218790, 170424333 pages compared, 1377596 waits
+checker: 6671 s, 18955 schedules, last seed 218954, 171971641 pages compared, 1389003 waits
+checker: 6733 s, 19124 schedules, last seed 219123, 173265708 pages compared, 1400778 waits
+checker: 6794 s, 19318 schedules, last seed 219317, 175136656 pages compared, 1413731 waits
+checker: 6854 s, 19511 schedules, last seed 219510, 177205717 pages compared, 1426607 waits
+checker: 6915 s, 19670 schedules, last seed 219669, 178377253 pages compared, 1434540 waits
+checker: 6975 s, 19787 schedules, last seed 219786, 179618726 pages compared, 1445145 waits
+checker: 7035 s, 19926 schedules, last seed 219925, 180861488 pages compared, 1455116 waits
+checker: 7095 s, 20083 schedules, last seed 220082, 182425031 pages compared, 1464574 waits
+checker: 7156 s, 20270 schedules, last seed 220269, 183886345 pages compared, 1479235 waits
+checker: after 7200 s:
+         20404  schedules
+         18846  schedules with memory still arriving
+     185141884  pages compared
+      88514488  reads through a mapping
+       5227626  writes through a mapping
+      21695059  reads by the kernel in a system call
+       1301825  writes by the kernel in a system call
+        655588  reads by the disk, straight from the mapping
+       1041418  looks from outside answered
+         57062  looks from outside refused
+       2397899  READ calls answered
+        293341  READ calls refused, a page was late
+        873816  ranges asked for with madvise
+       1372232  pages given back
+       1237762  pages put into a machine's memory by the WRITE call
+          3954  pages of a machine's own given back over a late one
+         42909  freezes
+         31674  forks
+          2765  merges
+         14377  regions removed on the way
+        827837  signals sent to readers and writers
+          5015  readers killed
+       1486640  waits of the module for a late page
+       8661636  milliseconds waited, all waits together
+          4894  longest wait in milliseconds
+        174486  fills cut and taken up again
+           800  fillers killed
+        109409  writes over pages that were there, with other bytes
+        109132  writes over pages that were there, with a copy that fails
+        704603  wrong lists refused
+        186114  finishes refused, a page was missing
+       1812001  pages of a layer still arriving put away
+       5305845  pages found put away when a schedule ended
+             9  writes refused for want of room
+          1004  layers failed on purpose
+        563271  accesses that met a page that will never come
+        376240  pages compared while they were written
+          1121  pages compared of which a part could not be, after three writes at once
+checker: seeds 200000 to 220403: 0 wrong bytes, 0 threads stuck
+exit 0

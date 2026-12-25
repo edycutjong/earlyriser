@@ -1,0 +1,12 @@
+$ checker random --schedules 10000 --minutes 120 --seed 100000
+2026-12-25T02:48:19Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 46c16f54ae44aa67
+checker: module interface 3, layers arriving while machines run, put-away in half of the schedules, seeds from 100000
+checker: 60 s, 231 schedules, last seed 100230, 2792849 pages compared, 17511 waits
+checker: 120 s, 395 schedules, last seed 100394, 4077583 pages compared, 28421 waits
+checker: 180 s, 540 schedules, last seed 100539, 5551304 pages compared, 44747 waits
+checker: 241 s, 733 schedules, last seed 100732, 7829827 pages compared, 58764 waits
+checker: 301 s, 939 schedules, last seed 100938, 9403495 pages compared, 71028 waits
+checker: 361 s, 1129 schedules, last seed 101128, 10918296 pages compared, 85085 waits
+checker: 421 s, 1310 schedules, last seed 101309, 12079130 pages compared, 95234 waits
+checker: WRONG in the schedule of seed 101356: STUCK: a schedule or a case has gone on for five minutes
+exit 1

@@ -1,0 +1,7 @@
+mistake	caught by	seed	after	caught again from the seed	without the mistake
+1-late-is-not-here	WRONG BYTES	2	38 ms	yes, after 7 ms	nothing wrong in 161642 ms
+2-whole-read-last	WRONG BYTES	64	39625 ms	yes, after 5939 ms	nothing wrong in 8642 ms
+3-looks-before-it-is-listed	STUCK	2	30204 ms	yes, after 30333 ms	nothing wrong in 171605 ms
+4-writes-what-is-there	WRONG BYTES	6	3165 ms	yes, after 667 ms	nothing wrong in 539804 ms
+5-two-loads-for-one-look	WRONG BYTES	1	694 ms	yes, after 696 ms	nothing wrong in 60025 ms
+6-fails-without-looking-again	ended with SIGBUS	1610	709652 ms	yes, after 1742 ms	nothing wrong in 297433 ms

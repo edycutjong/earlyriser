@@ -1,0 +1,10 @@
+# 9 of 9 tests: 9 ok
+arriving::a_hand_in_that_nobody_needs_is_called_off	ok
+arriving::a_layer_given_up_ends_the_waits_and_names_who_needed_it	ok
+arriving::a_list_of_more_runs_than_are_read_at_once_is_read_to_its_end	ok
+arriving::a_list_of_pages_is_taken_whole_or_not_at_all	ok
+arriving::a_page_that_came_is_never_written_again	ok
+arriving::a_page_that_has_not_come_is_waited_for_and_never_read_from_an_older_layer	ok
+arriving::a_region_is_not_read_for_the_caller_while_a_page_of_it_is_late	ok
+arriving::regions_over_a_layer_coming_in_are_frozen_and_share_what_comes	ok
+arriving::who_hands_a_layer_in_is_told_what_is_waited_for	ok

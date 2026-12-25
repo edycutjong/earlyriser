@@ -1,0 +1,73 @@
+$ checker random --schedules 1000 --minutes 30 --seed 1 --stuck 300
+2026-12-25T02:43:30Z, kernel 7.0.14-erdebug aarch64, 4 processors, module 45e39d2ae4444e37
+checker: module interface 3, layers arriving while machines run, put-away in half of the schedules, seeds from 1
+checker: 60 s, 120 schedules, last seed 120, 901298 pages compared, 9307 waits
+checker: 120 s, 199 schedules, last seed 199, 2267622 pages compared, 15604 waits
+checker: 180 s, 274 schedules, last seed 274, 3223505 pages compared, 21493 waits
+checker: 241 s, 356 schedules, last seed 356, 4198493 pages compared, 28125 waits
+checker: 301 s, 476 schedules, last seed 476, 4848389 pages compared, 37230 waits
+checker: 361 s, 568 schedules, last seed 568, 5577365 pages compared, 42575 waits
+checker: 422 s, 654 schedules, last seed 654, 6489648 pages compared, 48832 waits
+checker: 483 s, 729 schedules, last seed 729, 7532006 pages compared, 55541 waits
+checker: 548 s, 853 schedules, last seed 853, 8442864 pages compared, 62196 waits
+checker: 610 s, 936 schedules, last seed 936, 9396468 pages compared, 67809 waits
+checker: 670 s, 1035 schedules, last seed 1035, 10139872 pages compared, 72708 waits
+checker: 735 s, 1126 schedules, last seed 1126, 11026964 pages compared, 82348 waits
+checker: 795 s, 1207 schedules, last seed 1207, 11658311 pages compared, 88257 waits
+checker: 863 s, 1291 schedules, last seed 1291, 12280970 pages compared, 96602 waits
+checker: 927 s, 1379 schedules, last seed 1379, 13187013 pages compared, 102850 waits
+checker: 987 s, 1477 schedules, last seed 1477, 14480008 pages compared, 109883 waits
+checker: 1048 s, 1592 schedules, last seed 1592, 15356052 pages compared, 116987 waits
+checker: 1109 s, 1703 schedules, last seed 1703, 16407151 pages compared, 123330 waits
+checker: 1170 s, 1802 schedules, last seed 1802, 17175467 pages compared, 130251 waits
+checker: 1230 s, 1909 schedules, last seed 1909, 18184296 pages compared, 138141 waits
+checker: 1290 s, 2009 schedules, last seed 2009, 19545371 pages compared, 144422 waits
+checker: 1353 s, 2028 schedules, last seed 2028, 19645242 pages compared, 145576 waits
+checker: 1414 s, 2076 schedules, last seed 2076, 20049384 pages compared, 148664 waits
+checker: 1475 s, 2148 schedules, last seed 2148, 20707812 pages compared, 154508 waits
+checker: 1545 s, 2194 schedules, last seed 2194, 21190916 pages compared, 157384 waits
+checker: 1606 s, 2212 schedules, last seed 2212, 21371219 pages compared, 159320 waits
+checker: 1666 s, 2264 schedules, last seed 2264, 22089794 pages compared, 162421 waits
+checker: 1726 s, 2354 schedules, last seed 2354, 22721689 pages compared, 166482 waits
+checker: 1787 s, 2461 schedules, last seed 2461, 23713212 pages compared, 175196 waits
+checker: after 1831 s:
+          2485  schedules
+          2271  schedules with memory still arriving
+      23880022  pages compared
+      11521777  reads through a mapping
+        632221  writes through a mapping
+       2818986  reads by the kernel in a system call
+        157591  writes by the kernel in a system call
+         79050  reads by the disk, straight from the mapping
+        125918  looks from outside answered
+          7319  looks from outside refused
+        305974  READ calls answered
+         36288  READ calls refused, a page was late
+        105752  ranges asked for with madvise
+        166594  pages given back
+        151018  pages put into a machine's memory by the WRITE call
+           473  pages of a machine's own given back over a late one
+          5298  freezes
+          3916  forks
+           361  merges
+          1734  regions removed on the way
+        109354  signals sent to readers and writers
+          2306  readers killed
+        177395  waits of the module for a late page
+       1404375  milliseconds waited, all waits together
+          1737  longest wait in milliseconds
+         23303  fills cut and taken up again
+           768  fillers killed
+         13742  writes over pages that were there, with other bytes
+         13680  writes over pages that were there, with a copy that fails
+         88935  wrong lists refused
+         23523  finishes refused, a page was missing
+        260729  pages of a layer still arriving put away
+        873695  pages found put away when a schedule ended
+             0  writes refused for want of room
+           138  layers failed on purpose
+        118018  accesses that met a page that will never come
+         52963  pages compared while they were written
+           345  pages compared of which a part could not be, after three writes at once
+checker: seeds 1 to 2485: 0 wrong bytes, 0 threads stuck
+exit 0

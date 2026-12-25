@@ -1,0 +1,24 @@
+stock 1: free memory 14255 MiB after the second, 13822 MiB after the last 0
+stock 2: free memory 13501 MiB after the second, 13506 MiB after the last 1
+stock 3: free memory 13783 MiB after the second, 13543 MiB after the last 1
+stock 4: free memory 13762 MiB after the second, 13499 MiB after the last 0
+stock 5: free memory 13552 MiB after the second, 13548 MiB after the last 1
+stock 6: free memory 13535 MiB after the second, 13771 MiB after the last 1
+f4 1: free memory 13744 MiB after the second, 13743 MiB after the last 1
+f4 2: free memory 13542 MiB after the second, 13516 MiB after the last 1
+f4 3: free memory 13581 MiB after the second, 13521 MiB after the last 1
+f4 4: free memory 13529 MiB after the second, 13484 MiB after the last 1
+f4 5: free memory 13580 MiB after the second, 13497 MiB after the last 1
+f4 6: free memory 13792 MiB after the second, 13636 MiB after the last 1
+stock 1: free memory 14386 MiB after the second, 13911 MiB after the last; passed 0; most in per-CPU lists meanwhile 460 MiB; after unload MemFree 13909 and lists 775 MiB
+f4 1: free memory 13985 MiB after the second, 13498 MiB after the last; passed 0; most in per-CPU lists meanwhile 810 MiB; after unload MemFree 13563 and lists 1120 MiB
+stock 2: free memory 13807 MiB after the second, 13823 MiB after the last; passed 1; most in per-CPU lists meanwhile 1123 MiB; after unload MemFree 13822 and lists 861 MiB
+f4 2: free memory 13814 MiB after the second, 13465 MiB after the last; passed 0; most in per-CPU lists meanwhile 865 MiB; after unload MemFree 13535 and lists 1149 MiB
+stock 3: free memory 13538 MiB after the second, 13459 MiB after the last; passed 1; most in per-CPU lists meanwhile 1162 MiB; after unload MemFree 13525 and lists 1159 MiB
+f4 3: free memory 13522 MiB after the second, 13776 MiB after the last; passed 1; most in per-CPU lists meanwhile 1158 MiB; after unload MemFree 13776 and lists 909 MiB
+stock 4: free memory 13587 MiB after the second, 14049 MiB after the last; passed 1; most in per-CPU lists meanwhile 1092 MiB; after unload MemFree 14049 and lists 636 MiB
+f4 4: free memory 13766 MiB after the second, 13281 MiB after the last; passed 0; most in per-CPU lists meanwhile 1031 MiB; after unload MemFree 13355 and lists 1329 MiB
+stock 5: free memory 13350 MiB after the second, 13787 MiB after the last; passed 1; most in per-CPU lists meanwhile 1324 MiB; after unload MemFree 13805 and lists 880 MiB
+f4 5: free memory 13617 MiB after the second, 13776 MiB after the last; passed 1; most in per-CPU lists meanwhile 972 MiB; after unload MemFree 13865 and lists 819 MiB
+stock 6: free memory 13879 MiB after the second, 13766 MiB after the last; passed 1; most in per-CPU lists meanwhile 838 MiB; after unload MemFree 13828 and lists 857 MiB
+f4 6: free memory 13546 MiB after the second, 13514 MiB after the last; passed 1; most in per-CPU lists meanwhile 1173 MiB; after unload MemFree 13541 and lists 1143 MiB

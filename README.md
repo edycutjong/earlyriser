@@ -8,6 +8,10 @@ or a processor that needs a page that isn't there yet waits for that page, and n
 can't wait gets an error at once: a look from another process, and a caller that can't let go of its memory lock. The
 storage server and the worker, which will use this, come next; until then no virtax machine wakes any faster.
 
+What was checked, and what failed on the way: [`results/module/`](results/module/README.md). In short, 20,000 random
+schedules in 2 hours on each of arm64 and x86-64 without one wrong byte, and virtax's own tests as before the change on
+arm64. On x86-64 one of them fails now and then, with the change and without.
+
 | Folder | What is in it |
 |---|---|
 | `patches/` | the change to virtax 0.1.20, one step a patch |

@@ -1,0 +1,3 @@
+word 0: e9e9e9e9e8e8e8e8
+word 182: c9c9c9c9c9c9c9c8
+31219905 copies of a page: the first word in halves 1353 times, other words 232 times

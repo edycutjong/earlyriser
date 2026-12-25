@@ -1,0 +1,28 @@
+$ checker late-paths
+2026-12-25T02:38:51Z, kernel 7.0.14-erdebug aarch64, 4 processors, module 45e39d2ae4444e37
+checker: a layer that isn't whole: listed; not read out, exported, merged or handed in twice
+checker: a load: waited for its page and had the right bytes
+checker: a page of the machine's own, given back: waited for its page and had the right bytes
+checker: a store: waited for its page and had the right bytes
+checker: a copy out of it in a system call: waited for its page and had the right bytes
+checker: a copy into it in a system call: waited for its page and had the right bytes
+checker: a read by the disk: waited for its page and had the right bytes
+checker: asking to read: waited for its page and had the right bytes
+checker: asking to write: waited for its page and had the right bytes
+checker: a look from outside, and the READ call: an error at once, nothing counted
+checker: a caller that holds on to its lock: an error at once, counted
+checker: KVM's worker: a second at most, then an error; no page became the machine's own; its own page it gets
+checker: pages that were not declared: the older layer's at once
+checker: two machines and one page: asked for once, laid once, right for both
+checker: a store of a machine that is frozen meanwhile: lands in the new layer; a fork has the bytes from before
+checker: a load of a machine that is frozen meanwhile: waited for its page and had the right bytes
+checker: a layer given up: waits end with an error, counted for the machine; a look from outside isn't; what is here stays
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: a late page beside pages put away: waited for its page and had the right bytes
+checker: pages put away beside late ones: 256 put away, brought back without a wait, the late ones waited for
+exit 0

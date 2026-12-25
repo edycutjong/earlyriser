@@ -1,0 +1,4 @@
+[   64.858234] earlyriser: checker 1798166328104068854 start
+[   64.888315] virtax_host: loading out-of-tree module taints kernel.
+[   68.787535] virtax_host: checker needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)
+[   71.926501] earlyriser: checker 1798166328104068854 end

@@ -4,6 +4,7 @@
  * the first load of a copy finds no page, arm64's copy_from_user tries a single byte; if the page is back by then, one
  * byte is copied, and the rest in another go. A word written in between has its first byte from before. That can be
  * any word of the page, as a copy that stops halfway begins again there.
+ * On x86-64 a word can come in halves too, far less often.
  * So the checker asks that every byte is from before or after a write, and not every word (src/content.rs).
  *
  * usage: cc -O2 -pthread torn.c -o torn && ./torn [SECONDS]

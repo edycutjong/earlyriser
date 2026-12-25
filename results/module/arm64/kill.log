@@ -1,0 +1,17 @@
+$ checker kill
+2026-12-25T03:34:19Z, kernel 7.0.0-48-generic aarch64, 4 processors, module e901e6bb2f44291c
+checker: readers killed while they wait: gone within a second
+checker: a copy in a system call with a signal every 10 ms: 27 waits in 3 s
+checker: a load with a signal every 10 ms: 109 waits in 3 s
+checker: a filler that is gone: its pages stay; the next is told what is missing and who waits, and finishes
+checker: a mapping undone while somebody waits in it: at once; the waiter gets an error
+checker: 64 workers: errors within 2 s, none mapped, no page of the machine's own; served once every layer is whole
+checker: 64 workers, with no room left: errors within 2 s, none mapped, no page of the machine's own; served once every layer is whole
+checker: a copy with signals and without a filler: an error after 60.1 s
+checker: a wait without a filler: an error after 61.1 s
+checker: a wait with fillers that bring nothing: an error after 61.1 s
+checker: a machine that needed nothing for 70 s without a filler: waits for the next one, and has the right bytes
+checker: a wait after a refusal, with nobody back: an error 90.3 s after it
+checker: a filler refused for room for three minutes: 29 refusals, no error, then the right bytes
+checker: the end: the module holds nothing
+exit 0

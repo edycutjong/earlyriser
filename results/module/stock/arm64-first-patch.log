@@ -1,0 +1,40 @@
+== seed 1
+2026-12-25T06:21:00Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 398263 times 4 threads of 4 machines met at one page of a shared layer, 1593052 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 4112384, put_away: 62996480, room: 1010745344, layers: 6, regions: 4 })
+exit 0
+== seed 2
+2026-12-25T06:31:02Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 435291 times 4 threads of 4 machines met at one page of a shared layer, 1741164 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3616768, put_away: 63492096, room: 1010249728, layers: 6, regions: 4 })
+exit 0
+== seed 3
+2026-12-25T06:41:05Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 426812 times 4 threads of 4 machines met at one page of a shared layer, 1707248 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 4493312, put_away: 62619648, room: 1009942528, layers: 6, regions: 4 })
+exit 0
+== seed 4
+2026-12-25T06:51:08Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 425690 times 4 threads of 4 machines met at one page of a shared layer, 1702760 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 4046848, put_away: 63062016, room: 1010679808, layers: 6, regions: 4 })
+exit 0
+== seed 5
+2026-12-25T07:01:10Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 427335 times 4 threads of 4 machines met at one page of a shared layer, 1709340 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 4280320, put_away: 62828544, room: 1010552832, layers: 6, regions: 4 })
+exit 0
+== seed 6
+2026-12-25T07:11:13Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 427602 times 4 threads of 4 machines met at one page of a shared layer, 1710408 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3256320, put_away: 63852544, room: 1009889280, layers: 6, regions: 4 })
+exit 0
+== seed 7
+2026-12-25T07:21:15Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 426854 times 4 threads of 4 machines met at one page of a shared layer, 1707416 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3039232, put_away: 64069632, room: 1009672192, layers: 6, regions: 4 })
+exit 0
+== seed 8
+2026-12-25T07:31:18Z, kernel 7.0.0-48-generic aarch64, 4 processors, module 2af1d33942a7573f
+checker: shared: 426822 times 4 threads of 4 machines met at one page of a shared layer, 1707288 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3059712, put_away: 64049152, room: 1009692672, layers: 6, regions: 4 })
+exit 0

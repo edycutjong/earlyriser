@@ -1,0 +1,6 @@
+$ checker shared --early --minutes 3
+2026-12-25T03:38:50Z, kernel 7.0.0-48-generic aarch64, 4 processors, module e901e6bb2f44291c
+checker: shared: 11007 times 4 threads of 4 machines met at one page of a shared layer, 1420200 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 102400, put_away: 67002368, room: 1006739456, layers: 6, regions: 4 })
+checker: shared: of the layer still coming in, 8191 of 8192 pages arrived, 8166 put away
+exit 0

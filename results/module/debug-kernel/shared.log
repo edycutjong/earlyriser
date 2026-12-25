@@ -1,0 +1,6 @@
+$ checker shared --early --minutes 3 --stuck 300
+2026-12-25T03:14:10Z, kernel 7.0.14-erdebug aarch64, 4 processors, module 45e39d2ae4444e37
+checker: shared: 13646 times 4 threads of 4 machines met at one page of a shared layer, 1760624 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 180224, put_away: 66924544, room: 1006817280, layers: 6, regions: 4 })
+checker: shared: of the layer still coming in, 8191 of 8192 pages arrived, 8147 put away
+exit 0

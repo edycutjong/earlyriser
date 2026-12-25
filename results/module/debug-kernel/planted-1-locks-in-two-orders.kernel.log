@@ -1,0 +1,88 @@
+[   77.877121] earlyriser: checker 1798169499924635358 start
+[   77.903384] kernel: virtax_host: loading out-of-tree module taints kernel.
+[   81.587087] kernel: virtax_host: checker needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)
+[   83.714140] kernel: 
+[   83.714298] kernel: ======================================================
+[   83.714337] kernel: WARNING: possible circular locking dependency detected
+[   83.714363] kernel: 7.0.14-erdebug #2 Tainted: G           O       
+[   83.714385] kernel: ------------------------------------------------------
+[   83.714439] kernel: checker/2975 is trying to acquire lock:
+[   83.714482] kernel: ffff800008bfa098 (virtax_late_other){+.+.}-{3:3}, at: virtax_late_opened+0x34/0x98 [virtax_host]
+[   83.714510] kernel: 
+                       but task is already holding lock:
+[   83.714539] kernel: ffff0000059b8618 (&late->lock){+.+.}-{3:3}, at: virtax_late_opened+0x28/0x98 [virtax_host]
+[   83.714577] kernel: 
+                       which lock already depends on the new lock.
+[   83.714599] kernel: 
+                       the existing dependency chain (in reverse order) is:
+[   83.714625] kernel: 
+                       -> #1 (&late->lock){+.+.}-{3:3}:
+[   83.714650] kernel:        _raw_spin_lock+0x74/0xc8
+[   83.714721] kernel:        virtax_late_closed+0x38/0x88 [virtax_host]
+[   83.714751] kernel:        virtax_storage_close+0x108/0x118 [virtax_host]
+[   83.714777] kernel:        virtax_storage_release+0x5c/0xa8 [virtax_host]
+[   83.714803] kernel:        __fput+0x1a4/0x4c0
+[   83.714828] kernel:        fput_close_sync+0xe4/0x230
+[   83.714852] kernel:        __arm64_sys_close+0x58/0xb0
+[   83.714882] kernel:        invoke_syscall.constprop.0+0x9c/0x180
+[   83.714914] kernel:        el0_svc_common.constprop.0+0x80/0x180
+[   83.714939] kernel:        do_el0_svc+0x3c/0x70
+[   83.714955] kernel:        el0_svc+0x5c/0x2e0
+[   83.714975] kernel:        el0t_64_sync_handler+0xc0/0x108
+[   83.714992] kernel:        el0t_64_sync+0x1b8/0x1c0
+[   83.715066] kernel: 
+                       -> #0 (virtax_late_other){+.+.}-{3:3}:
+[   83.715091] kernel:        __lock_acquire+0x1538/0x21e8
+[   83.715113] kernel:        lock_acquire+0x448/0x500
+[   83.715133] kernel:        _raw_spin_lock+0x74/0xc8
+[   83.715153] kernel:        virtax_late_opened+0x34/0x98 [virtax_host]
+[   83.716230] kernel:        virtax_storage_open+0x1d8/0x2a0 [virtax_host]
+[   83.716274] kernel:        virtax_storage_bind+0x164/0x2f8 [virtax_host]
+[   83.716305] kernel:        virtax_storage_unlocked_ioctl+0x26c/0x560 [virtax_host]
+[   83.716332] kernel:        __arm64_sys_ioctl+0xf4/0x180
+[   83.716361] kernel:        invoke_syscall.constprop.0+0x9c/0x180
+[   83.716382] kernel:        el0_svc_common.constprop.0+0x80/0x180
+[   83.716404] kernel:        do_el0_svc+0x3c/0x70
+[   83.716425] kernel:        el0_svc+0x5c/0x2e0
+[   83.716445] kernel:        el0t_64_sync_handler+0xc0/0x108
+[   83.716465] kernel:        el0t_64_sync+0x1b8/0x1c0
+[   83.716492] kernel: 
+                       other info that might help us debug this:
+[   83.716519] kernel:  Possible unsafe locking scenario:
+[   83.716540] kernel:        CPU0                    CPU1
+[   83.716560] kernel:        ----                    ----
+[   83.716577] kernel:   lock(&late->lock);
+[   83.716604] kernel:                                lock(virtax_late_other);
+[   83.716625] kernel:                                lock(&late->lock);
+[   83.716649] kernel:   lock(virtax_late_other);
+[   83.716671] kernel: 
+                        *** DEADLOCK ***
+[   83.716702] kernel: 2 locks held by checker/2975:
+[   83.716725] kernel:  #0: ffff800008bf5b28 (virtax_mutex){+.+.}-{4:4}, at: virtax_lock+0x28/0x50 [virtax_host]
+[   83.716755] kernel:  #1: ffff0000059b8618 (&late->lock){+.+.}-{3:3}, at: virtax_late_opened+0x28/0x98 [virtax_host]
+[   83.716776] kernel: 
+                       stack backtrace:
+[   83.716798] kernel: CPU: 1 UID: 0 PID: 2975 Comm: checker Tainted: G           O        7.0.14-erdebug #2 PREEMPT(lazy) 
+[   83.716816] kernel: Tainted: [O]=OOT_MODULE
+[   83.716835] kernel: Hardware name: QEMU QEMU Virtual Machine, BIOS edk2-stable202402-prebuilt.qemu.org 02/14/2024
+[   83.716856] kernel: Call trace:
+[   83.716881] kernel:  show_stack+0x24/0x50 (C)
+[   83.716901] kernel:  dump_stack_lvl+0xa0/0xf0
+[   83.716918] kernel:  dump_stack+0x20/0x48
+[   83.716943] kernel:  print_circular_bug+0x27c/0x2c8
+[   83.716971] kernel:  check_noncircular+0x198/0x1b8
+[   83.716991] kernel:  __lock_acquire+0x1538/0x21e8
+[   83.717106] kernel:  lock_acquire+0x448/0x500
+[   83.717131] kernel:  _raw_spin_lock+0x74/0xc8
+[   83.717151] kernel:  virtax_late_opened+0x34/0x98 [virtax_host]
+[   83.717172] kernel:  virtax_storage_open+0x1d8/0x2a0 [virtax_host]
+[   83.717198] kernel:  virtax_storage_bind+0x164/0x2f8 [virtax_host]
+[   83.717223] kernel:  virtax_storage_unlocked_ioctl+0x26c/0x560 [virtax_host]
+[   83.717243] kernel:  __arm64_sys_ioctl+0xf4/0x180
+[   83.717272] kernel:  invoke_syscall.constprop.0+0x9c/0x180
+[   83.717288] kernel:  el0_svc_common.constprop.0+0x80/0x180
+[   83.717311] kernel:  do_el0_svc+0x3c/0x70
+[   83.717348] kernel:  el0_svc+0x5c/0x2e0
+[   83.717375] kernel:  el0t_64_sync_handler+0xc0/0x108
+[   83.717392] kernel:  el0t_64_sync+0x1b8/0x1c0
+[   84.770104] earlyriser: checker 1798169499924635358 end

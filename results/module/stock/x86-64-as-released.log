@@ -1,0 +1,48 @@
+== seed 1
+2026-12-25T06:04:46Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 252630 times 4 threads of 4 machines met at one page of a shared layer, 1010520 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 2936832, put_away: 64172032, room: 1009569792, layers: 6, regions: 4 })
+exit 0
+== seed 2
+2026-12-25T06:19:50Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 250782 times 4 threads of 4 machines met at one page of a shared layer, 1003128 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3137536, put_away: 63971328, room: 1009668096, layers: 6, regions: 4 })
+exit 0
+== seed 3
+2026-12-25T06:34:53Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 251010 times 4 threads of 4 machines met at one page of a shared layer, 1004040 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3620864, put_away: 63488000, room: 1010253824, layers: 6, regions: 4 })
+exit 0
+== seed 4
+2026-12-25T06:49:57Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: WRONG in the schedule of seed 4: WRONG BYTES at word 0 of page 709, by a load, region region-1
+    part 0: found page 709 as write 1 left it; right would be page 709, write 2
+    part 1: found page 709 as write 1 left it; right would be page 709, write 2
+    part 2: found page 709 as write 1 left it; right would be page 709, write 2
+    part 3: found page 709 as write 1 left it; right would be page 709, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 5
+2026-12-25T07:03:49Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 252296 times 4 threads of 4 machines met at one page of a shared layer, 1009184 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 3072000, put_away: 64036864, room: 1009704960, layers: 6, regions: 4 })
+exit 0
+== seed 6
+2026-12-25T07:18:53Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: WRONG in the schedule of seed 6: WRONG BYTES at word 0 of page 1106, by a load, region region-1
+    part 0: found page 1106 as write 1 left it; right would be page 1106, write 2
+    part 1: found page 1106 as write 1 left it; right would be page 1106, write 2
+    part 2: found page 1106 as write 1 left it; right would be page 1106, write 2
+    part 3: found page 1106 as write 1 left it; right would be page 1106, write 2
+    its layers, oldest first: shared-below (has it), shared-above (has it)
+exit 1
+== seed 7
+2026-12-25T07:31:40Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 251437 times 4 threads of 4 machines met at one page of a shared layer, 1005748 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 2641920, put_away: 64466944, room: 1009274880, layers: 6, regions: 4 })
+exit 0
+== seed 8
+2026-12-25T07:46:44Z, kernel 7.0.0-1021-aws x86_64, 4 processors, module 4c0b1b8dafe47bf4
+checker: shared: 252604 times 4 threads of 4 machines met at one page of a shared layer, 1010416 pages compared, 0 wrong bytes
+checker: shared: Ok(Held { in_memory: 2207744, put_away: 64901120, room: 1008840704, layers: 6, regions: 4 })
+exit 0

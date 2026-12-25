@@ -1,0 +1,30 @@
+$ checker random --schedules 1000 --minutes 30 --seed 1 --stuck 300
+2026-12-25T02:07:43Z, kernel 7.0.14-erdebug aarch64, 4 processors, module 45e39d2ae4444e37
+checker: module interface 3, layers arriving while machines run, put-away in half of the schedules, seeds from 1
+checker: 60 s, 136 schedules, last seed 136, 1646029 pages compared, 12221 waits
+checker: 121 s, 274 schedules, last seed 274, 3220352 pages compared, 21916 waits
+checker: 182 s, 376 schedules, last seed 376, 4268048 pages compared, 30033 waits
+checker: 242 s, 501 schedules, last seed 501, 5082426 pages compared, 38754 waits
+checker: 302 s, 594 schedules, last seed 594, 5800230 pages compared, 44289 waits
+checker: 362 s, 689 schedules, last seed 689, 6745401 pages compared, 51175 waits
+checker: 422 s, 762 schedules, last seed 762, 7650938 pages compared, 56794 waits
+checker: 484 s, 864 schedules, last seed 864, 8577990 pages compared, 63228 waits
+checker: 546 s, 930 schedules, last seed 930, 9256865 pages compared, 67849 waits
+checker: 606 s, 1019 schedules, last seed 1019, 9935432 pages compared, 71621 waits
+checker: 666 s, 1091 schedules, last seed 1091, 10711670 pages compared, 79304 waits
+checker: 726 s, 1184 schedules, last seed 1184, 11434893 pages compared, 85480 waits
+checker: 786 s, 1275 schedules, last seed 1275, 12121729 pages compared, 93176 waits
+checker: 846 s, 1377 schedules, last seed 1377, 13107448 pages compared, 102260 waits
+checker: 906 s, 1471 schedules, last seed 1471, 14383411 pages compared, 108614 waits
+checker: 966 s, 1583 schedules, last seed 1583, 15315539 pages compared, 115178 waits
+checker: 1028 s, 1687 schedules, last seed 1687, 16193360 pages compared, 121467 waits
+checker: WRONG in the schedule of seed 1763: WRONG BYTES at word 0 of page 91, by a system call that reads, region region-6302, which has a page of its own there
+    part 0: found page 21 as write 577017 left it, but only its first 8 bytes; right would be page 91, zeros or write 577017
+    part 1: found all zeros; right would be page 91, zeros or write 577017
+    part 2: found all zeros; right would be page 91, zeros or write 577017
+    part 3: found all zeros; right would be page 91, zeros or write 577017
+    its layers, oldest first: er-layer-0 (has it), er-layer-1 (late or just laid, not whole), er-layer-2 (has it), er-layer-3 (late or just laid, not whole), er-file-4 (has it), er-layer-5 (has it, not whole)
+[  377.649967] WARNING: possible circular locking dependency detected
+[  377.732570] Call trace:
+earlyriser: the kernel had something to say
+exit 1

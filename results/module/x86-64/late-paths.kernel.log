@@ -1,0 +1,3 @@
+[ 6776.636704] earlyriser: checker 1798164019146507183 start
+[ 6777.645754] virtax_host: checker needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)
+[ 6780.541883] earlyriser: checker 1798164019146507183 end

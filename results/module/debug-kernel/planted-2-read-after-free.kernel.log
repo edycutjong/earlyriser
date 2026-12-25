@@ -1,0 +1,82 @@
+[   99.688088] earlyriser: checker 1798169521739842917 start
+[  102.551109] kernel: virtax_host: checker needs a page that has not come yet and can't let go of its memory lock to wait for it: it gets an error (told once)
+[  104.526256] kernel: ==================================================================
+[  104.526390] kernel: BUG: KASAN: slab-use-after-free in virtax_storage_declare+0x1dc/0x338 [virtax_host]
+[  104.526416] kernel: Read of size 8 at addr ffff0000c610fd10 by task checker/3889
+[  104.526456] kernel: 
+[  104.526488] kernel: CPU: 2 UID: 0 PID: 3889 Comm: checker Tainted: G           O        7.0.14-erdebug #2 PREEMPT(lazy) 
+[  104.526514] kernel: Tainted: [O]=OOT_MODULE
+[  104.526546] kernel: Hardware name: QEMU QEMU Virtual Machine, BIOS edk2-stable202402-prebuilt.qemu.org 02/14/2024
+[  104.526567] kernel: Call trace:
+[  104.526592] kernel:  show_stack+0x24/0x50 (C)
+[  104.526616] kernel:  dump_stack_lvl+0xa0/0xf0
+[  104.526642] kernel:  print_report+0x16c/0x4f0
+[  104.526666] kernel:  kasan_report+0xb4/0x270
+[  104.526688] kernel:  __asan_load8+0x9c/0xe0
+[  104.526713] kernel:  virtax_storage_declare+0x1dc/0x338 [virtax_host]
+[  104.526733] kernel:  virtax_storage_unlocked_ioctl+0x388/0x560 [virtax_host]
+[  104.526760] kernel:  __arm64_sys_ioctl+0xf4/0x180
+[  104.526790] kernel:  invoke_syscall.constprop.0+0x9c/0x180
+[  104.526811] kernel:  el0_svc_common.constprop.0+0x80/0x180
+[  104.526837] kernel:  do_el0_svc+0x3c/0x70
+[  104.526874] kernel:  el0_svc+0x5c/0x2e0
+[  104.526899] kernel:  el0t_64_sync_handler+0xc0/0x108
+[  104.526920] kernel:  el0t_64_sync+0x1b8/0x1c0
+[  104.526952] kernel: 
+[  104.526972] kernel: Allocated by task 3889:
+[  104.526999] kernel:  kasan_save_stack+0x44/0x88
+[  104.527125] kernel:  kasan_save_track+0x24/0x58
+[  104.527155] kernel:  kasan_save_alloc_info+0x48/0x90
+[  104.527205] kernel:  __kasan_kmalloc+0xd8/0x110
+[  104.527236] kernel:  __kvmalloc_node_noprof+0x26c/0x7a0
+[  104.527258] kernel:  virtax_alloc+0x2c/0x60 [virtax_host]
+[  104.527279] kernel:  virtax_storage_said+0xb0/0x3f0 [virtax_host]
+[  104.527301] kernel:  virtax_storage_unlocked_ioctl+0x35c/0x560 [virtax_host]
+[  104.527327] kernel:  __arm64_sys_ioctl+0xf4/0x180
+[  104.527520] kernel:  invoke_syscall.constprop.0+0x9c/0x180
+[  104.527595] kernel:  el0_svc_common.constprop.0+0x80/0x180
+[  104.527617] kernel:  do_el0_svc+0x3c/0x70
+[  104.527649] kernel:  el0_svc+0x5c/0x2e0
+[  104.527721] kernel:  el0t_64_sync_handler+0xc0/0x108
+[  104.527747] kernel:  el0t_64_sync+0x1b8/0x1c0
+[  104.527788] kernel: 
+[  104.527827] kernel: Freed by task 3889:
+[  104.527850] kernel:  kasan_save_stack+0x44/0x88
+[  104.527870] kernel:  kasan_save_track+0x24/0x58
+[  104.527893] kernel:  kasan_save_free_info+0x50/0xc0
+[  104.527916] kernel:  __kasan_slab_free+0x9c/0xe8
+[  104.527938] kernel:  kfree+0x220/0x620
+[  104.527982] kernel:  kvfree+0x58/0x80
+[  104.528020] kernel:  virtax_free+0x1c/0x40 [virtax_host]
+[  104.528054] kernel:  virtax_storage_declare+0x1d4/0x338 [virtax_host]
+[  104.528084] kernel:  virtax_storage_unlocked_ioctl+0x388/0x560 [virtax_host]
+[  104.528113] kernel:  __arm64_sys_ioctl+0xf4/0x180
+[  104.528146] kernel:  invoke_syscall.constprop.0+0x9c/0x180
+[  104.528178] kernel:  el0_svc_common.constprop.0+0x80/0x180
+[  104.528199] kernel:  do_el0_svc+0x3c/0x70
+[  104.528226] kernel:  el0_svc+0x5c/0x2e0
+[  104.528331] kernel:  el0t_64_sync_handler+0xc0/0x108
+[  104.528356] kernel:  el0t_64_sync+0x1b8/0x1c0
+[  104.528375] kernel: 
+[  104.528397] kernel: The buggy address belongs to the object at ffff0000c610fd00
+                        which belongs to the cache kmalloc-rnd-05-64 of size 64
+[  104.528424] kernel: The buggy address is located 16 bytes inside of
+                        freed 64-byte region [ffff0000c610fd00, ffff0000c610fd40)
+[  104.528460] kernel: 
+[  104.528484] kernel: The buggy address belongs to the physical page:
+[  104.528514] kernel: page: refcount:0 mapcount:0 mapping:0000000000000000 index:0xffff0000c610f780 pfn:0x10610f
+[  104.528552] kernel: flags: 0x17fffc000000200(workingset|node=0|zone=2|lastcpupid=0x1ffff)
+[  104.528579] kernel: page_type: f5(slab)
+[  104.528603] kernel: raw: 017fffc000000200 ffff0000c000db80 fffffdffc0001390 ffff0000c000b708
+[  104.528629] kernel: raw: ffff0000c610f780 000000080020001d 00000000f5000000 0000000000000000
+[  104.528653] kernel: page dumped because: kasan: bad access detected
+[  104.528685] kernel: 
+[  104.528710] kernel: Memory state around the buggy address:
+[  104.528733] kernel:  ffff0000c610fc00: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[  104.528757] kernel:  ffff0000c610fc80: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[  104.528778] kernel: >ffff0000c610fd00: fa fb fb fb fb fb fb fb fc fc fc fc fc fc fc fc
+[  104.528800] kernel:                          ^
+[  104.528817] kernel:  ffff0000c610fd80: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[  104.528839] kernel:  ffff0000c610fe00: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[  104.528860] kernel: ==================================================================
+[  105.425272] earlyriser: checker 1798169521739842917 end
