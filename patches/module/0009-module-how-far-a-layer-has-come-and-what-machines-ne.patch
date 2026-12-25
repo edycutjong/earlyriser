@@ -16,10 +16,10 @@ meanwhile.
  worker/kernel/zig/Region.zig   |   3 +
  worker/kernel/zig/abi.zig      |  57 ++++++++++++++++++-
  worker/kernel/zig/control.zig  | 101 +++++++++++++++++++++++++++++++++
- worker/kernel/zig/fault.zig    |  16 +++++-
+ worker/kernel/zig/fault.zig    |  15 ++++-
  worker/kernel/zig/kernel.zig   |  14 +++++
  worker/kernel/zig/runs.zig     |  19 +++++++
- 9 files changed, 270 insertions(+), 14 deletions(-)
+ 9 files changed, 269 insertions(+), 14 deletions(-)
 
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
 index 077b400b7121..ae7fca4181bf 100644
@@ -382,10 +382,10 @@ index d35106fffc02..96457bc63255 100644
      kernel.lock.hold();
      const answer = switch (command) {
 diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
-index 80acdd39a1e9..d1ff39f074e7 100644
+index fdf944e35770..e72458b76ff5 100644
 --- a/worker/kernel/zig/fault.zig
 +++ b/worker/kernel/zig/fault.zig
-@@ -124,16 +124,28 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+@@ -124,9 +124,15 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
      const caller = kernel.late.caller(fault, &state, &most);
      const works = current == null and (caller == .works_first or caller == .works_again);
      const found = chain.find(index) orelse return if (works) .{ .answer = -E.IO } else null;
@@ -402,12 +402,12 @@ index 80acdd39a1e9..d1ff39f074e7 100644
      if (current != null) {
          // page_mkwrite, for a page of the machine's own that was given back
          // meanwhile: as for room below, the access faults again through ->fault.
-         region.zap(index, 1);
-         return .{ .answer = @intCast(kernel.fault.nopage()) };
-     }
--    if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
-+    if (caller == .looks_in) return .{ .answer = -E.IO };
-+    if (layer.whyFailed() != .none) {
+@@ -136,7 +142,12 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+     if (caller == .looks_in) return .{ .answer = -E.IO };
+     // Looked for again once the layer has failed: the page may have come between
+     // the look above and that, and then it stays. The wait below sees it.
+-    if (layer.whyFailed() != .none and layer.look(index) == .late) return .{ .answer = -E.IO };
++    if (layer.whyFailed() != .none and layer.look(index) == .late) {
 +        // The machine can't go on, and the error alone doesn't end it: KVM
 +        // keeps some of them to itself. Whoever runs it finds it by this.
 +        _ = @atomicRmw(u64, &region.met, .Add, 1, .monotonic);

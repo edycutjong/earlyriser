@@ -15,16 +15,16 @@ waits, as it is removed, until every such wait has left its code.
 
 A region made by CREATE is served as before: one flag is looked at.
 ---
- worker/kernel/c/late.c        | 54 +++++++++++++++++++
- worker/kernel/c/virtax.h      |  2 +
- worker/kernel/zig/Chain.zig   | 30 +++++++++++
- worker/kernel/zig/Region.zig  |  3 +-
- worker/kernel/zig/abi.zig     |  3 ++
- worker/kernel/zig/control.zig | 21 ++++++--
- worker/kernel/zig/fault.zig   | 98 ++++++++++++++++++++++++++++++++---
- worker/kernel/zig/kernel.zig  | 15 ++++++
- worker/kernel/zig/merge.zig   |  1 +
- 9 files changed, 213 insertions(+), 14 deletions(-)
+ worker/kernel/c/late.c        |  54 ++++++++++++++++++
+ worker/kernel/c/virtax.h      |   2 +
+ worker/kernel/zig/Chain.zig   |  30 ++++++++++
+ worker/kernel/zig/Region.zig  |   3 +-
+ worker/kernel/zig/abi.zig     |   3 +
+ worker/kernel/zig/control.zig |  21 +++++--
+ worker/kernel/zig/fault.zig   | 101 +++++++++++++++++++++++++++++++---
+ worker/kernel/zig/kernel.zig  |  15 +++++
+ worker/kernel/zig/merge.zig   |   1 +
+ 9 files changed, 216 insertions(+), 14 deletions(-)
 
 diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
 index 0ea483d26f2c..5c4876a37764 100644
@@ -251,10 +251,10 @@ index d0d43a6a6e08..d35106fffc02 100644
          abi.control.map => mapRegion(@ptrCast(@alignCast(argument))),
          abi.control.freeze => freezeRegion(@ptrCast(@alignCast(argument))),
 diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
-index 92a9598066ce..ae69e46cdfd3 100644
+index 92a9598066ce..2034eefbad36 100644
 --- a/worker/kernel/zig/fault.zig
 +++ b/worker/kernel/zig/fault.zig
-@@ -88,11 +88,79 @@ fn around(memory: *Memory, region: *Region, offset: u64, index: u64, fault: *ker
+@@ -88,11 +88,82 @@ fn around(memory: *Memory, region: *Region, offset: u64, index: u64, fault: *ker
      }
  }
  
@@ -290,7 +290,10 @@ index 92a9598066ce..ae69e46cdfd3 100644
 +    var state: u32 = 0;
 +    var most: u64 = 0;
 +    const caller = kernel.late.caller(fault, &state, &most);
-+    if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
++    if (caller == .looks_in) return .{ .answer = -E.IO };
++    // Looked for again once the layer has failed: the page may have come between
++    // the look above and that, and then it stays. The wait below sees it.
++    if (layer.whyFailed() != .none and layer.look(index) == .late) return .{ .answer = -E.IO };
 +    return switch (caller) {
 +        .waits => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
 +        .comes_back => .{ .answer = @intCast(kernel.fault.retry()) },
@@ -334,7 +337,7 @@ index 92a9598066ce..ae69e46cdfd3 100644
      if (Away.limited()) {
          const need = needed(region, index, write);
          if (need != 0) {
-@@ -118,15 +186,29 @@ export fn virtax_fault(memory: *Memory, offset: u64, fault: *kernel.VmFault, wri
+@@ -118,15 +189,29 @@ export fn virtax_fault(memory: *Memory, offset: u64, fault: *kernel.VmFault, wri
                  }
              }
              kernel.lock.holdBucket(region.table, bucket);

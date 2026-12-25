@@ -1,0 +1,17 @@
+A mistake, made on purpose: once the layer has failed the page isn't looked for
+again, with a millisecond between the look and that. It may have come meanwhile.
+
+diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
+index e72458b..0fd286c 100644
+--- a/worker/kernel/zig/fault.zig
++++ b/worker/kernel/zig/fault.zig
+@@ -142,7 +142,8 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+     if (caller == .looks_in) return .{ .answer = -E.IO };
+     // Looked for again once the layer has failed: the page may have come between
+     // the look above and that, and then it stays. The wait below sees it.
+-    if (layer.whyFailed() != .none and layer.look(index) == .late) {
++    kernel.nap();
++    if (layer.whyFailed() != .none) {
+         // The machine can't go on, and the error alone doesn't end it: KVM
+         // keeps some of them to itself. Whoever runs it finds it by this.
+         _ = @atomicRmw(u64, &region.met, .Add, 1, .monotonic);

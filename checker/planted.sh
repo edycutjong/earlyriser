@@ -55,7 +55,7 @@ for patch in "$root"/checker/planted/*.patch; do
         continue
     fi
     seed=$(sed -n 's/.*WRONG in the schedule of seed \([0-9]*\).*/\1/p' "$into/$name.log" | head -n 1)
-    how=$(grep -oE 'WRONG BYTES|STUCK' "$into/$name.log" | head -n 1 || true)
+    how=$(grep -oE 'WRONG BYTES|STUCK|ended with [A-Z][a-z ]+' "$into/$name.log" | head -n 1 || true)
     if [ -z "$seed" ] || [ -z "$how" ]; then
         say "$name: the checker ended without finding it: $into/$name.log"
         missed=$((missed + 1))
@@ -66,7 +66,7 @@ for patch in "$root"/checker/planted/*.patch; do
     load
     attempt "$into/$name.again.log" "${what[@]}" --seed "$seed" || true
     # The same finding from the same seed, and not just any end that isn't a success.
-    if grep -qE "WRONG in the schedule of seed $seed: $how" "$into/$name.again.log"; then
+    if grep -qE "WRONG in the schedule of seed $seed: .*$how" "$into/$name.again.log"; then
         again="yes, after $took ms"
     else
         again=no missed=$((missed + 1))

@@ -119,7 +119,7 @@ index 3ad90e4293e3..22dca739b45a 100644
 +    return .{ .page = found, .displaced = if (is_copy) from orelse kernel.page.zero() else null, .is_copy = is_copy };
  }
 diff --git a/worker/kernel/zig/fault.zig b/worker/kernel/zig/fault.zig
-index ae69e46cdfd3..80acdd39a1e9 100644
+index 2034eefbad36..fdf944e35770 100644
 --- a/worker/kernel/zig/fault.zig
 +++ b/worker/kernel/zig/fault.zig
 @@ -14,6 +14,7 @@ fn served(region: *Region, index: u64, fault: *kernel.VmFault, write: bool, curr
@@ -163,14 +163,17 @@ index ae69e46cdfd3..80acdd39a1e9 100644
      const layer = found.layer;
      const declared = layer.known() orelse return .{ .answer = -E.IO };
      if (current != null) {
-@@ -117,14 +133,12 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
+@@ -117,17 +133,15 @@ fn meets(region: *Region, index: u64, fault: *kernel.VmFault, current: ?*kernel.
          region.zap(index, 1);
          return .{ .answer = @intCast(kernel.fault.nopage()) };
      }
 -    var state: u32 = 0;
 -    var most: u64 = 0;
 -    const caller = kernel.late.caller(fault, &state, &most);
-     if (caller == .looks_in or layer.whyFailed() != .none) return .{ .answer = -E.IO };
+     if (caller == .looks_in) return .{ .answer = -E.IO };
+     // Looked for again once the layer has failed: the page may have come between
+     // the look above and that, and then it stays. The wait below sees it.
+     if (layer.whyFailed() != .none and layer.look(index) == .late) return .{ .answer = -E.IO };
      return switch (caller) {
 -        .waits => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
 +        .waits, .works_first => .{ .wait = .{ .layer = layer, .late = declared.late, .state = state, .most = most } },
