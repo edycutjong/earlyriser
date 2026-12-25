@@ -1,0 +1,5 @@
+# The Rust that virtax 0.1.20 is built with, so that one is enough.
+[toolchain]
+channel = "1.100"
+profile = "minimal"
+components = ["clippy"]

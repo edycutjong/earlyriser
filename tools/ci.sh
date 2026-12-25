@@ -5,8 +5,8 @@
 # usage: tools/ci.sh lint | leaks | module [--quick]
 #   lint     shell and Python, the licence of every file, each patch under the licence of what it changes
 #   leaks    secrets in the files and in the whole history; addresses, home folders and keys in the files
-#   module   builds the module with the patches applied, loads it, and runs virtax's own suite on it
-#            (--quick: a part of the suite, a few minutes)
+#   module   builds the module with the patches applied, loads it, and runs virtax's own suite on it, the tests our
+#            patches add, and the checker (--quick: a part of the suite and 300 schedules, a few minutes)
 set -euo pipefail
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
@@ -31,6 +31,13 @@ lint() {
     "$work/venv/bin/reuse" lint --quiet || { "$work/venv/bin/reuse" lint; return 1; }
     tools/source.sh
     tools/patch-licences.py
+    [ -x "$HOME/.cargo/bin/cargo" ] || tools/toolchain.sh
+    (
+        cd checker
+        export PATH="$HOME/.cargo/bin:$PATH" CARGO_TARGET_DIR=$work/checker-target
+        cargo clippy --quiet --locked -- -D warnings
+        cargo test --quiet --locked
+    )
     say "lint: ${#files[@]} shell scripts, the Python tests, licences and patches are fine"
 }
 
@@ -64,13 +71,19 @@ leaks() {
 }
 
 module() {
-    local filters=()
+    local filters=() schedules=2000
     # The parts of the suite that a change to looking pages up would break first, without the long runs.
-    [ "${1:-}" != --quick ] || filters=(bringing:: faults:: layers:: laying:: merge:: reading:: release:: removal::)
+    if [ "${1:-}" = --quick ]; then
+        filters=(bringing:: faults:: layers:: laying:: merge:: reading:: release:: removal::) schedules=300
+    fi
     tools/toolchain.sh
     tools/source.sh
     tools/build-module.sh
+    checker/lookups.sh
     checker/their-tests.sh --into "$work/ci-their-tests" "${filters[@]}"
+    checker/our-tests.sh --into "$work/ci-our-tests"
+    checker/run --into "$work/ci-checker" random --schedules "$schedules"
+    checker/run --into "$work/ci-checker" late-paths
 }
 
 case "${1:-}" in
