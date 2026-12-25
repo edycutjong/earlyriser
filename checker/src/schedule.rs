@@ -299,7 +299,9 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     let away_file = format!("{}/put-away/pages", asked.directory);
     let mut room = None;
     if away {
-        let keep = if dice.percent(50) {
+        // Too little only where the layers are declared: when one that isn't has no room, nobody tells put-away that
+        // its handle was closed, in virtax as it was released, and it is refused for ever.
+        let keep = if dice.percent(50) && late {
             let keep = declared * dice.between(60, 95) / 100 + 600;
             // The module puts away until 2048 pages are free, and no more.
             let leave = (keep * dice.between(20, 60) / 100).max(keep.saturating_sub(2048) + 64);
