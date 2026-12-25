@@ -128,8 +128,9 @@ fn random(options: &Options, control: &Control) {
     }
     summary(began);
     if late {
-        // A run in which the hard cases were rare is no proof, and fails. The least a schedule, on the whole.
-        let ran = COUNTS.schedules.load(Ordering::Relaxed);
+        // A run in which the hard cases were rare is no proof, and fails. The least a schedule, on the whole; one seed
+        // made again and again has what it has.
+        let ran = seed - options.seed;
         let away = if options.put_away { 1.0 } else { 0.0 };
         for (what, counted, least) in [
             ("waits", &COUNTS.waits, 10.0),
