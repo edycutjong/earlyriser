@@ -7,6 +7,7 @@
 #   WHAT and its options are the checker's own: run "checker/run help" for them.
 #   --into  where the log goes (work/checker unless given); an earlier log of the same WHAT there is replaced
 # The answer is 0 only when the checker found nothing, the module went away cleanly and the kernel said nothing.
+# shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"
@@ -31,7 +32,12 @@ if grep -q '^virtax_host ' /proc/modules; then
     sudo rmmod virtax_host || die "virtax's module is loaded and in use: this is not a machine to test on"
 fi
 log=$into/$1.log
-since=$(date +%s.%N)
+mark="earlyriser: checker $(date +%s%N)"
+note() { echo "$mark $1" | sudo tee /dev/kmsg >/dev/null; }
+note start
+sudo dmesg --follow >"$into/kernel.all" 2>/dev/null & # from the start: a long run pushes the first lines out of the kernel's buffer
+follower=$!
+trap 'sudo pkill -P "$follower" 2>/dev/null || true; sudo kill "$follower" 2>/dev/null || true' EXIT
 sudo insmod "$module"
 # Two of the cases ask for pages as KVM's worker does: a module of ours, for tests, does that.
 asker=""
@@ -51,13 +57,25 @@ answer=0
 sudo "$checker" "$@" 2>&1 | tee -a "$log" || answer=$?
 [ -z "$asker" ] || sudo rmmod asker
 sudo rmmod virtax_host || { say "the module can't be unloaded" | tee -a "$log"; answer=1; }
-# What the kernel says when a module does what it must not. The two lines about the module's missing signature are not.
-if sudo journalctl --dmesg --since "@$since" --no-hostname -o short-monotonic |
-    grep -E 'WARNING|BUG|KASAN|lockdep|possible (circular|recursive)|Oops|hung_task|blocked for more|refcount|Call trace|virtax_host: [^lm]' |
-    grep -v 'checker needs a page that has not come yet and can.t let go of its memory lock' |
-    tee -a "$log" | grep .; then
+note end
+sleep 1
+sudo pkill -P "$follower" 2>/dev/null || true
+kernel=$into/$1.kernel.log
+awk -v mark="$mark start" 'index($0, mark) { on = 1 } on' "$into/kernel.all" >"$kernel"
+rm "$into/kernel.all"
+if ! grep -qF "$mark start" "$kernel" || ! grep -qF "$mark end" "$kernel"; then
+    say "the kernel's log of this run is not whole: $kernel" | tee -a "$log"
+    answer=1
+fi
+# What the kernel says when a module does what it must not. One line is expected: the module tells, once, of a caller
+# that can't let go of its memory lock, and one of the cases is such a caller.
+grep -E 'WARNING|BUG|Oops|KASAN|KCSAN|UBSAN|lockdep|possible (circular|recursive)|suspicious RCU|INFO: task|blocked for more|soft lockup|rcu.*(stall|detected)|refcount|[Cc]all [Tt]race|virtax_host: [^lm]' "$kernel" |
+    grep -v 'checker needs a page that has not come yet and can.t let go of its memory lock' >"$into/said" || true
+if [ -s "$into/said" ]; then
+    tee -a "$log" <"$into/said"
     say "the kernel had something to say" | tee -a "$log"
     answer=1
 fi
+rm "$into/said"
 echo "exit $answer" | tee -a "$log"
 exit "$answer"

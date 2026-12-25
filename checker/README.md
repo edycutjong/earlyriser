@@ -13,7 +13,7 @@ it came from. The checker speaks to the module through its devices. It needs no 
 | `run kill` | Readers, fillers and time limits that end while somebody waits. Takes about six minutes |
 | `run shared` | Several machines bring the same page of a shared layer back at the same moment; `--early` for a layer that is still coming in |
 | `planted.sh` | The checker on modules with a mistake made on purpose (`planted/`): it has to find each, and again from the seed |
-| `lookups.sh` | Lists every place in the module that reads a layer's pages; a new one that isn't on the list fails |
+| `lookups.sh` | Finds every place in the module that asks a layer's store itself, and fails when one is not on its list with a reason |
 | `their-tests.sh` | virtax's own suite for its module |
 | `our-tests.sh` | The tests our patches add to that suite |
 

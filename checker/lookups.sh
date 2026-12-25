@@ -32,6 +32,13 @@ storage.zig virtax_storage_pages look 1       the same
 storage.zig virtax_storage_ready get 1        a hand-in without a list, over which no machine can run
 storage.zig virtax_storage_lacks look 1       which declared pages are not here: this asks for exactly that
 storage.zig virtax_storage_ready_once look 1  the same
+Away.zig evictOne nextPage 1        the evictor: the next page in memory
+Away.zig evict hold 1               counts what was put away: no look at a page
+control.zig exportLayer writeTo 1   only a whole layer is written out
+merge.zig gather next 1             only whole layers are merged: the pages of each
+release.zig releasePage take 1      takes a page out of the machine's own layer
+runs.zig inStore next 1             HOLDS tells which pages are here now, of a layer still arriving too
+storage.zig virtax_storage_declare next 1     whether the layer has any page yet
 END
 }
 found=$(cd "$zig" && awk '
@@ -39,7 +46,7 @@ found=$(cd "$zig" && awk '
     match($0, /fn [A-Za-z_]+\(/) { in_function = substr($0, RSTART + 3, RLENGTH - 4) }
     /^[ \t]*\/\// { next }
     { line = $0
-      while (match(line, /kernel\.store\.(look|get|slot|read|isAbsent)\(/)) {
+      while (match(line, /kernel\.store\.(look|get|slot|read|isAbsent|next|nextPage|writeTo|take|hold)\(/)) {
           call = substr(line, RSTART + 13, RLENGTH - 14)
           count[FILENAME " " in_function " " call]++
           line = substr(line, RSTART + RLENGTH) } }
@@ -48,5 +55,12 @@ wanted=$(listed | awk '{ print $1, $2, $3, $4 }' | LC_ALL=C sort)
 if [ "$found" != "$wanted" ]; then
     diff <(echo "$wanted") <(echo "$found") | grep '^[<>]' | sed 's/^</listed, not there:/; s/^>/there, not listed:/' >&2 || true
     die "somebody looks for pages past Layer.look"
+fi
+# The store under another name would pass unseen, and so would the C side looking into one by itself.
+if grep -nE '(=|return) *kernel\.store *[;,)]|usingnamespace|kernel\.store\.[a-zA-Z]+ *;' "$zig"/*.zig; then
+    die "the store has another name in the lines above: call it as kernel.store"
+fi
+if grep -nE '\b(xa_load|xas_load|xa_find|xas_find|xa_for_each|xas_for_each|xas_next)' "$zig"/../c/*.c | grep -v '/store\.c:'; then
+    die "the lines above look into a store outside store.c"
 fi
 say "lookups: $(echo "$found" | wc -l | tr -d ' ') places ask the store itself, each listed with its reason"

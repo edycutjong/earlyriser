@@ -64,7 +64,13 @@ for patch in "$root"/checker/planted/*.patch; do
     after=$took
     [[ $name == 5-* ]] || what=(random --schedules 1 --times 200)
     load
-    if attempt "$into/$name.again.log" "${what[@]}" --seed "$seed"; then again=no missed=$((missed + 1)); else again="yes, after $took ms"; fi
+    attempt "$into/$name.again.log" "${what[@]}" --seed "$seed" || true
+    # The same finding from the same seed, and not just any end that isn't a success.
+    if grep -qE "WRONG in the schedule of seed $seed: $how" "$into/$name.again.log"; then
+        again="yes, after $took ms"
+    else
+        again=no missed=$((missed + 1))
+    fi
     say "$name: $how, seed $seed, after $after ms; from the seed: $again"
     printf '%s\t%s\t%s\t%s ms\t%s\n' "$name" "$how" "$seed" "$after" "$again" >>"$table"
 done
