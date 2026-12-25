@@ -31,7 +31,7 @@ lint() {
     "$work/venv/bin/reuse" lint --quiet || { "$work/venv/bin/reuse" lint; return 1; }
     tools/source.sh
     tools/patch-licences.py
-    for patch in checker/planted/*.patch checker/planted/debug/*.patch; do
+    for patch in checker/planted/*.patch checker/planted/debug/*.patch checker/debug/*.patch; do
         git -C "$source_tree" apply --check "$root/$patch" || die "$patch no longer applies"
     done
     [ -x "$HOME/.cargo/bin/cargo" ] || tools/toolchain.sh

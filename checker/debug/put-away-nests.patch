@@ -1,7 +1,9 @@
 Only for a kernel with lockdep. Put-away takes one page's lock in every region
 that has the page. Two threads can't do that at once, because it holds the
 module's own lock while it does; this tells lockdep so, and lockdep then checks
-that it is true. virtax as it was released has the same locks and no such word.
+that it is true. It says so for whoever holds the module's own lock, so in which
+order such a holder takes them isn't looked at. virtax as it was released has the
+same locks and no such word.
 
 diff --git a/worker/kernel/c/lock.c b/worker/kernel/c/lock.c
 index 881c5e4..da94944 100644

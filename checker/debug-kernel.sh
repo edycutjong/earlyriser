@@ -6,26 +6,28 @@
 # Lockdep has two things to say about virtax as it was released, without our change, and is off after the first. To
 # hear what it says about the rest, this run differs from the module as it ships in two ways:
 #   - put-away takes one page's lock in every region that has the page. debug/put-away-nests.patch tells lockdep that
-#     only the holder of the module's own lock does that. It changes no code on a kernel without lockdep.
+#     only the holder of the module's own lock takes more than one. It changes no code on a kernel without lockdep. In
+#     which order that holder takes them is not looked at here, for put-away or for anybody else.
 #   - virtax writes to put-away's file, and looks into layers' files, with a page's lock held, while a direct write to
 #     another file takes that lock in a page fault. Lockdep has one class for all files of one kind of file system, so
 #     the module's files are on one here that nothing else uses. That hides the order from this run; it doesn't remove
 #     it from virtax.
 #
-# usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]
+# usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S] [--only-planted]
 #        (after tools/source.sh, on that kernel)
 # shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
 . "$(dirname "$0")/../tools/common.sh"
-into=$work/debug-kernel schedules=1000 minutes=30 seed=1
+into=$work/debug-kernel schedules=1000 minutes=30 seed=1 only=""
 while [ $# -gt 0 ]; do
     case "$1" in
     --into) into=$2 ;;
     --schedules) schedules=$2 ;;
     --minutes) minutes=$2 ;;
     --seed) seed=$2 ;;
-    *) die "usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]" ;;
+    --only-planted) only=1; shift; continue ;;
+    *) die "usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S] [--only-planted]" ;;
     esac
     shift 2
 done
@@ -59,18 +61,25 @@ for old in "$files/direct" "$files"; do ! mountpoint -q "$old" || sudo umount "$
 rm -f "$image"
 truncate -s 4G "$image"
 mkfs.ext2 -q "$image"
+unmount() {
+    for old in "$files/direct" "$files"; do ! mountpoint -q "$old" || sudo umount "$old" || true; done
+    rm -f "$image"
+}
+trap unmount EXIT
+trap 'exit 130' INT TERM
 sudo mount -t ext2 -o loop "$image" "$files"
 sudo mkdir "$files/direct"
 sudo mount --bind "$work/direct" "$files/direct"
-trap 'sudo umount "$files/direct" "$files" || true; rm -f "$image"' EXIT
 
-clean late-paths
-clean kill --stuck 300
-clean random --schedules "$schedules" --minutes "$minutes" --seed "$seed" --stuck 300
-clean shared --early --minutes 3 --stuck 300
+if [ -z "$only" ]; then
+    clean late-paths
+    clean kill --stuck 300
+    clean random --schedules "$schedules" --minutes "$minutes" --seed "$seed" --stuck 300
+    clean shared --early --minutes 3 --stuck 300
+fi
 
-# Last, because lockdep is off after this.
-for what in "1-read-after-free|BUG: KASAN: .*(use-after-free|slab-use-after-free)" "2-locks-in-two-orders|possible circular locking dependency"; do
+# Last, because lockdep is off after its report. It is off after one of KASAN's too, so its own comes first.
+for what in "1-locks-in-two-orders|possible circular locking dependency" "2-read-after-free|BUG: KASAN: .*(use-after-free|slab-use-after-free)"; do
     name=${what%%|*} report=${what#*|}
     git -C "$other/virtax" checkout --quiet --force
     git -C "$other/virtax" apply "$nests" "$root/checker/planted/debug/$name.patch"
@@ -81,4 +90,5 @@ for what in "1-read-after-free|BUG: KASAN: .*(use-after-free|slab-use-after-free
     grep -qE "$report" "$into/$name.kernel.log" || die "$name was not reported: $into/$name.kernel.log"
     say "$name: reported: $(grep -oE "$report.*" "$into/$name.kernel.log" | head -n 1)"
 done
+[ -z "$only" ] || { say "a debug kernel ($(uname -r)): both reporters speak up about a planted mistake"; exit 0; }
 say "a debug kernel ($(uname -r)): the module is silent over late-paths, kill, $schedules schedules or $minutes minutes, and shared --early; both reporters speak up about a planted mistake"
