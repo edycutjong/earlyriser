@@ -16,13 +16,13 @@ and so does everything with the setting off.
  worker/bin/src/main.rs                  |   1 +
  worker/bin/src/memory.rs                |   5 +-
  worker/bin/src/waiting.rs               |   3 +
- worker/bin/src/work.rs                  | 109 ++-
+ worker/bin/src/work.rs                  | 112 ++-
  worker/bin/src/work/alter.rs            |   3 +
- worker/bin/src/work/coming_in.rs        | 887 ++++++++++++++++++++++++
+ worker/bin/src/work/coming_in.rs        | 907 ++++++++++++++++++++++++
  worker/bin/src/work/tests.rs            | 127 +++-
- worker/bin/src/work/tests/early_wake.rs | 517 ++++++++++++++
+ worker/bin/src/work/tests/early_wake.rs | 545 ++++++++++++++
  worker/bin/src/work/used_before.rs      | 262 +++++++
- 10 files changed, 1902 insertions(+), 20 deletions(-)
+ 10 files changed, 1953 insertions(+), 20 deletions(-)
  create mode 100644 worker/bin/src/work/coming_in.rs
  create mode 100644 worker/bin/src/work/tests/early_wake.rs
  create mode 100644 worker/bin/src/work/used_before.rs
@@ -89,7 +89,7 @@ index 4202cb991d9f..a626ecc47efd 100644
      /// worker keeps it held still, with all of it, until it does.
      Moved,
 diff --git a/worker/bin/src/work.rs b/worker/bin/src/work.rs
-index b24c9b5209d8..662da582eb30 100644
+index b24c9b5209d8..1c9186891c98 100644
 --- a/worker/bin/src/work.rs
 +++ b/worker/bin/src/work.rs
 @@ -246,7 +246,13 @@ const MERGE_AGAIN: Duration = Duration::from_secs(60);
@@ -199,15 +199,17 @@ index b24c9b5209d8..662da582eb30 100644
                  .is_empty()
      }
  }
-@@ -7845,6 +7878,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
-         // move is still wanted.
+@@ -7846,6 +7879,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if wanted.moving.is_none() || waiting_point(&self.parts.cluster.state(), id).is_none() {
              waiting::over(id, waiting::Source::PointFirst);
-+            waiting::over(id, waiting::Source::MemoryFirst);
          }
++        if wanted.moving.is_none() || !self.memory_comes_in(id) {
++            waiting::over(id, waiting::Source::MemoryFirst);
++        }
          if wanted.wanted == Phase::Stopped && !self.holds_volumes_for(id) {
              self.arriving(id, false);
-@@ -7864,6 +7898,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         }
+@@ -7864,6 +7900,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if !behind.is_empty() && self.running.is_some() {
              return self.stop_behind(id, &behind).await;
          }
@@ -220,7 +222,7 @@ index b24c9b5209d8..662da582eb30 100644
          let local = self.running.as_ref().map(|running| running.phase);
          if local == Some(Phase::Running) && wanted.on.as_ref() == Some(&self.node()) {
              self.resume_held(id).await;
-@@ -8129,6 +8169,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8129,6 +8171,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                      );
                      return Ok(());
                  }
@@ -239,7 +241,7 @@ index b24c9b5209d8..662da582eb30 100644
                  let span = machine_span(
                      virtax_program::telemetry::metrics::spans::MACHINE_MOVE,
                      None,
-@@ -8197,7 +8249,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8197,7 +8251,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
              .regions
              .iter()
              .filter(|region| region.under.len() + 1 > self.longest)
@@ -251,7 +253,7 @@ index b24c9b5209d8..662da582eb30 100644
              .find(|(_, run)| !run.is_empty())
          else {
              return Ok(());
-@@ -9271,14 +9326,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9271,14 +9328,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                  }]
              }
          };
@@ -279,7 +281,7 @@ index b24c9b5209d8..662da582eb30 100644
              Ok(held) => Ok(held),
              Err(error) => {
                  durable::Window::ends(window);
-@@ -9397,6 +9463,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9397,6 +9465,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          wanted: &Machine,
          regions: &[Region],
          keeping: durable::Keeping,
@@ -287,7 +289,7 @@ index b24c9b5209d8..662da582eb30 100644
      ) -> anyhow::Result<HeldMachine> {
          lock(&self.held).0.entry(id.clone()).or_default().volumes = wanted
              .disks
-@@ -9407,10 +9474,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9407,10 +9476,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let memory = memory_name(id);
          for region in regions {
              let own = MemoryLayerName::from(fresh(&id.0));
@@ -303,7 +305,15 @@ index b24c9b5209d8..662da582eb30 100644
              lock(&self.held)
                  .0
                  .entry(id.clone())
-@@ -11443,6 +11511,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -11420,6 +11490,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+         }
+         if matches!(leaving, Leaving::Leaves) {
+             waiting::forget(id);
++            self.lost_memory_over(id);
+         }
+         if let Some(running) = self.running.take() {
+             self.sockets_remove(id);
+@@ -11443,6 +11514,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let Some(held) = found else {
              return Ok(());
          };
@@ -317,7 +327,7 @@ index b24c9b5209d8..662da582eb30 100644
          for region in &held.regions {
              let since = Instant::now();
              let mut outcome = self.remove_region(&region.name).await?;
-@@ -12128,6 +12203,7 @@ mod tests;
+@@ -12128,6 +12206,7 @@ mod tests;
  
  mod alter;
  mod built;
@@ -325,7 +335,7 @@ index b24c9b5209d8..662da582eb30 100644
  mod deleting;
  mod disks;
  pub(crate) mod durable;
-@@ -12142,6 +12218,7 @@ mod stopping;
+@@ -12142,6 +12221,7 @@ mod stopping;
  mod straight;
  mod switch;
  mod undo;
@@ -349,10 +359,10 @@ index d819928af8dc..77307cfa7afb 100644
                  Plug::Block(disk) => vmm::plug_request::Plug::Block(vmm::PlugBlock {
 diff --git a/worker/bin/src/work/coming_in.rs b/worker/bin/src/work/coming_in.rs
 new file mode 100644
-index 000000000000..23eb639c72e9
+index 000000000000..3fa9fb3ebc09
 --- /dev/null
 +++ b/worker/bin/src/work/coming_in.rs
-@@ -0,0 +1,887 @@
+@@ -0,0 +1,907 @@
 +//! Memory that still comes from the pool while the machine it is of runs.
 +//!
 +//! With `early_wake` set, a machine that starts from a point is made as soon
@@ -406,6 +416,12 @@ index 000000000000..23eb639c72e9
 +];
 +#[cfg(test)]
 +const AGAIN: [Duration; 1] = [Duration::from_millis(100)];
++/// How often the module is asked again which layers were coming in as this
++/// worker started, when it did not say.
++#[cfg(not(test))]
++const LISTED_AGAIN: Duration = Duration::from_secs(5);
++#[cfg(test)]
++const LISTED_AGAIN: Duration = Duration::from_millis(100);
 +/// How long the storage server may take to say it knows whose memory is late.
 +const LATE_TAKEN: Duration = Duration::from_secs(30);
 +
@@ -476,6 +492,21 @@ index 000000000000..23eb639c72e9
 +    /// whatever it is set to do now, and says to the storage server whose
 +    /// memory may be late: until it hears that, it asks for everybody's.
 +    pub(super) async fn coming_in_again(self: &Arc<Self>) {
++        if self.list_coming_in().await {
++            return;
++        }
++        let shared = Arc::clone(self);
++        tokio::spawn(async move {
++            loop {
++                tokio::time::sleep(LISTED_AGAIN).await;
++                if shared.list_coming_in().await {
++                    return;
++                }
++            }
++        });
++    }
++
++    async fn list_coming_in(self: &Arc<Self>) -> bool {
 +        let memory = Arc::clone(&self.parts.memory);
 +        match blocking(move || memory.all_arriving()).await {
 +            Ok(layers) => {
@@ -495,13 +526,14 @@ index 000000000000..23eb639c72e9
 +                // Then the storage server is told nothing, and goes on asking
 +                // for those it was last told of, or for every machine's.
 +                tracing::error!(
-+                    "the host module does not say which layers of memory are coming in: {error:#}"
++                    "the host module does not say which layers of memory are coming in; it is asked again: {error:#}"
 +                );
-+                return;
++                return false;
 +            }
 +        }
 +        self.say_late();
 +        self.look_after();
++        true
 +    }
 +
 +    /// Tells the storage server the volumes whose machine's memory may be
@@ -972,11 +1004,8 @@ index 000000000000..23eb639c72e9
 +            return Ok(false);
 +        }
 +        if !lock(&self.coming_in).listed {
-+            self.shared.coming_in_again().await;
-+            if !lock(&self.coming_in).listed {
-+                tracing::info!(%id, "all of the machine's memory is brought before it runs: the host module does not say what comes in already");
-+                return Ok(false);
-+            }
++            tracing::info!(%id, "all of the machine's memory is brought before it runs: the host module does not say what comes in already");
++            return Ok(false);
 +        }
 +        let layers: Vec<MemoryLayerName> = regions
 +            .iter()
@@ -1084,16 +1113,24 @@ index 000000000000..23eb639c72e9
 +        id: &MachineId,
 +        layers: &BTreeSet<MemoryLayerName>,
 +    ) -> anyhow::Result<()> {
-+        let left = || -> Vec<Arriving> {
-+            layers
-+                .iter()
-+                .filter_map(|layer| self.parts.memory.arriving(layer).ok().flatten())
-+                .filter(|now| now.stage != Stage::Whole)
-+                .collect()
-+        };
-+        let lost = |left: &[Arriving]| {
-+            left.iter()
-+                .any(|now| matches!(now.stage, Stage::GivenUp(_)))
++        // How many bytes are still to come; None once a layer is given up, or
++        // is gone since because it was.
++        let left = || -> Option<u64> {
++            let mut left = 0;
++            for layer in layers {
++                match self.parts.memory.arriving(layer) {
++                    Ok(Some(now)) => match now.stage {
++                        Stage::Whole => {}
++                        Stage::GivenUp(_) => return None,
++                        // One that is not whole is waited for, though its last
++                        // page may be here.
++                        _ => left += now.declared.0.saturating_sub(now.arrived.0).max(1),
++                    },
++                    Ok(None) => return None,
++                    Err(_) => left += 1, // asked again at the next look
++                }
++            }
++            Some(left)
 +        };
 +        super::saying(
 +            id,
@@ -1102,24 +1139,17 @@ index 000000000000..23eb639c72e9
 +                "all of its memory to be here",
 +                |_| false,
 +                Wakes::OnWhatIsHeard,
-+                || {
-+                    let left = left();
-+                    left.is_empty() || lost(&left)
-+                },
++                || left().is_none_or(|left| left == 0),
 +            ),
 +            || {
-+                let left: u64 = left()
-+                    .iter()
-+                    .map(|now| now.declared.0.saturating_sub(now.arrived.0))
-+                    .sum();
 +                format!(
 +                    "all of its memory comes from the pool before it runs, for want of room here: {} GiB are still to come",
-+                    gib(left)
++                    gib(left().unwrap_or(0))
 +                )
 +            },
 +        )
 +        .await?;
-+        if lost(&left()) {
++        if left() != Some(0) {
 +            bail!("a part of its memory did not come");
 +        }
 +        Ok(())
@@ -1436,10 +1466,10 @@ index 0338180e110d..9d319bc80ee9 100644
          let shared = Arc::clone(&worker.shared);
 diff --git a/worker/bin/src/work/tests/early_wake.rs b/worker/bin/src/work/tests/early_wake.rs
 new file mode 100644
-index 000000000000..6a4aac017e7d
+index 000000000000..0f348e1fc2be
 --- /dev/null
 +++ b/worker/bin/src/work/tests/early_wake.rs
-@@ -0,0 +1,517 @@
+@@ -0,0 +1,545 @@
 +//! Waking a machine while its memory still comes from the pool. The host
 +//! module here is a stand-in that knows how far each layer has come, as the
 +//! test says; the real one's part is tested in worker/kernel.
@@ -1914,18 +1944,46 @@ index 000000000000..6a4aac017e7d
 +        assert!(here.early.is_empty() && here.late.is_empty());
 +        assert_eq!(here.brings.len(), 1);
 +    });
-+    bench.sleeps("m-unlisted").await;
 +    bench.module(|module| module.unlisted = false);
-+    bench.is_woken("m-unlisted").await;
-+    // It slept twice: its memory is in two layers now.
-+    let layers = [bench.ordered(1).await, bench.ordered(2).await];
-+    for layer in &layers {
-+        bench.comes(layer, Stage::Known, 16 * MIB);
-+    }
-+    until("it to run", || bench.phase("m-unlisted") == Phase::Running).await;
-+    for layer in &layers {
-+        bench.whole(layer);
-+    }
++    until("the storage server to be told", || {
++        bench.storage(|here| here.late == [Vec::<String>::new()])
++    })
++    .await;
++    bench.end().await;
++}
++
++/// A move asked for while memory comes in waits for all of it, and says so once:
++/// a reason that came and went with each pass would call for the next pass.
++#[tokio::test]
++async fn a_move_waits_until_all_of_the_memory_is_here_and_says_so_once() {
++    let bench = bench(true).await;
++    bench.create("m-moves", "10.64.0.3").await;
++    let layer = bench.runs_early("m-moves").await;
++    let id = MachineId::from("m-moves");
++    bench
++        .local
++        .change(|state| {
++            let machine = state.machines.get_mut(&id).expect("the machine");
++            machine.moving = Some("worker-1".into());
++        })
++        .unwrap();
++    let waits = || crate::waiting::holds(&id, crate::waiting::Source::MemoryFirst);
++    until("the move to wait", waits).await;
++    tokio::time::sleep(Duration::from_secs(1)).await;
++    assert!(waits());
++    let told = crate::waiting::told(&id);
++    let says = |now: &Option<String>| {
++        now.as_ref()
++            .is_some_and(|now| now.contains("waits until all of its memory is here"))
++    };
++    let begun = told
++        .iter()
++        .zip(std::iter::once(&None).chain(&told))
++        .filter(|(now, before)| says(now) && !says(before))
++        .count();
++    assert_eq!(begun, 1, "{} changes: {told:?}", told.len());
++    bench.whole(&layer);
++    until("the move to wait no longer", || !waits()).await;
 +    bench.end().await;
 +}
 +

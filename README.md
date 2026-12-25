@@ -9,7 +9,8 @@ there yet waits for that page, and never gets an older one or zeros; when nobody
 after a minute. Who can't wait gets an error at once: a look from another process, and a caller that can't let go of
 its memory lock. The storage server brings first what is waited for, then what the machine used at its last wakes,
 then the rest. When `early_wake = true` stands in the worker's settings, it starts a machine as soon as the module
-knows which pages it will have; it doesn't unless you set that.
+knows which pages it will have, where it can; it doesn't unless you set that. Where it can't, as with too little room in
+memory or a very long chain of layers, the machine waits for all of its memory, as it does in virtax.
 
 All of this is shown with tests, not yet with a published run of a virtax machine. How long a wake takes with it and
 without it is still to be measured, so no number is given here.
@@ -36,7 +37,7 @@ tools/toolchain.sh          # packages, kernel headers, Rust, Zig
 tools/source.sh             # virtax 0.1.20 with the patches applied; --stock leaves them out
 tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/out
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
-checker/our-tests.sh        # the tests the patches add
+checker/our-tests.sh        # the tests of the module that the patches add
 checker/run random          # 100 random schedules, compared with a plain copy
 bench/order.sh              # builds the storage server's tests and runs those that need the module
 install/off-is-stock.sh     # builds the worker's tests and runs those for the setting off
