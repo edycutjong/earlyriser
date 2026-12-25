@@ -16,13 +16,13 @@ and so does everything with the setting off.
  worker/bin/src/main.rs                  |   1 +
  worker/bin/src/memory.rs                |   5 +-
  worker/bin/src/waiting.rs               |   3 +
- worker/bin/src/work.rs                  | 112 ++-
+ worker/bin/src/work.rs                  | 113 ++-
  worker/bin/src/work/alter.rs            |   3 +
  worker/bin/src/work/coming_in.rs        | 911 ++++++++++++++++++++++++
  worker/bin/src/work/tests.rs            | 127 +++-
  worker/bin/src/work/tests/early_wake.rs | 545 ++++++++++++++
  worker/bin/src/work/used_before.rs      | 262 +++++++
- 10 files changed, 1957 insertions(+), 20 deletions(-)
+ 10 files changed, 1958 insertions(+), 20 deletions(-)
  create mode 100644 worker/bin/src/work/coming_in.rs
  create mode 100644 worker/bin/src/work/tests/early_wake.rs
  create mode 100644 worker/bin/src/work/used_before.rs
@@ -89,7 +89,7 @@ index fd91c5a74c9a..bc3d76fac5f7 100644
      /// worker keeps it held still, with all of it, until it does.
      Moved,
 diff --git a/worker/bin/src/work.rs b/worker/bin/src/work.rs
-index f18b5c7d89ef..2c3891ebd1bb 100644
+index f18b5c7d89ef..5cb01be23c2d 100644
 --- a/worker/bin/src/work.rs
 +++ b/worker/bin/src/work.rs
 @@ -257,7 +257,13 @@ const MERGE_AGAIN: Duration = Duration::from_secs(60);
@@ -159,15 +159,16 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
      pub fn with_longest(mut self, longest: usize) -> Self {
          self.shared_mut().longest = longest;
          self
-@@ -3302,6 +3330,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
-             .asked
-             .take()
-             .map(|asked| self.answer_calls(asked, stop.clone()));
+@@ -3295,6 +3323,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+         std::fs::create_dir_all(&self.shared.parts.paths.vmms)?;
+         sweep_fetching(&self.shared.parts.processes.assets());
+         self.inventory().await?;
++        // Before calls are answered: no wait between them and the first pass.
 +        self.shared.coming_in_again().await;
-         let mut changes = self.shared.parts.cluster.changes();
-         let mut ticked = true;
-         loop {
-@@ -6056,10 +6085,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+         if self.unanswered.is_empty() {
+             runs::ready(&self.shared.runs);
+         }
+@@ -6056,10 +6086,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                      }));
                  }
                  let unanswered = heard.unanswered(&of);
@@ -184,7 +185,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
                      true => self.silences.saving,
                      false => self.silences.any,
                  };
-@@ -7528,9 +7559,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
+@@ -7528,9 +7560,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                  .parts
                  .link
                  .heard
@@ -199,7 +200,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
                  .is_empty()
      }
  }
-@@ -8166,6 +8199,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8166,6 +8200,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if wanted.moving.is_none() || waiting_point(&self.parts.cluster.state(), id).is_none() {
              waiting::over(id, waiting::Source::PointFirst);
          }
@@ -209,7 +210,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
          if wanted.wanted == Phase::Stopped && !self.holds_volumes_for(id) {
              self.arriving(id, false);
          }
-@@ -8184,6 +8220,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8184,6 +8221,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          if !behind.is_empty() && self.running.is_some() {
              return self.stop_behind(id, &behind).await;
          }
@@ -222,7 +223,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
          let local = self.running.as_ref().map(|running| running.phase);
          if local == Some(Phase::Running) && wanted.on.as_ref() == Some(&self.node()) {
              self.resume_held(id).await;
-@@ -8469,6 +8511,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8469,6 +8512,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                      );
                      return Ok(());
                  }
@@ -241,7 +242,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
                  let span = machine_span(
                      virtax_program::telemetry::metrics::spans::MACHINE_MOVE,
                      None,
-@@ -8538,7 +8592,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -8538,7 +8593,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
              .regions
              .iter()
              .filter(|region| region.under.len() + 1 > self.longest)
@@ -253,7 +254,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
              .find(|(_, run)| !run.is_empty())
          else {
              return Ok(());
-@@ -9668,14 +9725,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9668,14 +9726,25 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                  }]
              }
          };
@@ -281,7 +282,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
              Ok(held) => Ok(held),
              Err(error) => {
                  durable::Window::ends(window);
-@@ -9794,6 +9862,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9794,6 +9863,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          wanted: &Machine,
          regions: &[Region],
          keeping: durable::Keeping,
@@ -289,7 +290,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
      ) -> anyhow::Result<HeldMachine> {
          lock(&self.held).0.entry(id.clone()).or_default().volumes = wanted
              .disks
-@@ -9804,10 +9873,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -9804,10 +9874,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let memory = memory_name(id);
          for region in regions {
              let own = MemoryLayerName::from(fresh(&id.0));
@@ -305,7 +306,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
              lock(&self.held)
                  .0
                  .entry(id.clone())
-@@ -11970,6 +12040,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -11970,6 +12041,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          }
          if matches!(leaving, Leaving::Leaves) {
              waiting::forget(id);
@@ -313,7 +314,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
          }
          if let Some(running) = self.running.take() {
              self.sockets_remove(id);
-@@ -11993,6 +12064,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+@@ -11993,6 +12065,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
          let Some(held) = found else {
              return Ok(());
          };
@@ -327,7 +328,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
          for region in &held.regions {
              let since = Instant::now();
              let mut outcome = self.remove_region(&region.name).await?;
-@@ -12813,6 +12891,7 @@ mod tests;
+@@ -12813,6 +12892,7 @@ mod tests;
  
  mod alter;
  mod built;
@@ -335,7 +336,7 @@ index f18b5c7d89ef..2c3891ebd1bb 100644
  mod deleting;
  mod disks;
  pub(crate) mod durable;
-@@ -12827,6 +12906,7 @@ mod stopping;
+@@ -12827,6 +12907,7 @@ mod stopping;
  mod straight;
  mod switch;
  mod undo;
