@@ -1,0 +1,24 @@
+A mistake, made on purpose: whether the layer is whole is read after the store,
+with a millisecond between the two.
+
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 7748dd8..a879885 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -257,11 +257,14 @@ pub const Look = union(enum) { page: *kernel.Page, slot: u64, late, empty };
+ /// land and the layer become whole between the two loads, and the page would be
+ /// taken for missing.
+ pub fn look(layer: *const Layer, index: u64) Look {
+-    const whole = layer.isWhole();
+     return switch (kernel.store.look(layer.store, index)) {
+         .page => |page| .{ .page = page },
+         .slot => |slot| .{ .slot = slot },
+-        .empty => if (!whole and layer.declares(index)) .late else .empty,
++        .empty => blk: {
++            if (!layer.declares(index)) break :blk .empty;
++            kernel.nap();
++            break :blk if (layer.isWhole()) .empty else .late;
++        },
+     };
+ }
+ 

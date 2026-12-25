@@ -1,0 +1,16 @@
+A mistake, made on purpose, for a kernel with KASAN: the list of a layer's
+pages is read once more after it was freed. It is in the Zig, and is reported
+only when the C that the Zig becomes is checked too.
+
+diff --git a/worker/kernel/zig/Declared.zig b/worker/kernel/zig/Declared.zig
+index b21e955..c1411ba 100644
+--- a/worker/kernel/zig/Declared.zig
++++ b/worker/kernel/zig/Declared.zig
+@@ -37,6 +37,7 @@ pub fn free(declared: *Declared) void {
+     kernel.heap.free(declared.bits);
+     kernel.heap.free(declared.used);
+     kernel.heap.free(declared);
++    _ = @as(*volatile u64, &declared.count).*;
+ }
+ 
+ fn make(pages: u64) ?*Declared {

@@ -1,0 +1,35 @@
+A mistake, made on purpose: whoever waits looks for the page before it is in
+the list, with a pause between the two, and trusts that somebody wakes it.
+
+diff --git a/worker/kernel/c/late.c b/worker/kernel/c/late.c
+index 2d5526b..9a38a90 100644
+--- a/worker/kernel/c/late.c
++++ b/worker/kernel/c/late.c
+@@ -214,6 +214,9 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+ 	u64 started = ktime_get_ns();
+ 	u64 took;
+ 
++	if (!virtax_layer_missing(layer, index))
++		return;
++	virtax_nap();
+ 	spin_lock(&late->lock);
+ 	list_add_tail(&waiter.at, &late->waiters);
+ 	late->waiting++;
+@@ -222,13 +225,14 @@ void virtax_late_wait(void *layer, void *of, u64 index, u32 state, u64 most)
+ 	wake_up_interruptible(&late->asking);
+ 
+ 	for (;;) {
+-		long left = most ? most : HZ;
++		long left = most ? most : MAX_SCHEDULE_TIMEOUT;
+ 
+ 		set_current_state(state);
+-		if (READ_ONCE(virtax_late_leaving) || !virtax_layer_missing(layer, index) ||
+-		    signal_pending_state(state, current))
++		if (signal_pending_state(state, current))
+ 			break;
+ 		left = schedule_timeout(left);
++		if (READ_ONCE(virtax_late_leaving) || !virtax_layer_missing(layer, index))
++			break;
+ 		if (most) {
+ 			most = left;
+ 			if (!left)

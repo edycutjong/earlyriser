@@ -1,0 +1,32 @@
+A mistake, made on purpose: a page that is there already is handed out to be
+written again, as virtax does while nobody can see the layer.
+
+diff --git a/worker/kernel/c/storage.c b/worker/kernel/c/storage.c
+index 8e4596c..f709c6a 100644
+--- a/worker/kernel/c/storage.c
++++ b/worker/kernel/c/storage.c
+@@ -266,8 +266,7 @@ static ssize_t virtax_storage_write_once(void *layer, const char __user *from, s
+ 			break;
+ 		}
+ 		for (copied = 0; copied < wanted; copied++) {
+-			if (run->fresh[copied] &&
+-			    virtax_page_from_user(run->pages[copied],
++			if (virtax_page_from_user(run->pages[copied],
+ 						  (u64)(uintptr_t)from + done + copied * PAGE_SIZE)) {
+ 				failed = -EFAULT;
+ 				break;
+diff --git a/worker/kernel/zig/storage.zig b/worker/kernel/zig/storage.zig
+index 323c7af..4b0cc7e 100644
+--- a/worker/kernel/zig/storage.zig
++++ b/worker/kernel/zig/storage.zig
+@@ -214,7 +214,9 @@ export fn virtax_storage_ready_once(layer: *Layer, first: u64, count: u64, pages
+     var need: u64 = 0;
+     for (0..count) |at| {
+         if (!layer.declares(first + at)) return -E.INVAL;
+-        fresh[at] = kernel.store.look(layer.store, first + at) == .empty;
++        const there = kernel.store.get(layer.store, first + at);
++        fresh[at] = there == null;
++        if (there) |page| pages[at] = page;
+         if (fresh[at]) need += 1;
+     }
+     if (need != 0 and Away.limited() and !Away.roomWithin(need, Away.room_bound_ms)) {

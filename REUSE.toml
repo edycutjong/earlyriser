@@ -10,9 +10,10 @@ path = "**"
 SPDX-FileCopyrightText = "2026 Edy Cu"
 SPDX-License-Identifier = "Apache-2.0"
 
-# Changes to virtax's host module, which is GPL-2.0-only.
+# Changes to virtax's host module, which is GPL-2.0-only: ours, and the mistakes
+# made on purpose that show what the checker finds.
 [[annotations]]
-path = "patches/module/**"
+path = ["patches/module/**", "checker/planted/**"]
 SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Edy Cu"]
 SPDX-License-Identifier = "GPL-2.0-only"
 
@@ -22,3 +23,9 @@ SPDX-License-Identifier = "GPL-2.0-only"
 path = ["patches/storage/**", "patches/worker/**"]
 SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Edy Cu"]
 SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+
+# A test module for the kernel.
+[[annotations]]
+path = "checker/asker/**"
+SPDX-FileCopyrightText = "2026 Edy Cu"
+SPDX-License-Identifier = "GPL-2.0-only"

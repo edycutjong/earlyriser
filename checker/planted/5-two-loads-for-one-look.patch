@@ -1,0 +1,29 @@
+A mistake, made on purpose: a page is looked for with two loads of its entry, a
+page and then a slot, as virtax 0.1.20 does, with a pause between them.
+
+diff --git a/worker/kernel/zig/Layer.zig b/worker/kernel/zig/Layer.zig
+index 7748dd8..72726e2 100644
+--- a/worker/kernel/zig/Layer.zig
++++ b/worker/kernel/zig/Layer.zig
+@@ -258,13 +258,20 @@ pub const Look = union(enum) { page: *kernel.Page, slot: u64, late, empty };
+ /// taken for missing.
+ pub fn look(layer: *const Layer, index: u64) Look {
+     const whole = layer.isWhole();
+-    return switch (kernel.store.look(layer.store, index)) {
++    return switch (twice(layer.store, index)) {
+         .page => |page| .{ .page = page },
+         .slot => |slot| .{ .slot = slot },
+         .empty => if (!whole and layer.declares(index)) .late else .empty,
+     };
+ }
+ 
++fn twice(store: *kernel.Store, index: u64) kernel.store.Found {
++    if (kernel.store.get(store, index)) |page| return .{ .page = page };
++    kernel.nap();
++    const slot = kernel.store.slot(store, index);
++    return if (slot != 0) .{ .slot = slot } else .empty;
++}
++
+ fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
+     for (0..most_looks) |_| {
+         switch (layer.look(index)) {
