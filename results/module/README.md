@@ -1,7 +1,7 @@
 # The module, checked
 
 Runs of 25 December 2026 on the module as the patches here make it (virtax 0.1.20, commit `29f53836edd9`, and the
-eleven patches of `patches/series`: eight for the module, three for the Rust that speaks to it). They drive the module through its devices with test programs. **No virtax machine ran in
+first eleven patches of `patches/series`: eight for the module, three for the Rust that speaks to it). They drive the module through its devices with test programs. **No virtax machine ran in
 any of them**, and nothing here is a measurement of speed.
 
 | | arm64 | x86-64 |

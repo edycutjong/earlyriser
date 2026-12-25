@@ -27,8 +27,8 @@ def held():
 
 def main():
     abi = Path("/sys/module/virtax_host/parameters/abi").read_text().strip()
-    if abi != "2":
-        sys.exit(f"held.py knows ABI 2 of the module, and this one is {abi}")
+    if abi not in ("2", "3"):  # stock, and ours: the same struct in both
+        sys.exit(f"held.py knows ABI 2 and 3 of the module, and this one is {abi}")
     now = held()
     if sys.argv[1:] == ["--json"]:
         print(json.dumps(now))

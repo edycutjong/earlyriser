@@ -2,11 +2,13 @@
 # What continuous integration runs, and what can be run by hand on any Ubuntu 26.04 machine: the workflow only calls
 # this. Each step fails on its own.
 #
-# usage: tools/ci.sh lint | leaks | module [--quick]
+# usage: tools/ci.sh lint | leaks | module [--quick] | programs
 #   lint     shell and Python, the licence of every file, each patch under the licence of what it changes
 #   leaks    secrets in the files and in the whole history; addresses, home folders and keys in the files
 #   module   builds the module with the patches applied, loads it, and runs virtax's own suite on it, the tests our
 #            patches add, and the checker (--quick: a part of the suite and 300 schedules, a few minutes)
+#   programs builds the module, the storage server and the worker as one set, and runs the tests our patches add to the
+#            two programs, those of the storage server that need the module loaded among them
 set -euo pipefail
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
@@ -89,8 +91,23 @@ module() {
     checker/run --into "$work/ci-checker" late-paths
 }
 
+programs() {
+    tools/toolchain.sh
+    tools/source.sh
+    tools/build-module.sh
+    # Who a machine's memory comes in for, in what order, and what it used before: the tests our patches add.
+    local path=$HOME/.cargo/bin:$work/zig:$PATH
+    pushd "$source_tree" >/dev/null
+    PATH=$path cargo test --quiet --package virtax-worker --bins -- early_wake used_before
+    PATH=$path cargo test --quiet --package virtax-storage --lib -- late:: early::
+    PATH=$path cargo test --quiet --package virtax-storage --test engine -- early::
+    popd >/dev/null
+    install/off-is-stock.sh
+    bench/order.sh --into "$work/ci-order"
+}
+
 case "${1:-}" in
-lint | leaks) "$1" ;;
+lint | leaks | programs) "$1" ;;
 module) module "${2:-}" ;;
-*) die "usage: tools/ci.sh lint | leaks | module [--quick]" ;;
+*) die "usage: tools/ci.sh lint | leaks | module [--quick] | programs" ;;
 esac

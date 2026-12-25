@@ -3,11 +3,16 @@
 A sleeping [virtax](https://github.com/boxd-sh/virtax) machine has to load all its memory before it can answer.
 Early Riser is a change to virtax that lets it answer before its memory has arrived.
 
-**State: being built.** The host module part is here: a region of memory can be mapped over layers that have not all
-arrived. A program that needs a page that isn't there yet waits for that page, and never gets an older one or zeros; when
-nobody brings the page, it gets an error after a minute. Who can't wait gets an error at once: a look from another
-process, and a caller that can't let go of its memory lock. This was tried with test programs. No virtax machine has run
-on it yet, and until the storage server and the worker use it, which comes next, none wakes any faster.
+**State: being built.** All three parts are written: the host module, the storage server and the worker. In the
+module, a region of memory can be mapped over layers that have not all arrived. A program that needs a page that isn't
+there yet waits for that page, and never gets an older one or zeros; when nobody brings the page, it gets an error
+after a minute. Who can't wait gets an error at once: a look from another process, and a caller that can't let go of
+its memory lock. The storage server brings first what is waited for, then what the machine used at its last wakes,
+then the rest. The worker starts a machine as soon as the module knows which pages it will have, when `early_wake =
+true` stands in its settings; it doesn't unless you set it.
+
+All of this is shown with tests, not yet with a published run of a virtax machine. How long a wake takes with it and
+without it is still to be measured, so no number is given here.
 
 What was checked, and what failed on the way: [`results/module/`](results/module/README.md). In short, 20,000 random
 schedules in 2 hours on each of arm64 and x86-64 without one wrong byte, and virtax's own tests as before the change on
@@ -16,6 +21,8 @@ arm64. On x86-64 one of them fails now and then, with the change and without.
 | Folder | What is in it |
 |---|---|
 | `patches/` | the change to virtax 0.1.20, one step a patch |
+| `bench/` | `order.sh`: the storage server against the real module, what is read when and what a disk does while memory is late |
+| `install/` | `off-is-stock.sh`: with the setting off, the worker gives virtax's own orders |
 | `checker/` | what tries to get a wrong byte out of the module, and the tests |
 | `results/` | logs of the runs, with the commands |
 | `emulated/` | unmodified virtax on a processor that QEMU emulates |
@@ -31,6 +38,8 @@ tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
 checker/our-tests.sh        # the tests the patches add
 checker/run random          # 100 random schedules, compared with a plain copy
+bench/order.sh              # builds the storage server's tests and runs those that need the module
+install/off-is-stock.sh     # builds the worker's tests and runs those for the setting off
 ```
 
 These tests need no KVM: they show what the module does with memory, not that a virtax machine runs. For that there is
