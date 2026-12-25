@@ -259,7 +259,9 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     if away {
         let keep = if dice.percent(50) {
             let keep = declared * dice.between(60, 95) / 100 + 600;
-            room = Some((keep as u64, (keep * dice.between(20, 60) / 100) as u64));
+            // The module puts away until 2048 pages are free, and no more.
+            let leave = (keep * dice.between(20, 60) / 100).max(keep.saturating_sub(2048) + 64);
+            room = Some((keep as u64, leave as u64));
             keep
         } else {
             declared + dice.between(16, 600)
@@ -377,7 +379,11 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     }
     for layer in &layers {
         if late && !layer.is_file {
-            settle(control, layer);
+            // A merge may have put another in its place.
+            let over = locked_regions(&world).iter().filter(|region| {
+                region.chain().under.iter().any(|under| under.name == layer.name)
+            }).count();
+            settle(control, layer, over as u64);
         }
     }
     add(&COUNTS.put_away, held(control).put_away / PAGE as u64);
@@ -407,6 +413,10 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
     }
 }
 
+fn locked_regions<'a>(world: &'a World<'_>) -> std::sync::RwLockReadGuard<'a, Vec<Arc<Region>>> {
+    world.regions.read().unwrap_or_else(|_| wrong("a thread panicked"))
+}
+
 /// Neither call makes a machine over a layer whose pages nobody has named.
 fn refused_before(control: &Control, world: &World<'_>, layer: &Layer) {
     for early in [false, true] {
@@ -418,7 +428,7 @@ fn refused_before(control: &Control, world: &World<'_>, layer: &Layer) {
 }
 
 /// What the module counted for a layer that arrived has to be what happened.
-fn settle(control: &Control, layer: &Layer) {
+fn settle(control: &Control, layer: &Layer, over: u64) {
     let said = must("ARRIVING", control.arriving(layer.name));
     let fill = layer.fill.as_ref().expect("a layer that was handed in");
     let state = if fill.failed.load(Ordering::Acquire) { crate::module::FAILED } else { crate::module::WHOLE };
@@ -428,12 +438,18 @@ fn settle(control: &Control, layer: &Layer) {
             layer.name, said.state, said.declared, fill.declared, said.waiting
         ));
     }
+    if said.under != over {
+        wrong(&format!("the module counts {} machines over layer {}, there are {over}", said.under, layer.name));
+    }
     if state == crate::module::WHOLE && said.arrived != said.declared {
         wrong(&format!("layer {} is whole with {} of {} pages", layer.name, said.arrived, said.declared));
     }
     add(&COUNTS.waits, said.waits);
     add(&COUNTS.waited_ms, said.waited_ns / 1_000_000);
     COUNTS.longest_ms.fetch_max(said.longest_ns / 1_000_000, Ordering::Relaxed);
+    if over == 0 {
+        return;
+    }
     match control.forget(layer.name) {
         Ok(Err(Refused(LAYER_IN_USE))) => {}
         other => wrong(&format!("forgetting layer {}, which machines use, gave {other:?}", layer.name)),

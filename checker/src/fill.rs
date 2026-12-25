@@ -87,7 +87,8 @@ pub struct Plan {
 }
 
 /// Hands in `count` pages at `first`; how many the module took.
-fn lay(handle: &Incoming, layer: &Layer, buffer: &mut Buffer, first: usize, pages: usize) -> std::io::Result<usize> {
+/// Hands pages in from `first` on; how many of them were taken.
+pub fn lay(handle: &Incoming, layer: &Layer, buffer: &mut Buffer, first: usize, pages: usize) -> std::io::Result<usize> {
     for at in 0..pages {
         let page = layer.pages[first + at].unwrap_or_else(|| wrong("the checker fills a page that was not declared"));
         content::copy(page, first + at, &mut buffer.words()[at * WORDS..(at + 1) * WORDS]);
@@ -149,7 +150,14 @@ pub fn declare(handle: &Incoming, layer: &Layer) {
     let fill = layer.fill.as_ref().expect("a layer that is handed in");
     match handle.declare(&fill.runs) {
         Ok(counted) if counted == fill.declared as u64 => {}
-        other => wrong(&format!("declaring {} pages of layer {} gave {other:?}", fill.declared, layer.name)),
+        other => wrong(&format!(
+            "declaring {} pages of layer {} in {} runs, {} of its {} here already, gave {other:?}",
+            fill.declared,
+            layer.name,
+            fill.runs.len(),
+            handle.lacks().map_or(0, |runs| fill.declared - runs.iter().map(|run| run.size as usize / PAGE).sum::<usize>()),
+            layer.pages.len()
+        )),
     }
 }
 

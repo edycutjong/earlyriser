@@ -23,7 +23,7 @@ done
 [ $# -gt 0 ] || set -- help
 [ -f "$module" ] || die "no module yet: run tools/build-module.sh"
 mkdir -p "$into"
-CARGO_TARGET_DIR=$work/checker-target cargo build --quiet --release --locked --manifest-path "$root/checker/Cargo.toml"
+(cd "$root/checker" && CARGO_TARGET_DIR=$work/checker-target cargo build --quiet --release --locked)
 checker=$work/checker-target/release/checker
 [ "$1" != help ] || exec "$checker" help
 
@@ -33,16 +33,28 @@ fi
 log=$into/$1.log
 since=$(date +%s.%N)
 sudo insmod "$module"
+# Two of the cases ask for pages as KVM's worker does: a module of ours, for tests, does that.
+asker=""
+if [ "$1" = late-paths ] || [ "$1" = kill ]; then
+    asker=$work/asker
+    mkdir -p "$asker"
+    cp "$root/checker/asker/asker.c" "$root/checker/asker/Makefile" "$asker/"
+    make -C "$asker" HEADERS="${VIRTAX_KERNEL_HEADERS:-/lib/modules/$(uname -r)/build}" >"$asker/build.log" 2>&1 ||
+        { tail -n 20 "$asker/build.log" >&2; sudo rmmod virtax_host; die "the asker did not build"; }
+    sudo insmod "$asker/asker.ko"
+fi
 {
     echo "\$ checker $*"
     echo "$(date -u +%FT%TZ), kernel $(uname -r) $(uname -m), $(nproc) processors, module $(sha256sum "$module" | cut -c1-16)"
 } | tee "$log"
 answer=0
 sudo "$checker" "$@" 2>&1 | tee -a "$log" || answer=$?
+[ -z "$asker" ] || sudo rmmod asker
 sudo rmmod virtax_host || { say "the module can't be unloaded" | tee -a "$log"; answer=1; }
 # What the kernel says when a module does what it must not. The two lines about the module's missing signature are not.
 if sudo journalctl --dmesg --since "@$since" --no-hostname -o short-monotonic |
     grep -E 'WARNING|BUG|KASAN|lockdep|possible (circular|recursive)|Oops|hung_task|blocked for more|refcount|Call trace|virtax_host: [^lm]' |
+    grep -v 'checker needs a page that has not come yet and can.t let go of its memory lock' |
     tee -a "$log" | grep .; then
     say "the kernel had something to say" | tee -a "$log"
     answer=1

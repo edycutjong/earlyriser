@@ -1,12 +1,14 @@
 //! Drives virtax's memory module with random schedules and compares every byte with a plain copy.
 //!
-//! checker shared [--loads-only] [--minutes M] [--seed S]
+//! checker shared [--loads-only] [--early] [--minutes M] [--seed S]
 //! checker random [--stock] [--no-put-away] [--schedules N] [--minutes M] [--seed S] [--times N] [--stuck SECONDS]
 
 mod access;
+mod asker;
 mod cases;
 mod content;
 mod dice;
+mod directed;
 mod fill;
 mod model;
 mod module;
@@ -14,6 +16,7 @@ mod report;
 mod schedule;
 mod touch;
 
+use std::os::fd::AsRawFd;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -29,12 +32,21 @@ struct Options {
     times: u64,
     stuck: u64,
     loads_only: bool,
+    early: bool,
     directory: String,
 }
 
 fn usage() -> ! {
     eprintln!(
-        "usage: checker random [--stock] [--no-put-away] [--schedules N] [--minutes M] [--seed S] [--times N] [--stuck SECONDS] [--directory DIRECTORY]"
+        "usage: checker random [--stock] [--no-put-away] [--schedules N] [--minutes M] [--seed S] [--times N]
+                      schedules by chance, each from a seed; a seed gives the same schedule again
+                      (--stock: no page is ever late, for the module as virtax ships it)
+       checker shared [--loads-only] [--early] [--minutes M] [--seed S]
+                      machines that bring the same page of a shared layer back at the same moment
+       checker late-paths
+                      every kind of caller that can meet a page that hasn't come yet
+       checker kill   readers, fillers and time limits that end while somebody waits (6 minutes)
+  all: [--stuck SECONDS] [--directory DIRECTORY]"
     );
     std::process::exit(2);
 }
@@ -49,6 +61,7 @@ fn options(words: &mut dyn Iterator<Item = String>) -> Options {
         times: 1,
         stuck: 30,
         loads_only: false,
+        early: false,
         directory: "/var/tmp/earlyriser-checker".into(),
     };
     while let Some(word) = words.next() {
@@ -56,6 +69,7 @@ fn options(words: &mut dyn Iterator<Item = String>) -> Options {
         match word.as_str() {
             "--stock" => options.stock = true,
             "--loads-only" => options.loads_only = true,
+            "--early" => options.early = true,
             "--no-put-away" => options.put_away = false,
             "--schedules" => options.schedules = number(),
             "--minutes" => options.minutes = number(),
@@ -113,7 +127,36 @@ fn random(options: &Options, control: &Control) {
         }
     }
     summary(began);
+    if late && options.put_away && seed - options.seed >= LONG {
+        for (what, counted, least) in [
+            ("waits", &COUNTS.waits, 100_000),
+            ("late pages put away", &COUNTS.late_put_away, 1_000),
+            ("cuts", &COUNTS.cuts, 1_000),
+        ] {
+            let counted = counted.load(Ordering::Relaxed);
+            if counted < least {
+                println!("checker: a run that says nothing: {counted} {what}, and {least} are the least");
+                std::process::exit(1);
+            }
+        }
+    }
     println!("checker: seeds {} to {}: 0 wrong bytes, 0 threads stuck", options.seed, seed - 1);
+}
+
+/// From so many schedules on, a run in which the hard cases were rare is no proof, and fails.
+const LONG: u64 = 10_000;
+
+/// One checker at a time: there is one module, and the next to start would empty the file that the module has put the
+/// first one's pages away in. Those then read as zeros, and it looks as if the module had lost them.
+fn alone() -> std::fs::File {
+    const LOCK: &str = "/run/earlyriser-checker.lock";
+    let file = std::fs::File::create(LOCK).unwrap_or_else(|error| wrong(&format!("{LOCK}: {error}")));
+    // SAFETY: the descriptor is the file's, which is open. The lock goes with it, however this process ends.
+    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        eprintln!("checker: another checker is running");
+        std::process::exit(3);
+    }
+    file
 }
 
 fn main() {
@@ -121,7 +164,9 @@ fn main() {
     let what = words.next().unwrap_or_else(|| usage());
     let options = options(&mut words);
     touch::prepare();
-    report::watch(Duration::from_secs(options.stuck));
+    // Some of the cases of `kill` wait for minutes, on purpose.
+    report::watch(Duration::from_secs(if what == "kill" { options.stuck.max(300) } else { options.stuck }));
+    let _alone = alone();
     std::fs::create_dir_all(&options.directory)
         .unwrap_or_else(|error| wrong(&format!("{}: {error}", options.directory)));
     // The file that pages are put away into; it has holes until they are.
@@ -131,7 +176,9 @@ fn main() {
     let control = Control::open().unwrap_or_else(|error| wrong(&format!("{}: {error}", module::CONTROL)));
     match what.as_str() {
         "random" => random(&options, &control),
-        "shared" => cases::shared(&control, &options.directory, options.minutes.max(1) * 60, options.seed, options.loads_only),
+        "shared" => cases::shared(&control, &options.directory, options.minutes.max(1) * 60, options.seed, options.loads_only, options.early),
+        "late-paths" => directed::late_paths(&control, &options.directory),
+        "kill" => directed::kill(&control, &options.directory),
         _ => usage(),
     }
 }

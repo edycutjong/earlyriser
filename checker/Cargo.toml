@@ -19,3 +19,8 @@ panic = "abort"
 
 # Its own workspace: nothing here is built with virtax's.
 [workspace]
+
+[lints.clippy]
+# Pages are known by their number here, in several tables at once.
+needless_range_loop = "allow"
+chunks_exact_to_as_chunks = "allow"

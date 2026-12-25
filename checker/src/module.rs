@@ -266,12 +266,16 @@ struct Used {
 }
 
 const fn both<T>(number: u32) -> u64 {
-    ((3 << 30) | ((size_of::<T>() as u32) << 16) | ((b'x' as u32) << 8) | number) as u64
+    both_of::<T>(b'x', number)
 }
 
-fn call<T>(file: RawFd, number: u32, argument: &mut T) -> Result<()> {
+const fn both_of<T>(kind: u8, number: u32) -> u64 {
+    ((3 << 30) | ((size_of::<T>() as u32) << 16) | ((kind as u32) << 8) | number) as u64
+}
+
+pub fn call<T>(file: RawFd, kind: u8, number: u32, argument: &mut T) -> Result<()> {
     // SAFETY: the number carries T's size, and the argument lives through the call.
-    match unsafe { libc::ioctl(file, both::<T>(number) as _, argument as *mut T) } {
+    match unsafe { libc::ioctl(file, both_of::<T>(kind, number) as _, argument as *mut T) } {
         -1 => Err(Error::last_os_error()),
         _ => Ok(()),
     }
@@ -320,13 +324,6 @@ pub fn parameter(name: &str) -> Option<String> {
     Some(text.trim().to_string())
 }
 
-pub fn set_parameter(name: &str, value: u64) {
-    let path = format!("/sys/module/virtax_host/parameters/{name}");
-    if let Err(error) = std::fs::write(&path, value.to_string()) {
-        crate::report::wrong(&format!("{path}: {error}"));
-    }
-}
-
 pub struct Control {
     file: File,
 }
@@ -337,7 +334,7 @@ impl Control {
     }
 
     fn call<T>(&self, number: u32, argument: &mut T) -> Result<()> {
-        call(self.file.as_raw_fd(), number, argument)
+        call(self.file.as_raw_fd(), b'x', number, argument)
     }
 
     pub fn import(&self, layer: Name, from: &str) -> Answer<()> {
@@ -481,13 +478,22 @@ impl Control {
         answer(argument.failure, met.into_iter().map(|one| (one.region, one.faults)).collect())
     }
 
+    /// The pages a layer has, wherever they are.
+    pub fn holds(&self, layer: Name) -> Answer<Vec<Run>> {
+        self.listed(8, layer)
+    }
+
     pub fn used(&self, layer: Name) -> Answer<Vec<Run>> {
+        self.listed(19, layer)
+    }
+
+    fn listed(&self, call: u32, layer: Name) -> Answer<Vec<Run>> {
         let mut runs = vec![Run::default(); 1 << 16];
         let mut argument = zeroed::<Used>();
         argument.layer = layer;
         argument.runs = runs.as_mut_ptr() as u64;
         argument.capacity = runs.len() as u64;
-        self.call(19, &mut *argument)?;
+        self.call(call, &mut *argument)?;
         runs.truncate(argument.count as usize);
         answer(argument.failure, runs)
     }
@@ -513,7 +519,7 @@ impl Incoming {
         let file = open_device(STORAGE)?;
         let mut argument = zeroed::<Open>();
         argument.layer = layer;
-        call(file.as_raw_fd(), 2, &mut *argument)?;
+        call(file.as_raw_fd(), b'x', 2, &mut *argument)?;
         answer(argument.failure, Self { file })
     }
 
@@ -541,7 +547,7 @@ impl Incoming {
     /// Says which pages will come; how many the module counts.
     pub fn declare(&self, runs: &[Run]) -> Result<u64> {
         let mut argument = Runs { runs: runs.as_ptr() as u64, capacity: runs.len() as u64, count: 0 };
-        call(self.raw(), 5, &mut argument)?;
+        call(self.raw(), b'x', 5, &mut argument)?;
         Ok(argument.count)
     }
 
@@ -549,7 +555,7 @@ impl Incoming {
         let mut pages = vec![0u64; most];
         let mut argument =
             Wanted { pages: pages.as_mut_ptr() as u64, capacity: most as u64, count: 0, timeout_ms };
-        call(self.raw(), 6, &mut argument)?;
+        call(self.raw(), b'x', 6, &mut argument)?;
         pages.truncate(argument.count as usize);
         Ok(pages)
     }
@@ -559,7 +565,7 @@ impl Incoming {
         loop {
             let mut argument =
                 Runs { runs: runs.as_mut_ptr() as u64, capacity: runs.len() as u64, count: 0 };
-            match call(self.raw(), 7, &mut argument) {
+            match call(self.raw(), b'x', 7, &mut argument) {
                 Ok(()) => {
                     runs.truncate(argument.count as usize);
                     return Ok(runs);
@@ -573,7 +579,7 @@ impl Incoming {
     }
 
     pub fn fail(&self, reason: u32) -> Result<()> {
-        call(self.raw(), 8, &mut Fail { reason, reserved: 0 })
+        call(self.raw(), b'x', 8, &mut Fail { reason, reserved: 0 })
     }
 }
 
@@ -582,13 +588,13 @@ pub fn read_out(layer: Name, pages: usize) -> Answer<Vec<(usize, Vec<u8>)>> {
     let file = open_device(STORAGE)?;
     let mut argument = zeroed::<Open>();
     argument.layer = layer;
-    call(file.as_raw_fd(), 1, &mut *argument)?;
+    call(file.as_raw_fd(), b'x', 1, &mut *argument)?;
     if argument.failure != 0 {
         return Ok(Err(Refused(argument.failure)));
     }
     let mut runs = vec![Run::default(); pages + 1];
     let mut listed = Runs { runs: runs.as_mut_ptr() as u64, capacity: runs.len() as u64, count: 0 };
-    call(file.as_raw_fd(), 3, &mut listed)?;
+    call(file.as_raw_fd(), b'x', 3, &mut listed)?;
     runs.truncate(listed.count as usize);
     let mut out = Vec::new();
     for run in runs {
@@ -672,7 +678,7 @@ impl Mapping {
     /// Gives pages back, as a guest's balloon does.
     pub fn release(&self, first: usize, count: usize) -> Result<u64> {
         let mut argument = Release { first: first as u64, count: count as u64, released: 0 };
-        call(self.file.as_raw_fd(), 2, &mut argument)?;
+        call(self.file.as_raw_fd(), b'x', 2, &mut argument)?;
         Ok(argument.released)
     }
 }

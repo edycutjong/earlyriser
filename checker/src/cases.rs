@@ -9,7 +9,7 @@ use crate::content::Page;
 use crate::dice::Dice;
 use crate::fill::{self, Plan};
 use crate::model::{Chain, Fill, Layer, Region};
-use crate::module::{Control, Mapping, Name, PAGE, must};
+use crate::module::{Control, Incoming, Mapping, Name, PAGE, must};
 use crate::report::{COUNTS, wrong};
 
 /// Hands in the way stock virtax does it: everything, in order, and nothing said before.
@@ -51,6 +51,16 @@ pub fn machine(control: &Control, name: &str, under: &[Arc<Layer>], pages: usize
     Arc::new(Region::new(region, memory, maps, Chain { under: under.to_vec(), own }, pages))
 }
 
+/// Lays these pages of a declared layer, which nobody else lays.
+fn lay_all(handle: &Incoming, layer: &Layer, first: usize, count: usize) {
+    let mut buffer = fill::Buffer::new(1);
+    for page in first..first + count {
+        let took = fill::lay(handle, layer, &mut buffer, page, 1)
+            .unwrap_or_else(|error| wrong(&format!("laying page {page} of layer {}: {error}", layer.name)));
+        layer.fill.as_ref().expect("a layer that is handed in").laid[page].store(took == 1, Ordering::Release);
+    }
+}
+
 pub fn gone(control: &Control, regions: Vec<Arc<Region>>, layers: &[Arc<Layer>]) {
     for region in regions {
         let name = region.name;
@@ -65,14 +75,24 @@ pub fn gone(control: &Control, regions: Vec<Arc<Region>>, layers: &[Arc<Layer>])
 
 /// Machines that share a layer bring the same pages back at the same moment, over and over: there is less memory than
 /// the layer has pages. The layer below has other bytes, so a page taken for missing shows at once. Every layer here
-/// is whole, so this is stock virtax's own path.
-pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads_only: bool) {
+/// is whole, so this is stock virtax's own path; with `early` the upper one lacks its last page to the end, and what
+/// is put away and brought back is a layer that is still coming in.
+pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads_only: bool, early: bool) {
     crate::report::SEED.store(seed, Ordering::Relaxed);
     const PAGES: usize = 8192;
     const THREADS: usize = 4;
     const SPREAD_NS: usize = 150_000;
     let below = whole(control, "shared-below", PAGES);
-    let above = whole(control, "shared-above", PAGES);
+    let (above, handle) = if early {
+        let layer = received(control, "shared-above", vec![Some(Page::of(next_write())); PAGES]);
+        let handle = fill::open(&layer);
+        fill::declare(&handle, &layer);
+        lay_all(&handle, &layer, 0, PAGES - 1);
+        (layer, Some(handle))
+    } else {
+        (whole(control, "shared-above", PAGES), None)
+    };
+    let last = above.clone();
     let layers = [below, above];
     let keep = (PAGES * PAGE / 8) as u64;
     must("ordering put-away", control.put_away(Some((&format!("{directory}/away"), keep))));
@@ -100,12 +120,13 @@ pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads
                     }
                     // One page of the next 64: all of them were put away since the last time round. The first to
                     // come has the disk read; the others come somewhere between its start and its end.
-                    let page = round as usize * 64 % PAGES + Dice::new(round).below(64);
+                    let page = (round as usize * 64 % PAGES + Dice::new(round).below(64)).min(PAGES - 2);
                     let until = Instant::now() + Duration::from_nanos(dice.below(SPREAD_NS) as u64);
                     while Instant::now() < until {
                         std::hint::spin_loop();
                     }
-                    if number % 2 == 1 && !loads_only {
+                    // The last 64 of an early one are not read by the call: it refuses them, with a page missing.
+                    if number % 2 == 1 && !loads_only && !(early && page / 64 == (PAGES - 1) / 64) {
                         // The READ call walks the same 64 pages while the other brings them back.
                         hand.read_calls(region, page / 64 * 64, 64);
                     } else {
@@ -121,6 +142,15 @@ pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads
         COUNTS.pages_compared.load(Ordering::Relaxed)
     );
     println!("checker: shared: {:?}", control.held());
+    if let Some(handle) = handle {
+        lay_all(&handle, &last, PAGES - 1, 1);
+        handle.finish().unwrap_or_else(|error| wrong(&format!("the finish of the upper layer: {error}")));
+        last.fill.as_ref().expect("a layer that is handed in").finished.store(true, Ordering::Release);
+        Hand::new(control, None, 0).load(&machines[0], &mut Dice::new(seed), PAGES - 1);
+        let came = must("asking how the upper layer came", control.arriving(last.name));
+        println!("checker: shared: of the layer that was coming in, {} of {} pages arrived", came.arrived, came.declared);
+    }
+    drop(last);
     gone(control, machines, &layers);
     crate::schedule::put_away_off(control);
 }
