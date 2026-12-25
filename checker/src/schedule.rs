@@ -296,7 +296,7 @@ pub fn run(control: &Control, asked: &Asked, seed: u64) {
 
     // Put away: enough room that no fill starves while its handle is open, too little for everything.
     let away = asked.put_away && dice.percent(50) && pages <= 16384;
-    let away_file = format!("{}/away", asked.directory);
+    let away_file = format!("{}/put-away/pages", asked.directory);
     let mut room = None;
     if away {
         let keep = if dice.percent(50) {

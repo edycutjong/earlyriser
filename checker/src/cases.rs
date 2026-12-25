@@ -97,7 +97,7 @@ pub fn shared(control: &Control, directory: &str, seconds: u64, seed: u64, loads
     let last = above.clone();
     let layers = [below, above];
     let keep = (PAGES * PAGE / 8) as u64;
-    must("ordering put-away", control.put_away(Some((&format!("{directory}/away"), keep))));
+    must("ordering put-away", control.put_away(Some((&format!("{directory}/put-away/pages"), keep))));
     let machines: Vec<Arc<Region>> =
         (0..4).map(|number| machine(control, &format!("shared-{number}"), &layers, PAGES, 1)).collect();
     let began = Instant::now();

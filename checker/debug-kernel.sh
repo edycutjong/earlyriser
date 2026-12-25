@@ -1,10 +1,18 @@
 #!/bin/bash
 # On a kernel built with KASAN and lockdep (tools/debug-kernel.sh makes one): shows that they have
-# nothing to say about the module while the checker runs on it, and then that both do speak up about a mistake made on
+# nothing to say about our change while the checker runs on it, and then that both do speak up about a mistake made on
 # purpose, the one for KASAN in the module's Zig.
 #
+# Lockdep has two things to say about virtax as it was released, without our change, and is off after the first. Both
+# are about put-away. To hear what it says about the rest, this run differs from the module as it ships in two ways:
+#   - put-away takes one page's lock in every region that has the page. debug/put-away-nests.patch tells lockdep that
+#     only the holder of the module's own lock does that. It changes no code on a kernel without lockdep.
+#   - put-away writes to its file with a page's lock held, while a direct write to another file takes that lock in a
+#     page fault. Lockdep has one class for all files of one kind of file system, so the file has one of its own here.
+#     That hides the order from this run; it doesn't remove it from virtax.
+#
 # usage: checker/debug-kernel.sh [--into DIRECTORY] [--schedules N] [--minutes M] [--seed S]
-#        (after tools/source.sh and tools/build-module.sh, on that kernel)
+#        (after tools/source.sh, on that kernel)
 # shellcheck disable=SC2024 # what root's programs print goes into files of ours, on purpose
 set -euo pipefail
 # shellcheck source=../tools/common.sh
@@ -31,24 +39,38 @@ lockdep_on || die "lockdep has switched itself off since this kernel started: re
 
 clean() {
     say "the module itself, $*"
-    "$root/checker/run" --into "$into" "$@" || die "not silent: $into/$1.log"
+    "$root/checker/run" --module "$into/virtax_host.ko" --into "$into" "$@" || die "not silent: $into/$1.log"
     lockdep_on || die "lockdep has switched itself off: see the kernel's log"
 }
+other=$work/planted-tree
+mkdir -p "$other"
+ln -sfn "$work/zig" "$other/zig"
+rm -rf "$other/virtax"
+cp -a "$source_tree" "$other/virtax"
+nests=$root/checker/debug/put-away-nests.patch
+git -C "$other/virtax" apply "$nests"
+EARLYRISER_WORK=$other "$root/tools/build-module.sh" | tee "$into/built.txt"
+cp "$other/out/virtax_host.ko" "$into/virtax_host.ko"
+
+files=/var/tmp/earlyriser-checker/put-away
+sudo mkdir -p "$files"
+! mountpoint -q "$files" || sudo umount "$files"
+rm -f "$work/put-away.img"
+truncate -s 3G "$work/put-away.img"
+mkfs.vfat -F 32 "$work/put-away.img" >/dev/null
+sudo mount -o loop "$work/put-away.img" "$files"
+trap 'sudo umount "$files" || true; rm -f "$work/put-away.img"' EXIT
+
 clean late-paths
 clean kill --stuck 300
 clean random --schedules "$schedules" --minutes "$minutes" --seed "$seed" --stuck 300
 clean shared --early --minutes 3 --stuck 300
 
 # Last, because lockdep is off after this.
-other=$work/planted-tree
-mkdir -p "$other"
-ln -sfn "$work/zig" "$other/zig"
-rm -rf "$other/virtax"
-cp -a "$source_tree" "$other/virtax"
 for what in "1-read-after-free|BUG: KASAN: .*(use-after-free|slab-use-after-free)" "2-locks-in-two-orders|possible circular locking dependency"; do
     name=${what%%|*} report=${what#*|}
     git -C "$other/virtax" checkout --quiet --force
-    git -C "$other/virtax" apply "$root/checker/planted/debug/$name.patch"
+    git -C "$other/virtax" apply "$nests" "$root/checker/planted/debug/$name.patch"
     EARLYRISER_WORK=$other "$root/tools/build-module.sh" >"$into/$name.built.txt"
     since=$(date +%s.%N)
     "$root/checker/run" --module "$other/out/virtax_host.ko" --into "$into/$name" late-paths >"$into/$name.txt" 2>&1 || true

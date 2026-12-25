@@ -442,7 +442,7 @@ fn beside_put_away(control: &Control, directory: &str) {
         wrong(&format!("HOLDS of a layer that is arriving says {holds:?}"));
     }
     arrival.close();
-    let away = format!("{directory}/away");
+    let away = format!("{directory}/put-away/pages");
     must("ordering put-away", control.put_away(Some((&away, (64 * PAGE) as u64))));
     let began = Instant::now();
     while arrival.said().away < early.len() as u64 / 2 {
@@ -797,7 +797,7 @@ fn mapped(pages: &[At]) -> usize {
 
 /// From now on nothing more finds room: the least memory, and a file with place for sixteen pages.
 fn no_room(control: &Control, directory: &str) {
-    let small = format!("{directory}/small");
+    let small = format!("{directory}/put-away/small");
     std::fs::File::create(&small)
         .and_then(|file| file.set_len(16 * PAGE as u64))
         .unwrap_or_else(|error| wrong(&format!("{small}: {error}")));
@@ -806,7 +806,7 @@ fn no_room(control: &Control, directory: &str) {
 
 /// As much memory as there is, while the pages in the file stay there.
 fn room_again(control: &Control, directory: &str) {
-    must("room again", control.put_away(Some((&format!("{directory}/small"), 1 << 40))));
+    must("room again", control.put_away(Some((&format!("{directory}/put-away/small"), 1 << 40))));
 }
 
 /// The time without anybody who hands the layer in: the module's own setting is used, a minute.

@@ -17,7 +17,25 @@ out=$work/out
 mkdir -p "$out"
 cd "$source_tree"
 cargo test --package virtax-host-module --test memory --no-run --message-format=json >"$out/build.json" 2>"$out/build.err" ||
-    { tail -n 40 "$out/build.err" >&2; die "the module did not build: $out/build.err has all of it"; }
+    {
+        # KASAN makes every stack frame larger, and virtax's build refuses one above 1,024 bytes, after the module is
+        # made. On such a kernel, which is for looking for mistakes and nothing else, that alone is no reason to stop.
+        made=$(sed -n 's|.*Error: "\(/.*\)/virtax_host.ko has functions whose stack frame is larger than 1024 bytes: .*|\1|p' "$out/build.err")
+        if [ -n "$made" ] && grep -q '^CONFIG_KASAN=y' "$VIRTAX_KERNEL_HEADERS/.config"; then
+            cp "$made/virtax_host.ko" "$out/virtax_host.ko"
+            rm -f "$out/memory-test"
+            {
+                echo "virtax $VIRTAX_RELEASE $VIRTAX_COMMIT"
+                echo "patches $(git rev-list --count "$VIRTAX_COMMIT..HEAD")"
+                echo "module source sha256 $(worker/kernel/dkms/source "$made" | sha256sum | cut -d' ' -f1)"
+                echo "kernel $(modinfo -F vermagic "$out/virtax_host.ko" | cut -d' ' -f1) $(uname -m), with KASAN"
+                echo "frames above 1,024 bytes, only with KASAN: $(sed -n 's/.*larger than 1024 bytes: \(.*\)"$/\1/p' "$out/build.err")"
+            } | tee "$out/built.txt"
+            exit 0
+        fi
+        tail -n 40 "$out/build.err" >&2
+        die "the module did not build: $out/build.err has all of it"
+    }
 
 directory=$(sed -n 's/.*"reason":"build-script-executed".*"package_id":"[^"]*worker\/kernel[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$out/build.json" | tail -n 1)/module
 program=$(grep -o '"executable":"[^"]*/memory-[^"]*"' "$out/build.json" | cut -d'"' -f4 | tail -n 1)

@@ -13,7 +13,7 @@ SPDX-License-Identifier = "Apache-2.0"
 # Changes to virtax's host module, which is GPL-2.0-only: ours, and the mistakes
 # made on purpose that show what the checker finds.
 [[annotations]]
-path = ["patches/module/**", "checker/planted/**"]
+path = ["patches/module/**", "checker/planted/**", "checker/debug/**"]
 SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Edy Cu"]
 SPDX-License-Identifier = "GPL-2.0-only"
 

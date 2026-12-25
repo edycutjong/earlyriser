@@ -86,7 +86,15 @@ sudo dmesg --follow >"$into/kernel.all" 2>/dev/null &
 follower=$!
 sudo insmod "$out/virtax_host.ko"
 status=0 limit=$((SECONDS + ${EARLYRISER_STALL_SECONDS:-1500}))
-sudo env VIRTAX_TRY_QUIET=1 VIRTAX_TRY_DIR=/tmp VIRTAX_TRY_AWAY_DIR="$away" \
+# Five of the tests ask for memory of the module's that may be executed. Where /dev is mounted noexec, as on Amazon's
+# machines, the kernel refuses that before the module is asked, so the suite then gets a view of /dev of its own.
+view=()
+if findmnt --noheadings --output OPTIONS /dev | grep -qw noexec; then
+    # shellcheck disable=SC2016 # the inner shell's own
+    view=(unshare --mount sh -c 'mount -o remount,bind,exec /dev && exec "$@"' _)
+    echo "/dev is noexec here; for the suite alone it isn't" >>"$into/environment.txt"
+fi
+sudo "${view[@]}" env VIRTAX_TRY_QUIET=1 VIRTAX_TRY_DIR=/tmp VIRTAX_TRY_AWAY_DIR="$away" \
     "$out/memory-test" --ignored --nocapture --test-threads 1 "${choice[@]}" >"$into/suite.log" 2>&1 &
 suite=$!
 running() { [ -d "/proc/$suite" ] && ! grep -q '^State:.Z' "/proc/$suite/status" 2>/dev/null; }
