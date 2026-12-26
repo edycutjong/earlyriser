@@ -47,9 +47,8 @@ install/off-is-stock.sh     # builds the worker's tests and runs those for the s
 ```
 
 These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
-run on arm64 only. For that there is
-`emulated/`: unmodified virtax on a processor that QEMU emulates. That setup is slow and not stable, and good for
-behaviour only.
+run on arm64 only. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
+QEMU emulates. That setup is slow and not stable, and good for behaviour only.
 
 ## Licences
 
