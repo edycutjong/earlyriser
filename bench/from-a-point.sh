@@ -44,6 +44,8 @@ asleep "$machine"
 # Its own saved state: the one bench/prepare.sh made stays as it is, for the other scripts.
 saved_state=/var/lib/virtax.saved-point
 save_state
+# Where the machine's memory lies in the pool goes with it, for the disk's speed.
+sudo cp /var/lib/virtax.saved.memory-mib "$saved_state.memory-mib"
 note "point $point, a copy of its boot disk $disk, saved with them"
 
 one() { # run side

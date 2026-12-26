@@ -63,12 +63,14 @@ one() { # run side
     fi
     all_here || text="${text:+$text; }not all memory came"
     if [ "$2" != stock ]; then
+        # Fewer layers brought early than machines woken: one of them did not start early. (Not proof that each did.)
         early=no
-        jq -e '.declared > 0' <<<"$(arriving "$started")" >/dev/null && early=yes
+        [ "$(brought_since "$started" | sort -u | wc -l)" -lt "${#all[@]}" ] || early=yes
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$cold" "$early" "${#all[@]}" "$slowest" "${times[*]}" "$text" >>"$out/runs.tsv"
     # All of them first: the module holds something as long as any of them runs.
-    for machine in "${all[@]}"; do vx machine hibernate "$machine" --wait >/dev/null; done
+    # (One that never woke can't be hibernated: asleep, below, says whether each does sleep.)
+    for machine in "${all[@]}"; do vx machine hibernate "$machine" --wait >/dev/null || true; done
     for machine in "${all[@]}"; do asleep "$machine"; done
 }
 
