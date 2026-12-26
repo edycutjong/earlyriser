@@ -1,29 +1,29 @@
-04:33:55.297 save_state
-04:33:56.605 restore_state
-04:33:57.596 side stock
+04:45:01.353 save_state
+04:45:03.253 restore_state
+04:45:04.430 side stock
 earlyriser: nothing of Early Riser is on this server
-04:34:12.880 side ours
+04:45:19.703 side ours
 earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
 earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
-earlyriser: go back with install/return.sh, and run that before any virtax-install up
-04:34:25.536 side ours: early_wake on, early_reads 8
-04:34:30.695 the module's own count: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
-04:34:30.716 brought since a minute ago: 0 layers
-04:34:30.718 side off
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+04:45:32.239 side ours: early_wake on, early_reads 8
+04:45:37.378 the module's own count: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+04:45:37.397 brought since a minute ago: 0 layers
+04:45:37.399 side off
 earlyriser: early_wake is off
-04:34:41.708 side off: early_wake off, early_reads 8
-04:34:46.813 restore_state
-04:34:47.426 drop_caches
-04:34:47.639 cold
-04:34:47.644 side stock
+04:45:48.423 side off: early_wake off, early_reads 8
+04:45:53.520 restore_state
+04:45:53.997 drop_caches
+04:45:54.250 cold
+04:45:54.252 side stock
 earlyriser: every virtax file recorded at the install has the same checksum: 8 files
 earlyriser: stock again: virtax's module (interface 2) and programs, both services running
-04:35:11.930 environment ~/earlyriser/results/server/check-server
-date 2026-12-26T04:35:11Z
+04:46:18.253 environment ~/earlyriser/results/server/check-server
+date 2026-12-26T04:46:18Z
 kernel 7.0.0-48-generic aarch64, 4 processors, 5.8 GiB
 virtualization qemu (the machines are then nested when this is not none)
 virtax 0.1.21 defc4b89c7bf02fb8206424f1e828d8444fabe9f
-early riser 672e8bd03be45c8d6e5a899d7c2c47d8abf896fd
+early riser 7bd82e20d3b0042ade8fa1db37e00622a8c790da
 state on /dev/vda1      ext4
 disk speed not measured: no machine's memory is in the pool yet (bench/prepare.sh)
-04:35:12.428 all of it worked
+04:46:18.384 all of it worked
