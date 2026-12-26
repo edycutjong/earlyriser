@@ -204,7 +204,7 @@ Six workflows, in [`.github/workflows/`](.github/workflows). `ci`, `programs` an
 | `programs` | builds the storage server and the worker with the module as one set, and runs the tests that the patches add to those two |
 | `live` | installs virtax's release and then Early Riser on the runner; a real machine sleeps, wakes, is stopped by force and loses its storage server; its test pages are compared after the wakes and after the server is killed |
 | `security` | looks for secrets, addresses and home folders in the files, and for secrets in the whole history; static analysis of the Python, Rust, C and workflow files, not of the patches or the shell scripts |
-| `release` | when `ci` has passed on `main`: the next [semantic version](.github/CONTRIBUTING.md#commit-messages-and-versions) from the commit messages (the first is v0.1.0), a tag, and a release with the patches and their checksum |
+| `release` | when `ci` has passed on `main`: the next [semantic version](.github/CONTRIBUTING.md#commit-messages-and-versions) from the commit messages (the first is v0.1.0), a tag, and a release with the changes, the patches and their checksum |
 | `pages` | deploys this page, the documents and the results as a site |
 
 ## 📁 Project Structure

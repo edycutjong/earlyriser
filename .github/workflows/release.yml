@@ -1,5 +1,6 @@
 # A semantic version, a tag and a release, once ci has passed on main. The version comes from the commit messages:
 # tools/next-version.sh says how. Commits that ask for no version make no release.
+# The text comes from them too: tools/release-notes.sh.
 name: release
 on:
   workflow_run:
@@ -47,8 +48,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.next }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
-          options=()
-          case "$VERSION" in v0.*) options+=(--prerelease) ;; esac
-          gh release create "$VERSION" work/release/* --target "$COMMIT" --title "$VERSION" --generate-notes \
-            --notes "What does not work and what is not known in this version: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/docs/limits.md" \
-            "${options[@]}"
+          tools/release-notes.sh "$VERSION" > work/notes.md
+          gh release create "$VERSION" work/release/* --target "$COMMIT" --title "$VERSION" --latest \
+            --notes-file work/notes.md

@@ -16,9 +16,10 @@ there and a commit asks for it:
 
 | Message starts with | Version |
 |---|---|
-| `fix:` or `perf:` | patch |
+| `fix:`, `perf:`, `bench:` or `checker:` | patch |
 | `feat:` | minor |
 | a type with `!`, or `BREAKING CHANGE:` in the text | major; minor while the version is 0.x |
-| anything else, such as `docs:`, `bench:`, `results:` | none |
+| anything else, such as `docs:`, `ci:`, `results:` | none |
 
-`tools/next-version.sh` prints the version that the next release would get.
+`tools/next-version.sh` prints the version that the next release would get, and
+`tools/release-notes.sh VERSION` its text, which is made of the commit messages.

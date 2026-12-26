@@ -32,11 +32,16 @@ class NextVersion(unittest.TestCase):
 
     def test_no_version_without_a_reason(self):
         self.assertEqual(self.next("v0.1.0"), "")
-        self.assertEqual(self.next("v0.1.0", "docs: a word", "bench: feat: not a type", "a fix: neither"), "")
+        self.assertEqual(self.next("v0.1.0", "docs: a word", "docs: feat: not a type", "a fix: neither", "ci, bench: a"), "")
 
     def test_fix_and_perf_are_a_patch(self):
         self.assertEqual(self.next("v0.1.9", "fix: a", "docs: b"), "v0.1.10")
         self.assertEqual(self.next("v1.2.3", "perf(storage): a"), "v1.2.4")
+
+    def test_what_people_run_to_test_and_measure_is_a_patch(self):
+        self.assertEqual(self.next("v0.1.0", "bench: a", "docs: b"), "v0.1.1")
+        self.assertEqual(self.next("v0.1.0", "bench, ci: a"), "v0.1.1")
+        self.assertEqual(self.next("v0.1.0", "checker(planted): a"), "v0.1.1")
 
     def test_feat_wins_over_fix(self):
         self.assertEqual(self.next("v0.1.2", "feat(module): a", "fix: b"), "v0.2.0")
