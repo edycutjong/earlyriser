@@ -35,8 +35,11 @@ side stock
 vx machine wake "$machine" --wait >/dev/null
 point=$(vx machine capture "$machine" --json | jq -er .id)
 vx point wait "$point" >/dev/null
+# A machine made from the point needs the devices of the one it was taken from.
+net=$(vx machine get "$machine" --json | jq -er '[.shape.devices[] | select(.kind == "net")][0].network')
 boot_disk=$(vx point get "$point" --json | jq -er '.disks[0].disk')
 disk=$(vx disk copy "$boot_disk" --json | jq -er .id)
+vx disk wait "$disk" >/dev/null
 asleep "$machine"
 # Its own saved state: the one bench/prepare.sh made stays as it is, for the other scripts.
 saved_state=/var/lib/virtax.saved-point
@@ -51,7 +54,7 @@ one() { # run side
     cold && cold=yes
     started=$(date +'%Y-%m-%d %H:%M:%S')
     t0=$(now)
-    if fork=$(vx machine create "$disk" --name fork --point "$point" --wait --json | jq -er .id) && ask "$fork" / >/dev/null; then
+    if fork=$(vx machine create "$disk" --name fork --net "eth0=$net" --point "$point" --wait --json | jq -er .id) && ask "$fork" / >/dev/null; then
         first=$(since "$t0")
     else
         text="no answer"
@@ -76,4 +79,5 @@ while read -r run who; do
     tried "$out/$run-$who.log" one "$run" "$who"
     [ "$ran" = 0 ] || printf '%s\t%s\t-\t-\t-\t-\t%s\n' "$run" "$who" "the run failed: see $run-$who.log" >>"$out/runs.tsv"
 done < <(shuffled "$runs" "$seed" "${side_list[@]}")
+finished "$out"
 python3 "$root/bench/table.py" "$out/runs.tsv" first_s | tee "$out/table.md"

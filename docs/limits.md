@@ -7,6 +7,8 @@
 
 ## By design
 
+From how it is built. Some of these come from reading the code and were not tried.
+
 - **A request that reads all of memory** can't be faster than the disk. A machine whose first answer touches pages all
   over its memory waits for most of them.
 - **Everything is here later than in virtax**, or may be: the pages waited for go first, and few others are read while
@@ -45,6 +47,6 @@
 
 - The storage server and the worker on x86-64 with virtax 0.1.21.
 - A storage server stopped and started again against the real module (a bring cut off half-way is tested).
-- The wake with `early_wake` on a real server with virtax 0.1.21. One such wake ran on 0.1.20: not a measurement.
+- The wake with `early_wake` on a real server with virtax 0.1.21.
 - A live move, an unplugged device or a resize while memory is arriving.
 - A bucket pool.

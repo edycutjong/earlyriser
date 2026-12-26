@@ -29,7 +29,7 @@ out=$results/$series
 mkdir -p "$out"
 environment "$out"
 echo "shuffle seed $seed, machines $machines" >>"$out/environment.txt"
-printf 'run\tside\tcold\tmachines\tslowest_first_s\tevery_first_s\tnote\n' >"$out/runs.tsv"
+printf 'run\tside\tcold\tearly\tmachines\tslowest_first_s\tevery_first_s\tnote\n' >"$out/runs.tsv"
 
 wake_one() { # machine start file
     if vx machine wake "$1" --wait >/dev/null && URL="" ask "$1" / >/dev/null; then
@@ -40,11 +40,12 @@ wake_one() { # machine start file
 }
 
 one() { # run side
-    local cold=no t0 machine times=() text=""
+    local cold=no early=- started t0 machine times=() text=""
     restore_state
     side "$2"
     drop_caches
     cold && cold=yes
+    started=$(date +'%Y-%m-%d %H:%M:%S')
     t0=$(now)
     for machine in "${all[@]}"; do
         wake_one "$machine" "$t0" "$out/$1-$2-$machine.time" &
@@ -60,14 +61,21 @@ one() { # run side
     else
         slowest=$(printf '%s\n' "${times[@]}" | sort -g | tail -n 1)
     fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$cold" "${#all[@]}" "$slowest" "${times[*]}" "$text" >>"$out/runs.tsv"
-    all_here || die "not all memory came"
+    all_here || text="${text:+$text; }not all memory came"
+    if [ "$2" != stock ]; then
+        early=no
+        jq -e '.declared > 0' <<<"$(arriving "$started")" >/dev/null && early=yes
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$cold" "$early" "${#all[@]}" "$slowest" "${times[*]}" "$text" >>"$out/runs.tsv"
+    # All of them first: the module holds something as long as any of them runs.
+    for machine in "${all[@]}"; do vx machine hibernate "$machine" --wait >/dev/null; done
     for machine in "${all[@]}"; do asleep "$machine"; done
 }
 
 while read -r run who; do
     note "run $run $who"
     tried "$out/$run-$who.log" one "$run" "$who"
-    [ "$ran" = 0 ] || printf '%s\t%s\t-\t%s\t-\t-\t%s\n' "$run" "$who" "${#all[@]}" "the run failed: see $run-$who.log" >>"$out/runs.tsv"
+    [ "$ran" = 0 ] || printf '%s\t%s\t-\t-\t%s\t-\t-\t%s\n' "$run" "$who" "${#all[@]}" "the run failed: see $run-$who.log" >>"$out/runs.tsv"
 done < <(shuffled "$runs" "$seed" "${side_list[@]}")
+finished "$out"
 python3 "$root/bench/table.py" "$out/runs.tsv" slowest_first_s | tee "$out/table.md"

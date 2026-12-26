@@ -1,6 +1,6 @@
 #!/bin/bash
 # M9 and acceptance A11: the storage server killed while a machine waits for memory, a disk read and write in flight.
-# A run counts when, at the kill, pages were still to come and a processor waited. Runs until --runs count.
+# A run counts when, at the kill, pages were still to come and a processor waited. Runs until --runs count, or gives up after three times as many tries.
 #
 # usage: bench/kill-filler.sh --name SERIES --machine NAME [--runs 20] [--limit-s 120]
 #   --limit-s   how long all memory may take to be here after the server is back: twice the time a stock wake takes to
@@ -79,4 +79,5 @@ while [ "$(awk -F'\t' '$4 == "yes"' "$out/runs.tsv" | wc -l)" -lt "$runs" ]; do
     [ "$ran" = 0 ] || printf '%s\tours\t-\tno\t-\t-\t-\t%s\n' "$try" "the run failed: see $try.log" >>"$out/runs.tsv"
 done
 note "$try tries, $runs counted, $((try - runs)) came too late"
+finished "$out"
 python3 "$root/bench/table.py" "$out/runs.tsv" all_after_kill_s | tee "$out/table.md"

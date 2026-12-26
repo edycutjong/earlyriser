@@ -48,6 +48,9 @@ if [ "$workload" = db ]; then
 fi
 disk=$(vx disk from-image "$image" --json | jq -r .id)
 vx disk wait "$disk" >/dev/null
+# A disk made from an image is as large as what is in it: room for the check's file, or for the database.
+vx disk grow "$disk" "$((8 + data * 2))G" >/dev/null
+vx disk wait "$disk" >/dev/null
 # virtax takes a machine's id: a name may be had by many.
 id=$(vx machine create "$disk" --name "$name" --memory "$((gib * 1024 + 1024))MiB" --net "eth0=$network" "${extra[@]}" \
     --wait --json -- "${command[@]}" | jq -er .id)

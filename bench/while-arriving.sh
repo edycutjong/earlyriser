@@ -1,6 +1,6 @@
 #!/bin/bash
 # Acceptance A13: what virtax's operations do while a machine's memory is still arriving, one row each. To have time
-# for it, the background reads are one at a time. A row counts only if pages were still to come when the operation
+# for it, early_reads is 1: one background read at a time while somebody waits or did in the last second, more after. A row counts only if pages were still to come when the operation
 # started. Moving to another worker, unplugging and resizing are not run here: they need more than this one node.
 #
 # usage: bench/while-arriving.sh --name SERIES --machine NAME [--rows "exec pause capture hibernate fork delete"]
@@ -39,7 +39,7 @@ whole_memory() { # machine: every page right once it is all here
 }
 
 one() { # row
-    local row=$1 state=no t0 took=- said=ok after=- point disk fork=""
+    local row=$1 state=no t0 took=- said=ok after=- point disk net fork=""
     restore_state
     side ours
     drop_caches
@@ -68,11 +68,12 @@ one() { # row
         vx machine wake "$machine" --wait >/dev/null && after=$(whole_memory "$machine") || after=failed
         ;;
     fork)
+        net=$(vx machine get "$machine" --json | jq -er '[.shape.devices[] | select(.kind == "net")][0].network')
         point=$(vx machine capture "$machine" --json | jq -er .id)
         vx point wait "$point" >/dev/null
         disk=$(vx point get "$point" --json | jq -er '.disks[0].disk')
-        { disk=$(vx disk copy "$disk" --json | jq -er .id) &&
-            fork=$(vx machine create "$disk" --name "fork-$RANDOM" --point "$point" --wait --json | jq -er .id); } || said=failed
+        { disk=$(vx disk copy "$disk" --json | jq -er .id) && vx disk wait "$disk" >/dev/null &&
+            fork=$(vx machine create "$disk" --name "fork-$RANDOM" --net "eth0=$net" --point "$point" --wait --json | jq -er .id); } || said=failed
         took=$(since "$t0")
         after="the fork: $(whole_memory "$fork"); the first: $(whole_memory "$machine")" || after=failed
         if [ -n "$fork" ]; then
@@ -98,4 +99,5 @@ for row in $rows; do
     tried "$out/$row.log" one "$row"
     [ "$ran" = 0 ] || printf '%s\t-\tfailed: see %s.log\t-\t-\n' "$row" "$row" >>"$out/rows.tsv"
 done
+finished "$out"
 column -t -s $'\t' "$out/rows.tsv"

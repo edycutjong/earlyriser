@@ -39,6 +39,7 @@ one() { # run side
     side "$2"
     drop_caches
     cold && cold=yes
+    echo 65536 | sudo tee "$trace/buffer_size_kb" >/dev/null # or a large run overwrites its own first faults
     echo 1 | sudo tee "$event" >/dev/null
     echo | sudo tee "$trace/trace" >/dev/null
     before=$(copies)
@@ -63,6 +64,7 @@ while read -r run who; do
     tried "$out/$run-$who.log" one "$run" "$who"
     [ "$ran" = 0 ] || printf '%s\t%s\t-\t-\t-\t-\t-\t-\t%s\n' "$run" "$who" "the run failed: see $run-$who.log" >>"$out/runs.tsv"
 done < <(shuffled "$runs" "$seed" stock ours)
+finished "$out"
 python3 "$root/bench/table.py" "$out/runs.tsv" held_mib async_faults late_copies | tee "$out/table.md"
 awk -F'\t' '$2 == "ours" && $6 < 100 { few++ } END { if (few) print few " runs of ours had fewer than 100 asynchronous faults: they do not count" }' \
     "$out/runs.tsv" | tee -a "$out/table.md"

@@ -85,4 +85,5 @@ for run in $(seq "$runs"); do
     tried "$out/$run.log" one "$run"
     [ "$ran" = 0 ] || printf '%s\tours\t-\t-\t-\t-\t-\t%s\n' "$run" "the run failed: see $run.log" >>"$out/runs.tsv"
 done
+finished "$out"
 cat "$out/runs.tsv"

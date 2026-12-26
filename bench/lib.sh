@@ -137,7 +137,12 @@ save_state() {
 
 restore_state() {
     sudo test -d "$saved_state" || die "no saved state: run bench/prepare.sh first"
-    holds_nothing || die "a machine still runs, or the module holds something: hibernate it before the state is put back"
+    local try
+    for try in $(seq 120); do
+        holds_nothing && break
+        [ "$try" -lt 120 ] || die "a machine still runs, or the module holds something: hibernate it before the state is put back"
+        sleep 1
+    done
     stop_virtax
     if mountpoint -q "$virtax_state"; then # a filesystem of its own can't be moved aside
         sudo find "$virtax_state" -mindepth 1 -delete
@@ -207,6 +212,12 @@ cold() {
 
 # One server, one disk, one version: stated beside every table.
 environment() { # directory
+    # The disk and the CPU all through the series, beside its table.
+    if command -v iostat >/dev/null; then
+        iostat -xt 5 >"$1/iostat.log" &
+        iostat_pid=$!
+        trap 'kill "$iostat_pid" 2>/dev/null || true' EXIT
+    fi
     {
         echo "date $(date -u +%FT%TZ)"
         echo "kernel $(uname -r) $(uname -m), $(nproc) processors, $(awk '/MemTotal/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo) GiB"
@@ -218,6 +229,11 @@ environment() { # directory
     } >"$1/environment.txt"
 }
 
+# The end of a series: the disk once more.
+finished() { # directory
+    { echo "after the series, $(date -u +%FT%TZ):"; disk_speed; } >>"$1/environment.txt"
+}
+
 # 1 MiB reads of the pool file itself, past the page cache, one and 32 at a time.
 disk_speed() {
     if ! command -v fio >/dev/null; then
@@ -225,14 +241,16 @@ disk_speed() {
         return
     fi
     # The pool file is sparse, and reading a hole reads no disk: read where a machine's memory lies.
-    local depth offset
+    local depth offset size
     if ! sudo test -f "$saved_state.memory-mib"; then
         echo "disk speed not measured: no machine's memory is in the pool yet (bench/prepare.sh)"
         return
     fi
-    offset=$(sudo cat "$saved_state.memory-mib" | python3 "$root/bench/damage.py" middle /dev/stdin)
+    # The longest run of the machine's memory, and no more of it than 1 GiB.
+    read -r offset size < <(sudo cat "$saved_state.memory-mib" | python3 "$root/bench/damage.py" longest /dev/stdin)
+    [ "$size" -le 1024 ] || size=1024
     for depth in 1 32; do
-        sudo fio --name=pool --filename="$pool" --readonly --direct=1 --rw=read --bs=1M --offset="${offset}M" --size=1G --ioengine=libaio \
+        sudo fio --name=pool --filename="$pool" --readonly --direct=1 --rw=read --bs=1M --offset="${offset}M" --size="${size}M" --ioengine=libaio \
             --iodepth="$depth" --output-format=json |
             jq -r --arg depth "$depth" '"disk: 1 MiB reads from MiB '"$offset"' of the pool, \($depth) at a time: \(.jobs[0].read.bw / 1024 | floor) MiB/s"'
     done

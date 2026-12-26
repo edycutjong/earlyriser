@@ -4,6 +4,7 @@
 usage: damage.py hashes POOL OUT      one line "MiB hash" for every MiB of the file that is not all zeros
        damage.py changed BEFORE AFTER the MiB numbers whose content differs, one a line
        damage.py middle LIST          the middle MiB of the longest run of consecutive numbers in LIST
+       damage.py longest LIST         that run: its first MiB and how many
        damage.py flip POOL MiB        inverts 64 bytes in the middle of that MiB
 """
 import errno
@@ -38,8 +39,8 @@ def changed(before, after):
     return sorted(number for number, digest in after.items() if before.get(number) != digest)
 
 
-def middle(numbers):
-    """The middle of the longest run of consecutive numbers."""
+def longest(numbers):
+    """The longest run of consecutive numbers, in order."""
     runs = []
     for number in sorted(numbers):
         if runs and runs[-1][-1] == number - 1:
@@ -48,8 +49,13 @@ def middle(numbers):
             runs.append([number])
     if not runs:
         raise SystemExit("no MiB in the list")
-    longest = max(runs, key=len)
-    return longest[len(longest) // 2]
+    return max(runs, key=len)
+
+
+def middle(numbers):
+    """The middle of the longest run of consecutive numbers."""
+    run = longest(numbers)
+    return run[len(run) // 2]
 
 
 def read(path):
@@ -75,6 +81,10 @@ def main():
         case ["middle", listed]:
             with open(listed) as file:
                 print(middle(int(line) for line in file if line.strip()))
+        case ["longest", listed]:
+            with open(listed) as file:
+                run = longest(int(line) for line in file if line.strip())
+            print(run[0], len(run))
         case ["flip", pool, number]:
             flip(pool, int(number))
         case _:

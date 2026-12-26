@@ -1,7 +1,8 @@
 #!/bin/bash
 # Run first, on the server that will be measured, before any machine is prepared: what every series does between its
 # wakes, once each, with no machine. The state is saved and put back, the sides are switched, the caches are dropped and
-# checked, the module is asked, the disk is read. It needs no KVM, and leaves virtax's own programs and module.
+# checked, and the module is asked. The disk's speed is not measured here: no machine's memory is in the pool yet. It
+# needs no KVM, and leaves virtax's own programs and module.
 #
 # usage: EARLYRISER_BENCH_SERVER=yes bench/check-server.sh
 set -euo pipefail

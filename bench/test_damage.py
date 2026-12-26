@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 
+
 import damage
 
 
@@ -24,6 +25,13 @@ class Damage(unittest.TestCase):
             self.assertEqual(damage.middle(changed), 21)
             damage.flip(pool, 21)
             self.assertEqual(damage.changed(after, dict(damage.hashes(pool))), [21])
+
+
+class Runs(unittest.TestCase):
+    def test_the_longest_run_and_its_middle(self):
+        numbers = [9, 1, 2, 3, 4, 7, 8]
+        self.assertEqual(damage.longest(numbers), [1, 2, 3, 4])
+        self.assertEqual(damage.middle(numbers), 3)
 
 
 if __name__ == "__main__":

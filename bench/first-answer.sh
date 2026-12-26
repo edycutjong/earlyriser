@@ -96,6 +96,8 @@ one() { # run side
         waits=$(jq -r .waits <<<"$state")
         longest=$(jq -r '.longest_ms * 10 | floor / 10' <<<"$state")
         pieces=$(pieces_waited "$started")
+        early=no
+        jq -e '.declared > 0' <<<"$state" >/dev/null && early=yes
         until=$((SECONDS + 600))
         while :; do
             state=$(arriving "$started")
@@ -119,7 +121,6 @@ one() { # run side
         state=$(arriving "$started")
         note "all here: $state"
         # A layer the module declared means the wake took the early way.
-        early=no
         jq -e '.declared > 0' <<<"$state" >/dev/null && early=yes
         refused=$(jq -r .turned_away <<<"$state")
     fi
@@ -176,5 +177,5 @@ if [ "$check_only" -gt 0 ]; then
     done
     note "checked wakes: $(awk -F'\t' 'NR > 1 && $2 > 0 && $3 == 0 && $4 == 0 && $5 == ""' "$out/checked.tsv" | wc -l) of $check_only count and are clean"
 fi
-disk_speed >>"$out/environment.txt"
+finished "$out"
 python3 "$root/bench/table.py" "$out/runs.tsv" | tee "$out/table.md"

@@ -18,6 +18,8 @@ Stood in for in `try-arm64.log`, and said so in the log: a running machine (one 
 `install/build.sh` on that machine, the last step being the release build of `virtax-worker` with full link-time
 optimisation:
 
+The kernel's lines and the figure are in [`build-memory-arm64.log`](build-memory-arm64.log).
+
 | Memory and swap | What happened |
 |---|---|
 | 6 GB, no swap | the compiler was killed by the kernel (`anon-rss:5076156kB` of the 6 GB) |

@@ -126,4 +126,4 @@ trap - ERR
 
 say "installed: module interface 3, virtax-worker from $lib, early_wake ${early:-off}"
 say "check from where vx runs: vx node list. It names this worker as built differently from the control node: it is."
-say "go back with install/return.sh, and run that before any virtax-install up"
+say "go back with install/return.sh, and run that before upgrading virtax"

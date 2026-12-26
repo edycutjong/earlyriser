@@ -1,0 +1,5 @@
+# the kernel's lines for the compiler it killed (dmesg), in the order the builds were run
+ Out of memory: Killed process 26968 (rustc) total-vm:8650176kB, anon-rss:5076156kB, file-rss:2048kB, shmem-rss:0kB, UID:1000 pgtables:11452kB oom_score_adj:0
+ Out of memory: Killed process 40578 (rustc) total-vm:11982272kB, anon-rss:4832384kB, file-rss:2512kB, shmem-rss:0kB, UID:1000 pgtables:16944kB oom_score_adj:0
+# the build that worked: the largest resident plus swapped size of any compiler process, MiB, sampled every 2 s
+8766

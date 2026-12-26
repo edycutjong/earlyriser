@@ -52,7 +52,7 @@ install/off-is-stock.sh     # builds the worker's tests and runs those for the s
 ```
 
 These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
-run on arm64 only. The test builds are large: 8 GB of
+run on arm64 only. The test builds are large (seen while building; no log was kept): 8 GB of
 free disk was not enough for all of them, and `install/off-is-stock.sh` ran out of memory on a 6 GB machine without
 swap. Two tests in `giving_up` compare times and can fail on a busy machine. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
 QEMU emulates. That setup is slow and not stable, and good for behaviour only.
@@ -76,7 +76,8 @@ changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before u
 
 ## Time it
 
-The scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. They refuse to
+The scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. All but
+`order.sh`, which only loads the module and wants a machine you can lose, refuse to
 run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. None of the wake scripts has been run against a
 virtax machine yet; what they do between wakes has ([`results/bench-check/`](results/bench-check/README.md)).
 
