@@ -1,7 +1,7 @@
 #!/bin/bash
 # Does it run on virtax? One real machine, put to sleep and woken: by virtax, by ours with the setting off, and by ours with it on.
 # Every page is read and compared. Then the machine is stopped by force: on virtax, on ours while memory is still
-# coming, and on ours when all of it is here. Fails on a wrong page, on a wake of ours that did not start early, and on
+# coming, and on ours when all of it is here. And the storage server is killed while the machine waits for memory. Fails on a wrong page, on a wake of ours that did not start early, and on
 # anything in the kernel's log that a module must not cause.
 #
 # This is about behaviour. The times it writes down are no measurement on a machine shared with others.
@@ -59,6 +59,8 @@ forced stock late
 for _ in 1 2 3; do forced ours early; done
 forced ours late
 
+"$root/bench/kill-filler.sh" --name live/killed --machine live --runs 2
+
 bad=0
 wrong() { say "$*"; bad=1; }
 awk -F'\t' -v runs="$runs" '
@@ -67,9 +69,11 @@ awk -F'\t' -v runs="$runs" '
     wrong "a wake is missing, failed, had a wrong page or did not start early: $out/wakes/runs.tsv"
 awk -F'\t' 'NR > 1 { n++; if (!($2 > 0) || $3 != 0 || $5 != "") bad = 1 } END { exit bad || n != 3 }' "$out/wakes/checked.tsv" ||
     wrong "a checked wake failed or had a wrong page: $out/wakes/checked.tsv"
+awk -F'\t' 'NR > 1 && $4 == "yes" { n++ } NR > 1 && ($6 != 0 || $7 != "same" || $8 != "") { bad = 1 } END { exit bad || n != 2 }' \
+    "$out/killed/runs.tsv" || wrong "a machine did not come through the killed storage server: $out/killed/runs.tsv"
 if grep -E 'BUG|WARNING:|Oops|UBSAN|blocked for more than|soft lockup|rcu.*(stall|detected)' "$out/kernel.log"; then
     wrong "the kernel's log has the lines above"
 fi
 "$root/install/return.sh"
 [ "$bad" = 0 ] || exit 1
-note "live: $runs wakes a side and 3 checked ones without a wrong page, 5 forced stops, the kernel's log is clean"
+note "live: $runs wakes a side and 3 checked ones without a wrong page, 5 forced stops, 2 killed storage servers, the kernel's log is clean"

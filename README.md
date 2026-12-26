@@ -8,9 +8,9 @@
   <a href="docs/limits.md"><img src="https://img.shields.io/badge/What_does-not-f59e0b?style=for-the-badge" alt="What does not work"></a>
 
   <a href="https://github.com/edycutjong/earlyriser/actions/workflows/ci.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/live.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/live.yml/badge.svg" alt="live"></a>
   <a href="https://github.com/edycutjong/earlyriser/actions/workflows/programs.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/programs.yml/badge.svg" alt="programs"></a>
-  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/secrets.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/secrets.yml/badge.svg" alt="secrets"></a>
-  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/codeql.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/codeql.yml/badge.svg" alt="codeql"></a>
+  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml/badge.svg" alt="security"></a>
   <a href="https://github.com/edycutjong/earlyriser/releases"><img src="https://img.shields.io/github/v/release/edycutjong/earlyriser?sort=semver&include_prereleases" alt="Release"></a>
   <img src="https://img.shields.io/badge/virtax-0.1.21-555?style=flat" alt="For virtax 0.1.21">
 </div>

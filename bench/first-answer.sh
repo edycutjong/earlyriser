@@ -113,6 +113,7 @@ one() { # run side
                 text="${text:+$text; }not all here after 600 s"
                 break
             fi
+            note "arriving: $state"
             asked=$(now)
             small >/dev/null 2>&1 || true
             note "a small request while the rest arrives: $(since "$asked") s"

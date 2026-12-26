@@ -25,7 +25,12 @@ server_only() {
 vx() { timeout "${VX_TIMEOUT:-900}" "${VX:-vx}" "$@" </dev/null; }
 now() { date +%s.%N; }
 since() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.3f", b - a }'; }
-note() { printf '%s %s\n' "$(date -u +%T.%3N)" "$*"; }
+# From bash's own clock: Ubuntu 26.04's date (uutils 0.10.0) drops the zeros at the front of %3N, and 16.008 becomes 16.885.
+note() {
+    local at=$EPOCHREALTIME
+    local part=${at##*[.,]}
+    TZ=UTC printf '%(%T)T.%s %s\n' "${at%%[.,]*}" "${part:0:3}" "$*"
+}
 phase() { vx machine get "$1" --json | jq -r .phase; }
 
 held() { sudo python3 "$root/tools/held.py" --json; }
@@ -66,6 +71,7 @@ all_here() { # [seconds]
     local state until=$((SECONDS + ${1:-600}))
     while [ "$SECONDS" -lt "$until" ]; do
         state=$(arriving "")
+        note "arriving: $state"
         jq -e '.failed == 0' <<<"$state" >/dev/null || return 1
         jq -e '.unfinished == 0' <<<"$state" >/dev/null && return 0
         sleep 0.1
