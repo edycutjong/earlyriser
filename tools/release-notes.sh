@@ -32,6 +32,7 @@ section 'New' 'feat'
 section 'Fixed' 'fix|perf'
 section 'Tests and measuring' 'bench|checker|results'
 section 'Documents' 'docs'
+printf 'See recorded wakes [replayed in your browser](https://earlyriser.edycu.dev/demo/).\n\n'
 printf '## Before you use it\n\n'
 printf -- '- [What does not work, and what is not known](%s/blob/%s/docs/limits.md)\n' "$repository" "$version"
 printf -- '- [Build and install](%s/blob/%s/README.md#-getting-started)\n' "$repository" "$version"

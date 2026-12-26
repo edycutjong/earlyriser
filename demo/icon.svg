@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Early Riser: the front door is open and lit while the windows are still dark">
+  <defs>
+    <clipPath id="in"><rect x="20" y="20" width="472" height="472" rx="80"/></clipPath>
+    <!-- a dark window: still on disk -->
+    <g id="w">
+      <path fill="#4A5D84" d="M0 0h140v128H0zM-10 128h160v14H-10z"/>
+      <path fill="#1C2A45" d="M12 12h116v116H12z"/>
+      <path fill="#33456A" d="M20 20h45v32H20zM75 20h45v32H75zM20 62h45v58H20zM75 62h45v58H75z"/>
+    </g>
+  </defs>
+  <!-- an enamel plate: it brings its own ground, so it holds on light and dark pages -->
+  <rect width="512" height="512" rx="100" fill="#F4EBDA"/>
+  <g clip-path="url(#in)">
+    <path fill="#1C2A45" d="M0 0h512v512H0z"/>
+    <use href="#w" x="76" y="62"/>
+    <use href="#w" x="296" y="62"/>
+    <use href="#w" x="76" y="236"/>
+    <!-- the street, and the light that falls on it -->
+    <path fill="#33456A" d="M0 420h512v92H0z"/>
+    <path fill="#C79F5F" d="M308 420H436L352 512H20z"/>
+    <!-- the door: stone frame, lit hall, the leaf standing open -->
+    <path fill="#4A5D84" d="M280 218h172v202H280z"/>
+    <path fill="#FFC861" d="M298 236h136v172H298z"/>
+    <path fill="#1C2A45" d="M298 236l32 20v134l-32 18z"/>
+    <path fill="#4A5D84" d="M268 404h196v18H268z"/>
+  </g>
+</svg>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Early Riser: wake a virtax machine, page by page</title>
+<meta name="description" content="A replay of recorded runs. In one recorded wake, a sleeping virtax machine answers when 25 % of its saved pages are here. Drag through it, and kill the storage server.">
+<link rel="canonical" href="https://earlyriser.edycu.dev/demo/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://earlyriser.edycu.dev/demo/">
+<meta property="og:title" content="Early Riser: a sleeping virtax machine answers before its memory arrives">
+<meta property="og:description" content="A replay of recorded runs, not a live machine. Wake both machines, drag through the wake, kill the storage server.">
+<meta property="og:image" content="https://earlyriser.edycu.dev/demo/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two houses at night with the same few windows lit. virtax: no answer yet. Early Riser: its door is open, answered at 25 %.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121A2C">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/AlumniSans-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/HankenGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-view="wake">
+<header>
+  <h1><img src="icon.svg" alt="" width="40" height="40"><span><b>Early Riser:</b> a sleeping virtax machine answers before its memory arrives</span></h1>
+  <nav aria-label="Elsewhere"><a href="https://youtu.be/pTOpj8-aUDE">Video</a> <a href="https://github.com/edycutjong/earlyriser">Code</a></nav>
+  <p class="replay">A replay of recorded runs, not a live machine.</p>
+  <div class="which js" role="group" aria-label="What to look at">
+    <button type="button" data-view="wake" aria-pressed="true">Two wakes</button>
+    <button type="button" data-view="kill" aria-pressed="false"><span class="long">Kill the storage server</span><span class="short">Kill the server</span></button>
+    <button type="button" data-view="late" aria-pressed="false"><span class="long">What if late meant empty?</span><span class="short">Late = empty?</span></button>
+  </div>
+</header>
+
+<main>
+  <figure class="still">
+    <img src="still.webp" width="1200" height="675" alt="Two houses at night. In both, the same share of the windows is lit: 25 % of the saved pages are here. virtax: the door is shut, no answer yet. Early Riser: the door is open, answered at 25 %." loading="lazy">
+    <figcaption>One recorded wake of each. At 25 % of the saved pages Early Riser’s machine has answered; virtax’s answers when all of them are here. The replay you can drag needs JavaScript and all of its files. The recording itself is in <a href="https://github.com/edycutjong/earlyriser/tree/main/results/live/watched">results/live/watched</a>.</figcaption>
+  </figure>
+
+  <div class="stage js">
+    <div class="houses">
+      <p class="sign" id="sign" aria-hidden="true"></p>
+      <figure id="left">
+        <figcaption><b>virtax</b> <span class="share" aria-hidden="true"></span></figcaption>
+        <div class="front"><canvas tabindex="0" role="img" aria-describedby="keys"></canvas></div>
+        <p class="plate" aria-hidden="true">asleep</p>
+      </figure>
+      <figure id="right">
+        <figcaption><b>Early Riser</b> <span class="share" aria-hidden="true"></span></figcaption>
+        <div class="front"><canvas tabindex="0" role="img" aria-describedby="keys"></canvas></div>
+        <p class="plate" aria-hidden="true">asleep</p>
+      </figure>
+      <button type="button" class="begin" id="begin"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.500v15L17.500 10z"/></svg><span>Wake both machines</span></button>
+      <p class="note"><span class="who" id="wait0"></span><span id="note"></span><span class="who" id="wait1"></span></p>
+      <p class="sample" hidden>SAMPLE DATA, NOT A RUN</p>
+    </div>
+
+    <div class="strip">
+      <button type="button" id="play" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="go" d="M5 2.500v15L17.500 10z"/><path class="stop" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+      <div class="chart">
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Share of the saved pages that is here">
+      </div>
+      <div class="words"><p id="order"></p><p id="reads"></p></div>
+      <ul class="key" aria-label="Key">
+        <li class="k-lit"><svg viewBox="0 0 14 18" aria-hidden="true"><path class="lit" d="M1 1h12v16H1z"/><path class="bar" d="M7 1v16M1 7h12"/></svg>here</li>
+        <li class="k-ring"><svg viewBox="0 0 14 18" aria-hidden="true"><path class="ring" d="M4.500 1.500h-3v15h11v-15h-3v3h-5z"/></svg>waited for</li>
+        <li class="k-dark"><svg viewBox="0 0 14 18" aria-hidden="true"><path class="dark" d="M1 1h12v16H1z"/></svg>not here yet</li>
+        <li class="k-old"><svg viewBox="0 0 14 18" aria-hidden="true"><path class="old" d="M1 1h12v16H1z"/><path class="hatch" d="M1 11L11 1M3 17L13 7"/></svg>an old copy</li>
+        <li class="k-blind"><svg viewBox="0 0 14 18" aria-hidden="true"><path class="blind" d="M1 1h12v16H1zM1 6h12M1 11.500h12M7 1v5M4 6v5.500M10 6v5.500M7 11.500V17"/></svg><span></span></li>
+      </ul>
+    </div>
+
+    <aside aria-label="What this moment means">
+      <div id="now"><h2 id="what"></h2><p id="why"></p><dl id="facts"></dl><div id="diff" hidden><h3>The mistake we planted <small>+ stands where our line − was</small></h3><pre><del>- .empty =&gt; if (!whole and layer.declares(index)) .late else .empty,</del><ins>+ .empty =&gt; .empty,</ins></pre></div></div>
+      <div id="window" hidden>
+        <h2 id="wpages"></h2>
+        <canvas aria-hidden="true"></canvas>
+        <dl id="wfacts"></dl>
+        <div class="foot"><button type="button" id="close">Back to the moment</button><button type="button" id="play2">Play</button></div>
+      </div>
+      <ol id="moments"></ol>
+      <button type="button" id="next"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8.500h8V3.500L18 10l-7 6.500v-5H3z"/></svg></button>
+      <p class="source" id="source"></p>
+    </aside>
+  </div>
+
+  <section class="facts" aria-label="Three facts">
+    <article><p class="number range">26.5–29.3 %</p><div><h2>of the saved pages were here at the answer</h2><p>In the three counted wakes of the run. The wake you replay above showed 25 %; no table counts it, because it was watched. The rest came behind the answer. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/README.md">The run</a></p></div></article>
+    <article><p class="number">0</p><div><h2>wrong pages</h2><p>The 524,288 test pages of the machine were compared after these wakes, and after the storage server was killed. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/console.log">The log</a></p></div></article>
+    <article><p class="number">0</p><div><h2>waits, with the record of an earlier wake</h2><p>No processor waited for a page before the first answer, in three wakes. Without the record: 49 to 51 times. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/record/wakes/runs.tsv">The counts</a></p></div></article>
+  </section>
+
+  <section class="record" aria-labelledby="again">
+    <div>
+      <h2 id="again">It remembers what was used last time</h2>
+      <p>Early Riser writes down which pages a machine used, and brings those early at its next wake. The wake above had that record taken away. In <a href="https://github.com/edycutjong/earlyriser/actions/runs/51937701288">a second recorded run</a> three cold wakes kept it.</p>
+      <p>The machine got the same small request each time. One that does something else than last time waits again.</p>
+    </div>
+    <div id="waits"><h3>How often a processor waited for a page before the first answer</h3>
+      <div class="side"><h4>Without the record</h4><p>51, 50 and 49 times</p></div>
+      <div class="side"><h4>With the record</h4><p>0, 0 and 0 times</p></div>
+    </div>
+  </section>
+
+  <section class="notes" aria-labelledby="about">
+    <h2 id="about">What you are looking at</h2>
+    <div class="cols">
+      <div>
+        <h3>The recording</h3>
+        <p>Run 51931559999 of the workflow “live”, 26 December 2026: virtax 0.1.21 on a runner of GitHub, x86-64. One machine with 2 GiB of filled memory, woken once by virtax and once by Early Riser, while a script wrote down which pages had arrived. Early Riser had no record of an earlier wake.</p>
+        <p>The machine has 786,432 pages of 4 KiB. virtax had saved 579,070 of them; nothing has to come for the others. One window is 768 pages, 3 MiB, and as bright as the share of its saved pages that is here.</p>
+        <p>Before both wakes the page cache was emptied and the saved state put back.</p>
+      </div>
+      <div>
+        <h3>What it can’t tell you</h3>
+        <p><strong>How fast.</strong> The runner is shared, its disk is not ours to know, the machine is nested, and each side is one wake. That is why no time is given, and everything goes by the share of the pages.</p>
+        <p><strong>When all of it is here.</strong> With Early Riser everything is here later than with virtax, or may be: the pages waited for go first, and few others are read while somebody waits. Both sides end at 100 %, so the lanes don’t show it.</p>
+        <p><strong>The exact place of a page in the order.</strong> A script asked the module again and again which pages it held. A page is shown from the look that saw it. Asking costs time inside the module, so no table counts these two wakes.</p>
+        <p><strong>What your machine would do.</strong> This one got one small request. A machine that reads all of its memory waits for all of it.</p>
+      </div>
+      <div>
+        <h3>Look it up</h3>
+        <ul id="files">
+          <li><a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/watched/ours.jsonl">ours.jsonl</a> the pages of our wake</li>
+          <li><a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/watched/stock.jsonl">stock.jsonl</a> the pages of virtax’s wake</li>
+          <li><a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/watched/ours-waited.log">ours-waited.log</a> which pages were waited for</li>
+          <li><a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/killed/1.log">1.log</a>, <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/killed/2.log">2.log</a> the two kills</li>
+          <li><a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/README.md">README</a> the whole run, and what it does not show</li>
+        </ul>
+        <div class="js"><h3>Keys</h3>
+        <p id="keys"><kbd>Space</kbd> plays and stops. <kbd>←</kbd> <kbd>→</kbd> go one step, with <kbd>Shift</kbd> to the next moment. <kbd>Home</kbd> goes to the start. In a house the arrows go from window to window, and <kbd>Esc</kbd> leaves it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="end" aria-label="More">
+    <a href="https://github.com/edycutjong/earlyriser"><b>The code</b><span>patches for virtax 0.1.21, and the checker</span></a>
+    <a href="https://youtu.be/pTOpj8-aUDE"><b>The video</b><span>2 minutes 43 seconds</span></a>
+    <a href="https://github.com/edycutjong/earlyriser/blob/main/docs/limits.md"><b>The limits</b><span>what does not work, and what is not known</span></a>
+    <a href="https://github.com/edycutjong/earlyriser/blob/main/docs/how-it-works.md"><b>How it works</b><span>with links to the lines of the patches</span></a>
+  </section>
+</main>
+<footer><p>Early Riser is a change to <a href="https://github.com/boxd-sh/virtax">virtax</a>, made for its Holiday Hackathon. Fonts: <a href="fonts/OFL-alumnisans.txt">Alumni Sans</a>, <a href="fonts/OFL-hankengrotesk.txt">Hanken Grotesk</a> and <a href="fonts/OFL-redhatmono.txt">Red Hat Mono</a>, SIL Open Font License. This page asks no other server for anything and keeps nothing.</p></footer>
+<div id="live" class="hush" aria-live="polite"></div>
+</body>
+</html>

@@ -3,6 +3,9 @@
   <h1>Early Riser</h1>
   <p><em>Lets a sleeping <a href="https://github.com/boxd-sh/virtax">virtax</a> machine answer before its memory has arrived</em></p>
 
+  <a href="https://earlyriser.edycu.dev/demo/"><img src="docs/readme.gif" alt="Two houses stand for the memory of the same sleeping virtax machine. Each window is 3 MiB of it and lights up as saved pages arrive. At 25 % Early Riser's door opens: it has answered. virtax's door opens at 100 %. Then both sleep and wake again: in Early Riser's house one processor waits for a late page, which comes next. The order, not the speed. One recorded wake each, not among the counted ones." width="100%"></a>
+
+  <a href="https://earlyriser.edycu.dev/demo/"><img src="https://img.shields.io/badge/Replay_it-Demo-22c55e?style=for-the-badge" alt="Replay it in your browser"></a>
   <a href="https://youtu.be/pTOpj8-aUDE"><img src="https://img.shields.io/badge/Watch-2:43-ef4444?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the video, 2 minutes 43 seconds"></a>
   <a href="https://virtax.dev/hackathon/"><img src="https://img.shields.io/badge/virtax-Holiday_Hackathon-8b5cf6?style=for-the-badge" alt="virtax Holiday Hackathon"></a>
   <a href="docs/how-it-works.md"><img src="https://img.shields.io/badge/How_it-works-06b6d4?style=for-the-badge" alt="How it works"></a>
@@ -21,6 +24,15 @@
 > **State: it runs on virtax 0.1.21.** A real machine sleeps and wakes with it in the [`live`](https://github.com/edycutjong/earlyriser/actions/workflows/live.yml)
 > workflow. Its 524,288 test pages were compared after the wakes, and none was wrong ([the run and its logs](results/live/README.md)).
 > Whether a machine answers sooner, and by how much, has not been measured on a server of its own, so no number is given here.
+
+## 📸 See it in Action
+
+<img src="docs/terminal.gif" alt="Recorded terminal: a hibernated virtax machine is woken with Early Riser and answers 'here' with 181,574 of 579,398 pages in memory. Afterwards all 524,288 test pages are read: 0 wrong." width="100%">
+
+A real virtax machine on a GitHub runner: it sleeps with nothing in memory, is woken, and answers while the rest is
+still coming in ([the run and its recording](results/live/README.md)). In the [demo](https://earlyriser.edycu.dev/demo/) you can go through
+two recorded wakes, kill the storage server in the middle of one, and see what would go wrong if a late page
+counted as an empty one. The demo replays logs in your browser; no machine runs behind it.
 
 ## 💡 The Problem & Solution
 
@@ -213,6 +225,7 @@ Six workflows, in [`.github/workflows/`](.github/workflows). `ci`, `programs` an
 |---|---|
 | `patches/` | the change to virtax 0.1.21, one step a patch |
 | `docs/` | how it works; what does not work |
+| `demo/` | the [demo page](https://earlyriser.edycu.dev/demo/): recorded wakes, replayed in the browser |
 | `install/` | put it on a server beside virtax's own files, and take it away again; `off-is-stock.sh`: with the setting off, a wake brings nothing early |
 | `bench/` | the scripts that time and check wakes on a server; `order.sh`: what the storage server reads when, against the real module |
 | `guest/` | the program that runs inside a measured machine, fills part of its memory with known pages and checks every byte of them |
