@@ -1,0 +1,11 @@
+date 2026-12-26T10:28:20Z
+kernel 7.0.0-1024-azure x86_64, 4 processors, 15.6 GiB
+virtualization microsoft (the machines are then nested when this is not none)
+virtax 0.1.21 defc4b89c7bf02fb8206424f1e828d8444fabe9f
+early riser 47e6914ea45bbaaa2625d8e50cb323648630e567
+state on /dev/root      ext4
+disk: 1 MiB reads from MiB 546 of the pool, 1 at a time: 428 MiB/s
+disk: 1 MiB reads from MiB 546 of the pool, 32 at a time: 438 MiB/s
+after the series, 2026-12-26T10:30:18Z:
+disk: 1 MiB reads from MiB 546 of the pool, 1 at a time: 428 MiB/s
+disk: 1 MiB reads from MiB 546 of the pool, 32 at a time: 442 MiB/s

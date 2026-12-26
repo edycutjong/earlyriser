@@ -90,7 +90,8 @@ pages can't be had before its bytes.
 | move to another worker | [waits until all memory is here](../patches/worker/0017-worker-a-machine-may-run-while-its-memory-still-come.patch#L230), and says so |
 | merge layers | leaves out layers still arriving |
 
-This table is the design. No run of a virtax machine has shown its rows; tests cover only parts of them.
+This table is the design. Of its rows a [run on a real virtax machine](../results/live/README.md) has shown commands, and
+disk reads and writes, going on while memory arrived. The others were not tried there; tests cover only parts of them.
 
 See [limits](limits.md). What shows all this: [`results/module/`](../results/module/README.md) and
-[`results/programs/`](../results/programs/README.md). Neither is a run of a virtax machine with timings.
+[`results/programs/`](../results/programs/README.md). Neither is a run of a virtax machine: that is [`results/live/`](../results/live/README.md).

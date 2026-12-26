@@ -1,0 +1,553 @@
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+earlyriser: nothing of Early Riser is on this server
+│ Waiting for the disk dsk_26152b76e431cefb3ea5…
+│ Waiting for the disk dsk_26152b76e431cefb3ea5…
+│ Creating machine mch_a41c9f0a1922a5976598
+10:12:13.035 machine live, id mch_a41c9f0a1922a5976598, is running
+│ Hibernating machine mch_a41c9f0a1922a5976598
+│ Waiting for: it waits for its memory to be saved in the pool: 0.8 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 0.9 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 1.1 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 1.3 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 1.5 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 1.7 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 1.9 of 2.2 GiB
+│ Waiting for: it waits for its memory to be saved in the pool: 2.1 of 2.2 GiB
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+│ Waking machine mch_a41c9f0a1922a5976598
+10:12:52.378 arriving: {"declared": 579070, "arrived": 578302, "waiting": 0, "waits": 58, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 6.757498, "failed": 0}
+10:12:52.513 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+│ Hibernating machine mch_a41c9f0a1922a5976598
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+10:13:11.175 saved: live, id mch_a41c9f0a1922a5976598, web, 2 GiB
+10:13:19.125 run 2 ours
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+10:13:44.321 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:13:58.508 first answer after 1.411 s: here
+10:13:58.610 at the first answer: {"declared": 580180, "arrived": 170324, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:58.688 arriving: {"declared": 580180, "arrived": 177492, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:58.758 a small request while the rest arrives: 0.065 s
+10:13:58.947 arriving: {"declared": 580180, "arrived": 202068, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:58.970 a small request while the rest arrives: 0.018 s
+10:13:59.120 arriving: {"declared": 580180, "arrived": 219476, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:59.144 a small request while the rest arrives: 0.016 s
+10:13:59.293 arriving: {"declared": 580180, "arrived": 237396, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:59.321 a small request while the rest arrives: 0.022 s
+10:13:59.470 arriving: {"declared": 580180, "arrived": 255572, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:59.492 a small request while the rest arrives: 0.015 s
+10:13:59.641 arriving: {"declared": 580180, "arrived": 272724, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:59.663 a small request while the rest arrives: 0.017 s
+10:13:59.813 arriving: {"declared": 580180, "arrived": 290644, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:13:59.835 a small request while the rest arrives: 0.017 s
+10:13:59.987 arriving: {"declared": 580180, "arrived": 307540, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.027 a small request while the rest arrives: 0.035 s
+10:14:00.178 arriving: {"declared": 580180, "arrived": 327764, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.202 a small request while the rest arrives: 0.018 s
+10:14:00.355 arriving: {"declared": 580180, "arrived": 343380, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.378 a small request while the rest arrives: 0.017 s
+10:14:00.528 arriving: {"declared": 580180, "arrived": 363348, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.548 a small request while the rest arrives: 0.015 s
+10:14:00.698 arriving: {"declared": 580180, "arrived": 378452, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.720 a small request while the rest arrives: 0.017 s
+10:14:00.868 arriving: {"declared": 580180, "arrived": 396628, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:00.889 a small request while the rest arrives: 0.015 s
+10:14:01.037 arriving: {"declared": 580180, "arrived": 403028, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.060 a small request while the rest arrives: 0.017 s
+10:14:01.210 arriving: {"declared": 580180, "arrived": 428372, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.232 a small request while the rest arrives: 0.016 s
+10:14:01.383 arriving: {"declared": 580180, "arrived": 449876, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.407 a small request while the rest arrives: 0.018 s
+10:14:01.558 arriving: {"declared": 580180, "arrived": 467540, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.579 a small request while the rest arrives: 0.015 s
+10:14:01.727 arriving: {"declared": 580180, "arrived": 483412, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.748 a small request while the rest arrives: 0.015 s
+10:14:01.897 arriving: {"declared": 580180, "arrived": 501076, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:01.919 a small request while the rest arrives: 0.015 s
+10:14:02.067 arriving: {"declared": 580180, "arrived": 517460, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:02.088 a small request while the rest arrives: 0.015 s
+10:14:02.234 arriving: {"declared": 580180, "arrived": 535124, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:02.262 a small request while the rest arrives: 0.023 s
+10:14:02.410 arriving: {"declared": 580180, "arrived": 553556, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:02.431 a small request while the rest arrives: 0.015 s
+10:14:02.577 arriving: {"declared": 580180, "arrived": 570708, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.718086, "failed": 0}
+10:14:02.596 a small request while the rest arrives: 0.014 s
+10:14:02.785 all here: {"declared": 580180, "arrived": 580180, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 56.718086, "failed": 0}
+10:14:08.338 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:14:08.794 run 3 stock
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:14:55.874 first answer after 5.673 s: here
+10:15:01.405 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:15:01.839 run 3 off
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake off
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+10:15:30.477 side off: early_wake off, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:15:48.265 first answer after 5.654 s: here
+10:15:48.310 at the first answer: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:15:48.414 all here: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:15:53.990 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:15:54.421 run 2 off
+earlyriser: early_wake is off
+10:16:18.731 side off: early_wake off, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:16:36.741 first answer after 5.707 s: here
+10:16:36.789 at the first answer: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:16:36.895 all here: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:16:42.615 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:16:43.063 run 2 stock
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:17:30.333 first answer after 5.701 s: here
+10:17:35.920 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:17:36.367 run 1 stock
+earlyriser: nothing of Early Riser is on this server
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:18:16.817 first answer after 5.695 s: here
+10:18:22.493 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:18:22.917 run 3 ours
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+10:18:51.731 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:19:05.134 first answer after 1.278 s: here
+10:19:05.208 at the first answer: {"declared": 580180, "arrived": 153940, "waiting": 0, "waits": 47, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:05.285 arriving: {"declared": 580180, "arrived": 161364, "waiting": 0, "waits": 47, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:05.335 a small request while the rest arrives: 0.044 s
+10:19:05.498 arriving: {"declared": 580180, "arrived": 180820, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:05.548 a small request while the rest arrives: 0.044 s
+10:19:05.693 arriving: {"declared": 580180, "arrived": 201300, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:05.717 a small request while the rest arrives: 0.018 s
+10:19:05.865 arriving: {"declared": 580180, "arrived": 219220, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:05.908 a small request while the rest arrives: 0.037 s
+10:19:06.059 arriving: {"declared": 580180, "arrived": 238420, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.084 a small request while the rest arrives: 0.019 s
+10:19:06.233 arriving: {"declared": 580180, "arrived": 257108, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.255 a small request while the rest arrives: 0.015 s
+10:19:06.403 arriving: {"declared": 580180, "arrived": 272468, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.426 a small request while the rest arrives: 0.016 s
+10:19:06.575 arriving: {"declared": 580180, "arrived": 292180, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.595 a small request while the rest arrives: 0.015 s
+10:19:06.742 arriving: {"declared": 580180, "arrived": 306772, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.764 a small request while the rest arrives: 0.016 s
+10:19:06.913 arriving: {"declared": 580180, "arrived": 326228, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:06.933 a small request while the rest arrives: 0.014 s
+10:19:07.082 arriving: {"declared": 580180, "arrived": 342356, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.105 a small request while the rest arrives: 0.017 s
+10:19:07.251 arriving: {"declared": 580180, "arrived": 357716, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.272 a small request while the rest arrives: 0.015 s
+10:19:07.419 arriving: {"declared": 580180, "arrived": 376916, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.441 a small request while the rest arrives: 0.015 s
+10:19:07.589 arriving: {"declared": 580180, "arrived": 392788, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.610 a small request while the rest arrives: 0.016 s
+10:19:07.759 arriving: {"declared": 580180, "arrived": 412244, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.779 a small request while the rest arrives: 0.015 s
+10:19:07.929 arriving: {"declared": 580180, "arrived": 428116, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:07.950 a small request while the rest arrives: 0.016 s
+10:19:08.095 arriving: {"declared": 580180, "arrived": 442964, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.116 a small request while the rest arrives: 0.016 s
+10:19:08.263 arriving: {"declared": 580180, "arrived": 461396, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.282 a small request while the rest arrives: 0.014 s
+10:19:08.430 arriving: {"declared": 580180, "arrived": 477780, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.451 a small request while the rest arrives: 0.016 s
+10:19:08.597 arriving: {"declared": 580180, "arrived": 495700, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.618 a small request while the rest arrives: 0.015 s
+10:19:08.764 arriving: {"declared": 580180, "arrived": 511828, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.784 a small request while the rest arrives: 0.015 s
+10:19:08.931 arriving: {"declared": 580180, "arrived": 528980, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:08.961 a small request while the rest arrives: 0.025 s
+10:19:09.109 arriving: {"declared": 580180, "arrived": 546644, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:09.128 a small request while the rest arrives: 0.014 s
+10:19:09.275 arriving: {"declared": 580180, "arrived": 563284, "waiting": 0, "waits": 50, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 46.261678, "failed": 0}
+10:19:09.296 a small request while the rest arrives: 0.015 s
+10:19:09.485 all here: {"declared": 1110, "arrived": 1110, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 1, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:19:15.018 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:19:15.453 run 1 off
+earlyriser: early_wake is off
+10:19:39.317 side off: early_wake off, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:19:57.380 first answer after 5.688 s: here
+10:19:57.424 at the first answer: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:19:57.525 all here: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:20:03.105 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:20:03.534 run 1 ours
+earlyriser: early_wake is on
+10:20:27.025 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:20:40.564 first answer after 1.399 s: here
+10:20:40.658 at the first answer: {"declared": 580180, "arrived": 165204, "waiting": 0, "waits": 47, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:40.737 arriving: {"declared": 580180, "arrived": 172884, "waiting": 0, "waits": 47, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:40.831 a small request while the rest arrives: 0.088 s
+10:20:40.994 arriving: {"declared": 580180, "arrived": 198228, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.015 a small request while the rest arrives: 0.016 s
+10:20:41.165 arriving: {"declared": 580180, "arrived": 215892, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.186 a small request while the rest arrives: 0.016 s
+10:20:41.334 arriving: {"declared": 580180, "arrived": 233556, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.356 a small request while the rest arrives: 0.016 s
+10:20:41.506 arriving: {"declared": 580180, "arrived": 250964, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.528 a small request while the rest arrives: 0.016 s
+10:20:41.676 arriving: {"declared": 580180, "arrived": 267860, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.699 a small request while the rest arrives: 0.017 s
+10:20:41.889 arriving: {"declared": 580180, "arrived": 289364, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:41.913 a small request while the rest arrives: 0.017 s
+10:20:42.062 arriving: {"declared": 580180, "arrived": 306516, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.116 a small request while the rest arrives: 0.048 s
+10:20:42.265 arriving: {"declared": 580180, "arrived": 327252, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.286 a small request while the rest arrives: 0.016 s
+10:20:42.433 arriving: {"declared": 580180, "arrived": 344148, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.456 a small request while the rest arrives: 0.016 s
+10:20:42.606 arriving: {"declared": 580180, "arrived": 360532, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.627 a small request while the rest arrives: 0.015 s
+10:20:42.776 arriving: {"declared": 580180, "arrived": 380244, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.799 a small request while the rest arrives: 0.016 s
+10:20:42.946 arriving: {"declared": 580180, "arrived": 394836, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:42.968 a small request while the rest arrives: 0.016 s
+10:20:43.117 arriving: {"declared": 580180, "arrived": 412500, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.138 a small request while the rest arrives: 0.015 s
+10:20:43.285 arriving: {"declared": 580180, "arrived": 430164, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.306 a small request while the rest arrives: 0.015 s
+10:20:43.454 arriving: {"declared": 580180, "arrived": 446804, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.476 a small request while the rest arrives: 0.016 s
+10:20:43.624 arriving: {"declared": 580180, "arrived": 465236, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.643 a small request while the rest arrives: 0.014 s
+10:20:43.793 arriving: {"declared": 580180, "arrived": 480340, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.815 a small request while the rest arrives: 0.017 s
+10:20:43.962 arriving: {"declared": 580180, "arrived": 498516, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:43.982 a small request while the rest arrives: 0.014 s
+10:20:44.130 arriving: {"declared": 580180, "arrived": 515924, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:44.151 a small request while the rest arrives: 0.015 s
+10:20:44.298 arriving: {"declared": 580180, "arrived": 531028, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:44.319 a small request while the rest arrives: 0.016 s
+10:20:44.467 arriving: {"declared": 580180, "arrived": 550228, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:44.487 a small request while the rest arrives: 0.014 s
+10:20:44.635 arriving: {"declared": 580180, "arrived": 566612, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 56.71883, "failed": 0}
+10:20:44.656 a small request while the rest arrives: 0.016 s
+10:20:44.844 all here: {"declared": 580180, "arrived": 580180, "waiting": 0, "waits": 51, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 56.71883, "failed": 0}
+10:20:50.418 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+earlyriser: early_wake is on
+10:21:14.657 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:21:29.256 read 64 wrong 0 first_ms 0
+10:21:30.560 read 95 wrong 0 first_ms 0
+10:21:31.624 read 162 wrong 0 first_ms 0
+10:21:32.680 read 25460 wrong 0 first_ms 0
+10:21:38.031 pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+earlyriser: early_wake is on
+10:22:02.369 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:22:16.838 read 68 wrong 0 first_ms 0
+10:22:18.151 read 84 wrong 0 first_ms 0
+10:22:19.217 read 186 wrong 0 first_ms 0
+10:22:20.268 read 33897 wrong 0 first_ms 0
+10:22:25.470 pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+earlyriser: early_wake is on
+10:22:49.181 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:23:03.488 read 59 wrong 0 first_ms 0
+10:23:04.811 read 81 wrong 0 first_ms 0
+10:23:05.877 read 135 wrong 0 first_ms 0
+10:23:06.928 read 27551 wrong 0 first_ms 0
+10:23:12.261 pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598
+10:23:12.748 checked wakes: 3 of 3 count and are clean
+| side | n | median | lowest | highest | every value |
+|---|---|---|---|---|---|
+| **first_s** | | | | | |
+| ours | 3 | 1.399 | 1.278 | 1.411 | 1.278 1.399 1.411 |
+| stock | 3 | 5.695 | 5.673 | 5.701 | 5.673 5.695 5.701 |
+| off | 3 | 5.688 | 5.654 | 5.707 | 5.654 5.688 5.707 |
+| **all_here_s** | | | | | |
+| ours | 3 | 5.642 | 5.594 | 5.653 | 5.594 5.642 5.653 |
+| stock | 3 | 5.593 | 5.574 | 5.602 | 5.574 5.593 5.602 |
+| off | 3 | 5.798 | 5.767 | 5.824 | 5.767 5.798 5.824 |
+| **here_at_first_pct** | | | | | |
+| ours | 3 | 28.4 | 26.5 | 29.3 | 26.5 28.4 29.3 |
+| stock | 0 | not run | | | |
+| off | 3 | 100 | 100 | 100 | 100 100 100 |
+| **waits** | | | | | |
+| ours | 3 | 47 | 47 | 48 | 47 47 48 |
+| stock | 0 | not run | | | |
+| off | 3 | 0 | 0 | 0 | 0 0 0 |
+| **longest_ms** | | | | | |
+| ours | 3 | 56.7 | 46.2 | 56.7 | 46.2 56.7 56.7 |
+| stock | 0 | not run | | | |
+| off | 3 | 0 | 0 | 0 | 0 0 0 |
+| **pieces_waited** | | | | | |
+| ours | 3 | 47 | 46 | 47 | 46 47 47 |
+| stock | 0 | not run | | | |
+| off | 3 | 0 | 0 | 0 | 0 0 0 |
+| **refused** | | | | | |
+| ours | 3 | 0 | 0 | 0 | 0 0 0 |
+| stock | 0 | not run | | | |
+| off | 3 | 0 | 0 | 0 | 0 0 0 |
+10:23:18.448 a forced stop: stock, late
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:24:05.584 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0, "failed": 0}
+10:24:05.595 before it: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0, "failed": 0}
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:24:25.862 after it: stopped, the module holds nothing, up 1514.59 s
+10:24:25.862 a forced stop: ours, early
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+10:24:54.258 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:25:07.489 before it: {"declared": 579070, "arrived": 180734, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 39.217142, "failed": 0}
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:25:27.677 after it: stopped, the module holds nothing, up 1576.40 s
+10:25:27.677 a forced stop: ours, early
+earlyriser: early_wake is on
+10:25:50.824 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:26:04.686 before it: {"declared": 579070, "arrived": 171774, "waiting": 0, "waits": 47, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 36.907743, "failed": 0}
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:26:24.865 after it: stopped, the module holds nothing, up 1633.59 s
+10:26:24.866 a forced stop: ours, early
+earlyriser: early_wake is on
+10:26:46.670 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:26:58.748 before it: {"declared": 579070, "arrived": 178430, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.527275, "failed": 0}
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:27:18.932 after it: stopped, the module holds nothing, up 1687.66 s
+10:27:18.933 a forced stop: ours, late
+earlyriser: early_wake is on
+10:27:42.423 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:27:56.249 arriving: {"declared": 579070, "arrived": 179710, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:56.419 arriving: {"declared": 579070, "arrived": 196094, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:56.556 arriving: {"declared": 579070, "arrived": 209918, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:56.693 arriving: {"declared": 579070, "arrived": 225278, "waiting": 0, "waits": 48, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:56.830 arriving: {"declared": 579070, "arrived": 236798, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:56.966 arriving: {"declared": 579070, "arrived": 251902, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.102 arriving: {"declared": 579070, "arrived": 266494, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.242 arriving: {"declared": 579070, "arrived": 280318, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.378 arriving: {"declared": 579070, "arrived": 292350, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.516 arriving: {"declared": 579070, "arrived": 306942, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.657 arriving: {"declared": 579070, "arrived": 322302, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.798 arriving: {"declared": 579070, "arrived": 337918, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:57.938 arriving: {"declared": 579070, "arrived": 350462, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.076 arriving: {"declared": 579070, "arrived": 365566, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.213 arriving: {"declared": 579070, "arrived": 378110, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.349 arriving: {"declared": 579070, "arrived": 392446, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.486 arriving: {"declared": 579070, "arrived": 404990, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.622 arriving: {"declared": 579070, "arrived": 419838, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.759 arriving: {"declared": 579070, "arrived": 433150, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:58.896 arriving: {"declared": 579070, "arrived": 447486, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.033 arriving: {"declared": 579070, "arrived": 460286, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.170 arriving: {"declared": 579070, "arrived": 474110, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.307 arriving: {"declared": 579070, "arrived": 489214, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.444 arriving: {"declared": 579070, "arrived": 503038, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.581 arriving: {"declared": 579070, "arrived": 515326, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.717 arriving: {"declared": 579070, "arrived": 529406, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.855 arriving: {"declared": 579070, "arrived": 543998, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:27:59.992 arriving: {"declared": 579070, "arrived": 558334, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:28:00.130 arriving: {"declared": 579070, "arrived": 569598, "waiting": 0, "waits": 49, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 46.192286, "failed": 0}
+10:28:00.266 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:28:00.298 before it: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:28:20.536 after it: stopped, the module holds nothing, up 1749.26 s
+10:28:26.120 try 1
+earlyriser: early_wake is on
+10:28:50.080 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:29:03.744 killing the storage server: {"declared": 579070, "arrived": 162814, "waiting": 1, "waits": 52, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:03.802 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 54, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:03.940 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.075 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.210 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.344 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.479 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.614 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.749 arriving: {"declared": 579070, "arrived": 166910, "waiting": 2, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 47.631423, "failed": 0}
+10:29:04.883 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.033 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.170 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.304 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.438 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.577 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.711 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.847 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:05.981 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:06.118 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:06.253 arriving: {"declared": 579070, "arrived": 166910, "waiting": 1, "waits": 56, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1035.06654, "failed": 0}
+10:29:06.391 arriving: {"declared": 579070, "arrived": 178174, "waiting": 1, "waits": 61, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:06.531 arriving: {"declared": 579070, "arrived": 197374, "waiting": 1, "waits": 68, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:06.670 arriving: {"declared": 579070, "arrived": 216062, "waiting": 1, "waits": 75, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:06.811 arriving: {"declared": 579070, "arrived": 235262, "waiting": 1, "waits": 83, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:06.950 arriving: {"declared": 579070, "arrived": 253950, "waiting": 1, "waits": 90, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.097 arriving: {"declared": 579070, "arrived": 266750, "waiting": 1, "waits": 97, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.239 arriving: {"declared": 579070, "arrived": 274942, "waiting": 1, "waits": 102, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.376 arriving: {"declared": 579070, "arrived": 280318, "waiting": 2, "waits": 106, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.513 arriving: {"declared": 579070, "arrived": 287742, "waiting": 10, "waits": 123, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.657 arriving: {"declared": 579070, "arrived": 293886, "waiting": 7, "waits": 153, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.794 arriving: {"declared": 579070, "arrived": 297726, "waiting": 3, "waits": 158, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:07.934 arriving: {"declared": 579070, "arrived": 302590, "waiting": 5, "waits": 169, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.075 arriving: {"declared": 579070, "arrived": 310270, "waiting": 4, "waits": 187, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.214 arriving: {"declared": 579070, "arrived": 317950, "waiting": 1, "waits": 197, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.360 arriving: {"declared": 579070, "arrived": 328446, "waiting": 1, "waits": 201, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.502 arriving: {"declared": 579070, "arrived": 338686, "waiting": 1, "waits": 205, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.647 arriving: {"declared": 579070, "arrived": 347646, "waiting": 1, "waits": 209, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.791 arriving: {"declared": 579070, "arrived": 361470, "waiting": 0, "waits": 211, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:08.937 arriving: {"declared": 579070, "arrived": 366590, "waiting": 0, "waits": 211, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.075 arriving: {"declared": 579070, "arrived": 373502, "waiting": 0, "waits": 211, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.214 arriving: {"declared": 579070, "arrived": 380670, "waiting": 1, "waits": 214, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.350 arriving: {"declared": 579070, "arrived": 388350, "waiting": 1, "waits": 217, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.490 arriving: {"declared": 579070, "arrived": 396030, "waiting": 1, "waits": 220, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.628 arriving: {"declared": 579070, "arrived": 402942, "waiting": 1, "waits": 223, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.765 arriving: {"declared": 579070, "arrived": 410110, "waiting": 1, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:09.908 arriving: {"declared": 579070, "arrived": 417534, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.049 arriving: {"declared": 579070, "arrived": 426750, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.201 arriving: {"declared": 579070, "arrived": 442622, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.345 arriving: {"declared": 579070, "arrived": 448766, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.485 arriving: {"declared": 579070, "arrived": 455166, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.622 arriving: {"declared": 579070, "arrived": 461566, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.760 arriving: {"declared": 579070, "arrived": 474878, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:10.898 arriving: {"declared": 579070, "arrived": 482558, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.037 arriving: {"declared": 579070, "arrived": 489470, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.173 arriving: {"declared": 579070, "arrived": 496638, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.310 arriving: {"declared": 579070, "arrived": 504318, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.447 arriving: {"declared": 579070, "arrived": 510718, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.584 arriving: {"declared": 579070, "arrived": 517630, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.722 arriving: {"declared": 579070, "arrived": 524030, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.860 arriving: {"declared": 579070, "arrived": 531710, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:11.996 arriving: {"declared": 579070, "arrived": 538110, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:12.133 arriving: {"declared": 579070, "arrived": 544254, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:12.272 arriving: {"declared": 579070, "arrived": 556542, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:12.411 arriving: {"declared": 579070, "arrived": 576254, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1539.644022, "failed": 0}
+10:29:12.554 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:29:12.639 after the kill: {"declared": 580180, "arrived": 580180, "waiting": 0, "waits": 225, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 1539.644022, "failed": 0}
+10:29:22.310 pages 524288 wrong 0 first 0
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:29:23.313 try 2
+earlyriser: early_wake is on
+10:29:46.763 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:29:59.695 killing the storage server: {"declared": 579070, "arrived": 158462, "waiting": 1, "waits": 51, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:29:59.747 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:29:59.883 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.017 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.155 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.289 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.426 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.560 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.697 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.831 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:00.964 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.099 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.233 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.367 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.501 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.634 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.770 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.905 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.039 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.173 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.310 arriving: {"declared": 579070, "arrived": 168702, "waiting": 1, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.449 arriving: {"declared": 579070, "arrived": 188414, "waiting": 1, "waits": 63, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.587 arriving: {"declared": 579070, "arrived": 206334, "waiting": 1, "waits": 70, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.726 arriving: {"declared": 579070, "arrived": 226046, "waiting": 1, "waits": 77, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.865 arriving: {"declared": 579070, "arrived": 244990, "waiting": 1, "waits": 84, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.007 arriving: {"declared": 579070, "arrived": 258558, "waiting": 1, "waits": 90, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.146 arriving: {"declared": 579070, "arrived": 266494, "waiting": 1, "waits": 96, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.282 arriving: {"declared": 579070, "arrived": 270846, "waiting": 2, "waits": 99, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.420 arriving: {"declared": 579070, "arrived": 279294, "waiting": 17, "waits": 131, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.560 arriving: {"declared": 579070, "arrived": 283134, "waiting": 8, "waits": 144, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.697 arriving: {"declared": 579070, "arrived": 288766, "waiting": 4, "waits": 154, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.836 arriving: {"declared": 579070, "arrived": 293118, "waiting": 5, "waits": 165, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.971 arriving: {"declared": 579070, "arrived": 300030, "waiting": 4, "waits": 176, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.112 arriving: {"declared": 579070, "arrived": 311806, "waiting": 3, "waits": 196, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.259 arriving: {"declared": 579070, "arrived": 330494, "waiting": 1, "waits": 204, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.404 arriving: {"declared": 579070, "arrived": 339966, "waiting": 1, "waits": 209, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.545 arriving: {"declared": 579070, "arrived": 348158, "waiting": 1, "waits": 213, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.697 arriving: {"declared": 579070, "arrived": 359422, "waiting": 1, "waits": 217, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.844 arriving: {"declared": 579070, "arrived": 373246, "waiting": 0, "waits": 219, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.986 arriving: {"declared": 579070, "arrived": 380414, "waiting": 1, "waits": 220, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.125 arriving: {"declared": 579070, "arrived": 387582, "waiting": 1, "waits": 223, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.263 arriving: {"declared": 579070, "arrived": 393982, "waiting": 1, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.400 arriving: {"declared": 579070, "arrived": 400638, "waiting": 0, "waits": 227, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.538 arriving: {"declared": 579070, "arrived": 407038, "waiting": 1, "waits": 231, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.702 arriving: {"declared": 579070, "arrived": 415998, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.848 arriving: {"declared": 579070, "arrived": 422910, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.991 arriving: {"declared": 579070, "arrived": 433150, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.141 arriving: {"declared": 579070, "arrived": 448254, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.287 arriving: {"declared": 579070, "arrived": 454654, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.427 arriving: {"declared": 579070, "arrived": 461054, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.564 arriving: {"declared": 579070, "arrived": 468222, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.706 arriving: {"declared": 579070, "arrived": 483070, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.848 arriving: {"declared": 579070, "arrived": 495870, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.989 arriving: {"declared": 579070, "arrived": 503038, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.128 arriving: {"declared": 579070, "arrived": 510462, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.291 arriving: {"declared": 579070, "arrived": 518654, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.432 arriving: {"declared": 579070, "arrived": 526846, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.572 arriving: {"declared": 579070, "arrived": 534270, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.711 arriving: {"declared": 579070, "arrived": 541182, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.852 arriving: {"declared": 579070, "arrived": 548862, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.993 arriving: {"declared": 579070, "arrived": 556542, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.134 arriving: {"declared": 579070, "arrived": 563966, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.276 arriving: {"declared": 579070, "arrived": 573950, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.422 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:30:08.500 after the kill: {"declared": 580180, "arrived": 580180, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 2535.259045, "failed": 0}
+10:30:17.662 pages 524288 wrong 0 first 0
+│ Stopping machine mch_a41c9f0a1922a5976598
+10:30:18.086 2 tries, 2 counted, 0 came too late
+| side | n | median | lowest | highest | every value |
+|---|---|---|---|---|---|
+| **all_after_kill_s** | | | | | |
+| ours | 2 | 8.774 | 8.733 | 8.815 | 8.733 8.815 |
+earlyriser: early_wake is on
+10:30:46.241 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:31:05.633 watched ours: 45 looks with new pages
+10:31:11.128 every page: pages 524288 wrong 0 first 0
+│ Stopping machine mch_a41c9f0a1922a5976598
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:32:00.483 watched stock: 47 looks with new pages
+10:32:06.042 every page: pages 524288 wrong 0 first 0
+│ Stopping machine mch_a41c9f0a1922a5976598
+earlyriser: nothing of Early Riser is on this server
+10:32:06.383 live: 3 wakes a side and 3 checked ones without a wrong page, 5 forced stops, 2 killed storage servers, the kernel's log is clean

@@ -1,5 +1,6 @@
-# Static analysis of our own code. The patches are not analysed: they are not source files here.
-name: codeql
+# Secrets, addresses and home folders, in the files and in the whole history. And static analysis of our own code: the patches
+# are not analysed, because they are not source files here.
+name: security
 on:
   push:
     branches: [main]
@@ -10,6 +11,16 @@ permissions:
   contents: read
 
 jobs:
+  leaks:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: tools/ci.sh leaks
+
   analyze:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest

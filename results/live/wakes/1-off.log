@@ -1,0 +1,9 @@
+earlyriser: early_wake is off
+10:19:39.317 side off: early_wake off, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+│ Waiting for: its memory is being brought from the pool: 5.0 of 6.0 GiB
+10:19:57.380 first answer after 5.688 s: here
+10:19:57.424 at the first answer: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:19:57.525 all here: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:20:03.105 every page: pages 524288 wrong 0 first 0
+│ Hibernating machine mch_a41c9f0a1922a5976598

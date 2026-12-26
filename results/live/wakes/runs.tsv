@@ -1,0 +1,10 @@
+run	side	cold	early	first_s	all_here_s	here_at_first_pct	waits	longest_ms	pieces_waited	refused	wrong	note
+2	ours	yes	yes	1.411	5.653	29.3	48	56.7	47	0	0	
+3	stock	yes	-	5.673	5.574	-	-	-	-	-	0	
+3	off	yes	no	5.654	5.767	100	0	0	0	0	0	
+2	off	yes	no	5.707	5.824	100	0	0	0	0	0	
+2	stock	yes	-	5.701	5.602	-	-	-	-	-	0	
+1	stock	yes	-	5.695	5.593	-	-	-	-	-	0	
+3	ours	yes	yes	1.278	5.594	26.5	47	46.2	46	0	0	
+1	off	yes	no	5.688	5.798	100	0	0	0	0	0	
+1	ours	yes	yes	1.399	5.642	28.4	47	56.7	47	0	0	

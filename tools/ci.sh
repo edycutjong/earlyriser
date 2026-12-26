@@ -66,8 +66,8 @@ leaks() {
     if git grep -nIE '/(Users|home)/[a-z]+/|\.pem\b' -- ':!tools/ci.sh' ':!LICENSES'; then
         die "a home folder or a key's path is in the files above"
     fi
-    # emulated/install.sh makes a key inside the machine it installs, where the installer looks for one.
-    if git grep -nIE 'id_(rsa|ed25519)' -- ':!tools/ci.sh' ':!emulated/install.sh'; then
+    # These two make a key on the machine they install, where the installer looks for one.
+    if git grep -nIE 'id_(rsa|ed25519)' -- ':!tools/ci.sh' ':!emulated/install.sh' ':!tools/one-server.sh'; then
         die "a key's path is in the files above"
     fi
     if git grep -nIoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' -- ':!LICENSES' |

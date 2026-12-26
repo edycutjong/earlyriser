@@ -8,17 +8,18 @@
   <a href="docs/limits.md"><img src="https://img.shields.io/badge/What_does-not-f59e0b?style=for-the-badge" alt="What does not work"></a>
 
   <a href="https://github.com/edycutjong/earlyriser/actions/workflows/ci.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/live.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/live.yml/badge.svg" alt="live"></a>
   <a href="https://github.com/edycutjong/earlyriser/actions/workflows/programs.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/programs.yml/badge.svg" alt="programs"></a>
-  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/secrets.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/secrets.yml/badge.svg" alt="secrets"></a>
-  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/codeql.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/codeql.yml/badge.svg" alt="codeql"></a>
+  <a href="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml/badge.svg" alt="security"></a>
   <a href="https://github.com/edycutjong/earlyriser/releases"><img src="https://img.shields.io/github/v/release/edycutjong/earlyriser?sort=semver&include_prereleases" alt="Release"></a>
   <img src="https://img.shields.io/badge/virtax-0.1.21-555?style=flat" alt="For virtax 0.1.21">
 </div>
 
 ---
 
-> **State: being built.** All three parts are written and tested one by one. No run of a virtax machine with them is
-> published yet, and how long a wake takes with it and without it is still to be measured, so no number is given here.
+> **State: it runs on virtax 0.1.21.** A real machine sleeps and wakes with it in the [`live`](https://github.com/edycutjong/earlyriser/actions/workflows/live.yml)
+> workflow. Its 524,288 test pages were compared after the wakes, and none was wrong ([the run and its logs](results/live/README.md)).
+> Whether a machine answers sooner, and by how much, has not been measured on a server of its own, so no number is given here.
 
 ## 💡 The Problem & Solution
 
@@ -83,8 +84,23 @@ How it works, with links to the lines of the patches: [`docs/how-it-works.md`](d
 
 ## 📊 Engineering Rigor
 
-These runs drive the parts with test programs. **No virtax machine ran in any of them**, and none is a measurement of
-speed.
+### On real virtax machines
+
+One run on a runner of GitHub, x86-64. None of it is a measurement of speed.
+
+| What was done to a machine with 2 GiB of pages that can be checked | Result |
+|---|---|
+| Woken cold 9 times: 3 by virtax, 3 by ours with the setting off, 3 by ours with it on | **0** wrong pages |
+| Its pages read while the rest was still arriving, 3 times | **0** wrong pages |
+| Stopped by force 4 times with ours, 3 of them while memory was arriving (and once with virtax's own) | the module held nothing after it |
+| The storage server killed while the machine waited for memory, twice | the machine went on; **0** wrong pages |
+
+**Check it yourself:** the [run on GitHub](https://github.com/edycutjong/earlyriser/actions/runs/51931559999), its
+[logs](results/live/README.md), and how to do it again: fork this repository, enable its workflows and start `live`. No server needed.
+
+### The parts one by one
+
+These runs drive the parts with test programs. No virtax machine ran in any of them.
 
 | What was checked | arm64 | x86-64 |
 |---|---|---|
@@ -102,7 +118,8 @@ What was checked, and what failed on the way: [`results/module/`](results/module
 
 The four that matter most; all of them are in [`docs/limits.md`](docs/limits.md).
 
-1. No wake has been timed, and no run of a virtax machine with Early Riser is published yet.
+1. Whether a machine answers sooner, and by how much, has not been measured. The runs on GitHub's shared runners show that
+   a virtax machine sleeps and wakes with it, not how fast.
 2. A request that reads all of memory can't be faster than the disk.
 3. A damaged piece found after the start is a power cut for the machines that need it. virtax finds it before the machine
    runs and leaves it asleep.
@@ -112,8 +129,8 @@ The four that matter most; all of them are in [`docs/limits.md`](docs/limits.md)
 
 ### Put it on a server, and go back
 
-On a virtax 0.1.21 server with no machines running on it, Ubuntu 26.04, x86-64 or arm64 (tried on arm64 only, on a server
-where no machine can run):
+On a virtax 0.1.21 server with no machines running on it, Ubuntu 26.04, x86-64 or arm64 (tried on x86-64 with
+virtax machines, and on arm64 on a server where no machine can run):
 
 ```bash
 install/build.sh                     # tools, virtax's source, then all three parts; wants 10 GiB of memory and swap
@@ -131,9 +148,8 @@ changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before u
 
 The shell scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. All but
 `order.sh`, which only loads the module and wants a machine you can lose, refuse to
-run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. None of the wake scripts has been run against a
-virtax machine yet; what they do between wakes has been
-run once, on a virtax server with no machine ([`results/bench-check/`](results/bench-check/README.md)).
+run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. `bench/live.sh` runs four of them one after
+the other, with few wakes, to see that it works ([`results/live/`](results/live/README.md)). The long series below has not been run yet.
 
 ```bash
 export EARLYRISER_BENCH_SERVER=yes
@@ -164,21 +180,20 @@ bench/order.sh              # builds the storage server's tests and runs those t
 install/off-is-stock.sh     # builds the worker's tests and runs those for the setting off
 ```
 
-These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
-run on arm64 only. The test builds are large (seen while building; no log was kept): 8 GB of
+These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs: that is `bench/live.sh`. The test builds are large (seen while building; no log was kept): 8 GB of
 free disk was not enough for all of them, and `install/off-is-stock.sh` ran out of memory on a 6 GB machine without
 swap. Some of virtax's tests compare times and can fail on a busy
 machine, with our change and without ([`results/baseline/arm64/`](results/baseline/arm64/README.md)). To see a virtax machine without a
 server there is `emulated/`: unmodified virtax on a processor that QEMU emulates. That setup is slow and not stable, and good for behaviour only.
 
-Six workflows, in [`.github/workflows/`](.github/workflows). The first three run `tools/ci.sh`, which works by hand too:
+Six workflows, in [`.github/workflows/`](.github/workflows). `ci`, `programs` and the first job of `security` run `tools/ci.sh`, which works by hand too:
 
 | Workflow | What it does |
 |---|---|
 | `ci` | lint, licences, whether each patch applies; builds and loads the module on x86-64 and arm64, runs a part of virtax's tests, ours, and 300 random schedules |
 | `programs` | builds the storage server and the worker with the module as one set, and runs the tests that the patches add to those two |
-| `secrets` | looks for secrets, addresses and home folders in the files, and for secrets in the whole history |
-| `codeql` | static analysis of the Python, Rust, C and workflow files; not of the patches or the shell scripts |
+| `live` | installs virtax's release and then Early Riser on the runner; a real machine sleeps, wakes, is stopped by force and loses its storage server; its test pages are compared after the wakes and after the server is killed |
+| `security` | looks for secrets, addresses and home folders in the files, and for secrets in the whole history; static analysis of the Python, Rust, C and workflow files, not of the patches or the shell scripts |
 | `release` | when `ci` has passed on `main`: the next [semantic version](.github/CONTRIBUTING.md#commit-messages-and-versions) from the commit messages (the first is v0.1.0), a tag, and a release with the patches and their checksum |
 | `pages` | deploys this page, the documents and the results as a site |
 
@@ -189,7 +204,7 @@ Six workflows, in [`.github/workflows/`](.github/workflows). The first three run
 | `patches/` | the change to virtax 0.1.21, one step a patch |
 | `docs/` | how it works; what does not work |
 | `install/` | put it on a server beside virtax's own files, and take it away again; `off-is-stock.sh`: with the setting off, a wake brings nothing early |
-| `bench/` | the scripts that will time and check wakes on a server; `order.sh`: what the storage server reads when, against the real module |
+| `bench/` | the scripts that time and check wakes on a server; `order.sh`: what the storage server reads when, against the real module |
 | `guest/` | the program that runs inside a measured machine, fills part of its memory with known pages and checks every byte of them |
 | `checker/` | what tries to get a wrong byte out of the module, and the tests |
 | `results/` | logs of the runs, with the commands |
