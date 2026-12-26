@@ -95,6 +95,7 @@ module() {
 programs() {
     tools/toolchain.sh
     tools/source.sh
+    tools/programs-toolchain.sh
     tools/build-module.sh
     # Who a machine's memory comes in for, in what order, and what it used before: the tests our patches add.
     local path=$HOME/.cargo/bin:$work/zig:$PATH
