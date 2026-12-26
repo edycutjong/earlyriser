@@ -52,8 +52,9 @@ install/off-is-stock.sh     # builds the worker's tests and runs those for the s
 ```
 
 These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
-run on arm64 only. Plan for 15 GB of free disk and 8 GB of memory and swap; two tests in `giving_up` compare times and
-can fail on a busy machine. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
+run on arm64 only. The test builds are large: 8 GB of
+free disk was not enough for all of them, and `install/off-is-stock.sh` ran out of memory on a 6 GB machine without
+swap. Two tests in `giving_up` compare times and can fail on a busy machine. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
 QEMU emulates. That setup is slow and not stable, and good for behaviour only.
 
 ## Put it on a server, and go back
