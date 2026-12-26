@@ -26,7 +26,8 @@ another runner virtax's own wakes answered after 3.5 to 4.2 s, and here after 5.
 
 `watched/` has one more wake of ours and one of virtax's, that no table counts: `bench/watch-pages.py` asked the module
 again and again which pages it held. `ours.jsonl` and `stock.jsonl` have the pages, the `-marks` files when the wake was
-asked for and when the machine answered, on the same clock. Asking costs time inside the module.
+asked for and when the machine answered, on the same clock. `ours-waited.log` has the lines of the storage server's log
+about the pieces somebody waited for. Asking costs time inside the module.
 
 ## Runs before this one
 
@@ -38,11 +39,25 @@ stops and kills had passed. Since then the log is read from the load of the modu
 
 Not here: the services' logs (5.4 MB) and the kernel's log before the module. GitHub keeps them with the run for 90 days.
 
-## What this run does not show
+## A second run: with the record of what the machine used
 
-The live run takes away the record of what the machine used before, ahead of every wake: so what went first here is what
-somebody waited for. And after each kill virtax's worker logged that the machine's block `boot` "cannot be had back from
-the storage server", though the machine went on. Whether virtax without our change logs the same was not tried.
+The run above takes that record away ahead of every wake: what went first there is what somebody waited for.
+[Run 51937701288](https://github.com/edycutjong/earlyriser/actions/runs/51937701288), of commit
+[`91f479b`](https://github.com/edycutjong/earlyriser/commit/91f479bdd50180b89dbfdc575e44a2db7b7fe00b), does all of the above again and adds three cold wakes that keep the record of one
+earlier wake. All its checks passed too. Its wakes are in `record/wakes/`:
+
+| Until the first answer | Times a processor waited for a page, each wake |
+|---|---|
+| Ours without the record | 51, 50, 49 |
+| Ours with the record | 0, 0, 0 |
+
+The machine did the same thing each time: it was asked for one small page. A machine that does something else than last
+time waits again. Of the pages virtax had saved, 26.5 to 31.4 % were here at the first answer with the record.
+
+**A line in virtax's log.** After each kill virtax's worker says that the machine's block `boot` "cannot be had back from
+the storage server", and the machine goes on. In this run virtax's own storage server was killed too, under a machine
+that virtax had woken without our change: the same line, once, and 0 wrong pages (`record/killed-stock.tsv`,
+`record/boot-block.log`; the third line there is virtax's own).
 
 ## Do it again
 

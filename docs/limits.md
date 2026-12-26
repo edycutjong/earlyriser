@@ -48,11 +48,8 @@ From how it is built. Some of these come from reading the code and were not trie
 - virtax's own tests of the storage server, the worker and the cluster on x86-64, with 0.1.21. Those that the patches add
   run there in the `programs` workflow.
 - A real virtax machine on arm64, or on a server that is not itself a virtual machine.
-- **Bringing first what a machine used at its last wakes, on a real machine.** The storage server's tests cover it. The live
-  run takes that record away before every wake, so there only the pages waited for went first.
-- After the storage server was killed under a real machine, virtax's worker logged once each time that the machine's block
-  `boot` "cannot be had back from the storage server". The machine went on, and its memory and the file that was checked
-  were right. Whether virtax without our change logs the same was not tried.
+- **The record of what a machine used, when it then does something else.** On a real machine the record was tried only with
+  the same small request each time ([logs](../results/live/README.md)).
 - Many machines at once, and more than 2 GiB of filled memory, with virtax 0.1.21.
 - A live move, an unplugged device or a resize while memory is arriving.
 - A bucket pool.

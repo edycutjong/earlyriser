@@ -1,5 +1,6 @@
 #!/bin/bash
-# Does it run on virtax? One real machine, put to sleep and woken: by virtax, by ours with the setting off, and by ours with it on.
+# Does it run on virtax? One real machine, put to sleep and woken: by virtax, by ours with the setting off, by ours with it on, and by
+# ours with the record of what the machine used at an earlier wake.
 # Every page is read and compared. Then the machine is stopped by force: on virtax, on ours while memory is still
 # coming, and on ours when all of it is here. And the storage server is killed while the machine waits for memory. Fails on a wrong page, on a wake of ours that did not start early, and on
 # anything in the kernel's log that a module must not cause.
@@ -32,7 +33,7 @@ sudo dmesg --follow --time-format iso > >(tee "$out/kernel.log" | sed -u 's/^/ke
 trap 'sudo pkill -x dmesg || true' EXIT
 
 "$root/bench/prepare.sh" --machine live --workload web --gib "$gib" --record
-"$root/bench/first-answer.sh" --name live/wakes --machine live --workload web --runs "$runs" --sides stock,off,ours --check-only 3
+"$root/bench/first-answer.sh" --name live/wakes --machine live --workload web --runs "$runs" --sides stock,off,ours,record --check-only 3
 machine=$(id_of live)
 
 forced() { # side, early|late: the machine is woken, and stopped by force before or after all its memory is here
@@ -60,13 +61,29 @@ for _ in 1 2 3; do forced ours early; done
 forced ours late
 
 "$root/bench/kill-filler.sh" --name live/killed --machine live --runs 2
+
+# What virtax itself does and says when its storage server is killed under a machine: to compare with ours.
+note "the storage server killed under virtax's own wake"
+restore_state
+side stock
+drop_caches
+since=$(date +'%Y-%m-%d %H:%M:%S')
+vx machine wake "$machine" --wait >/dev/null
+sudo systemctl kill --signal=KILL virtax-storage.service
+sleep 20
+answer=$(ask "$machine" /all) || answer="no answer"
+said=$(sudo journalctl -u virtax-worker.service --since "$since" -o cat | grep -c 'cannot be had back' || true)
+note "virtax's own after the kill: $answer; its worker said of a block that it cannot be had back: $said times"
+printf 'stock\t%s\t%s\n' "$(wrong_of "$answer")" "$said" >"$out/killed-stock.tsv"
+vx machine stop "$machine" --force --wait >/dev/null
+
 "$root/bench/watch-wake.sh" --name live/watched --machine live --pages $(((gib + 1) * 262144))
 
 bad=0
 wrong() { say "$*"; bad=1; }
 awk -F'\t' -v runs="$runs" '
-    NR > 1 { n[$2]++; if ($12 != 0 || $13 != "") bad = 1; if ($2 == "ours" && $4 != "yes") bad = 1 }
-    END { exit bad || n["stock"] != runs || n["off"] != runs || n["ours"] != runs }' "$out/wakes/runs.tsv" ||
+    NR > 1 { n[$2]++; if ($12 != 0 || $13 != "") bad = 1; if (($2 == "ours" || $2 == "record") && $4 != "yes") bad = 1 }
+    END { exit bad || n["stock"] != runs || n["off"] != runs || n["ours"] != runs || n["record"] != runs }' "$out/wakes/runs.tsv" ||
     wrong "a wake is missing, failed, had a wrong page or did not start early: $out/wakes/runs.tsv"
 awk -F'\t' 'NR > 1 { n++; if (!($2 > 0) || $3 != 0 || $5 != "") bad = 1 } END { exit bad || n != 3 }' "$out/wakes/checked.tsv" ||
     wrong "a checked wake failed or had a wrong page: $out/wakes/checked.tsv"
