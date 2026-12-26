@@ -95,6 +95,9 @@ One run on a runner of GitHub, x86-64. None of it is a measurement of speed.
 | Stopped by force 4 times with ours, 3 of them while memory was arriving (and once with virtax's own) | the module held nothing after it |
 | The storage server killed while the machine waited for memory, twice | the machine went on; **0** wrong pages |
 
+In a second run three more wakes kept the record of what the machine had used before: it waited for **0** pages before
+its first answer, and 49 to 51 times without the record ([both](results/live/README.md)).
+
 **Check it yourself:** the [run on GitHub](https://github.com/edycutjong/earlyriser/actions/runs/51931559999), its
 [logs](results/live/README.md), and how to do it again: fork this repository, enable its workflows and start `live`. No server needed.
 

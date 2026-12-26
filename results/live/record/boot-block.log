@@ -1,0 +1,3 @@
+2026-12-26T11:25:43+00:00 ip-10-0-137-148 virtax-worker[37616]: 2026-12-26T11:25:43.482367Z ERROR virtax_worker::work: its block boot cannot be had back from the storage server: the machine gets no answer from it id=mch_43c4319cd68d80ddd48c lost=["boot"]
+2026-12-26T11:26:29+00:00 ip-10-0-137-148 virtax-worker[38642]: 2026-12-26T11:26:29.130623Z ERROR virtax_worker::work: its block boot cannot be had back from the storage server: the machine gets no answer from it id=mch_43c4319cd68d80ddd48c lost=["boot"]
+2026-12-26T11:27:31+00:00 ip-10-0-137-148 virtax-worker[39782]: 2026-12-26T11:27:31.000268Z ERROR virtax_worker::work: its block boot cannot be had back from the storage server: the machine gets no answer from it id=mch_43c4319cd68d80ddd48c lost=["boot"]

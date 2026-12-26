@@ -1,0 +1,45 @@
+2026-12-26T11:09:11,351564+00:00 virtax_host: loading out-of-tree module taints kernel.
+2026-12-26T11:09:11,351570+00:00 virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+2026-12-26T11:09:14,233613+00:00 systemd-fstab-generator[17512]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:09:14,448476+00:00 systemd-fstab-generator[17596]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:09:14,642786+00:00 systemd-fstab-generator[17678]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:09:30,405417+00:00 systemd-fstab-generator[18004]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:09:30,614332+00:00 systemd-fstab-generator[18088]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:09:30,798194+00:00 systemd-fstab-generator[18164]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:10:06,964746+00:00 systemd-fstab-generator[18725]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:10:21,275739+00:00 systemd-fstab-generator[19157]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:10:50,335022+00:00 systemd-fstab-generator[20157]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:11:08,777054+00:00 tee (20383): drop_caches: 3
+2026-12-26T11:11:46,641205+00:00 tee (21521): drop_caches: 3
+2026-12-26T11:12:13,309048+00:00 systemd-fstab-generator[22539]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:12:33,245410+00:00 tee (22771): drop_caches: 3
+2026-12-26T11:13:09,864159+00:00 tee (23289): drop_caches: 3
+2026-12-26T11:13:37,124595+00:00 systemd-fstab-generator[23933]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:13:56,726306+00:00 tee (24167): drop_caches: 3
+2026-12-26T11:14:35,304149+00:00 tee (24917): drop_caches: 3
+2026-12-26T11:15:12,124784+00:00 tee (25996): drop_caches: 3
+2026-12-26T11:15:49,882562+00:00 tee (27065): drop_caches: 3
+2026-12-26T11:16:17,746762+00:00 systemd-fstab-generator[28012]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:16:36,324222+00:00 tee (28243): drop_caches: 3
+2026-12-26T11:17:03,351747+00:00 systemd-fstab-generator[28882]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:17:22,646674+00:00 tee (29112): drop_caches: 3
+2026-12-26T11:18:00,425211+00:00 tee (29859): drop_caches: 3
+2026-12-26T11:18:38,091068+00:00 tee (30612): drop_caches: 3
+2026-12-26T11:19:17,590361+00:00 tee (31713): drop_caches: 3
+2026-12-26T11:19:56,585893+00:00 tee (32437): drop_caches: 3
+2026-12-26T11:20:35,600543+00:00 tee (33164): drop_caches: 3
+2026-12-26T11:21:08,003214+00:00 systemd-fstab-generator[33796]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:21:26,715553+00:00 tee (34020): drop_caches: 3
+2026-12-26T11:22:06,278768+00:00 systemd-fstab-generator[34634]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:22:26,736715+00:00 tee (34857): drop_caches: 3
+2026-12-26T11:23:14,383901+00:00 tee (35518): drop_caches: 3
+2026-12-26T11:24:01,692272+00:00 tee (36182): drop_caches: 3
+2026-12-26T11:24:46,441360+00:00 tee (36839): drop_caches: 3
+2026-12-26T11:25:42,103335+00:00 tee (37725): drop_caches: 3
+2026-12-26T11:26:26,359738+00:00 tee (38751): drop_caches: 3
+2026-12-26T11:27:05,754155+00:00 systemd-fstab-generator[39696]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:27:25,234677+00:00 tee (39920): drop_caches: 3
+2026-12-26T11:28:12,107657+00:00 systemd-fstab-generator[40612]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:28:31,746145+00:00 tee (40837): drop_caches: 3
+2026-12-26T11:29:00,629318+00:00 systemd-fstab-generator[41534]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T11:29:20,403451+00:00 tee (41759): drop_caches: 3

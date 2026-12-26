@@ -1,0 +1,8 @@
+earlyriser: early_wake is on
+11:20:27.273 side ours: early_wake on, early_reads 8
+│ Waking machine mch_43c4319cd68d80ddd48c
+11:20:37.355 read 105 wrong 0 first_ms 0
+11:20:38.580 read 161 wrong 0 first_ms 0
+11:20:39.631 read 14744 wrong 0 first_ms 0
+11:20:47.417 pages 524288 wrong 0 first 0
+│ Hibernating machine mch_43c4319cd68d80ddd48c
