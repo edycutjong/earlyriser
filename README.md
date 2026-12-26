@@ -15,7 +15,8 @@ memory or a very long chain of layers, the machine waits for all of its memory, 
 All of this is shown with tests, not yet with a published run of a virtax machine. How long a wake takes with it and
 without it is still to be measured, so no number is given here.
 
-What was checked, and what failed on the way: [`results/module/`](results/module/README.md). In short, 20,000 random
+What was checked, and what failed on the way: [`results/module/`](results/module/README.md) and
+[`results/programs/`](results/programs/README.md). In short, 20,000 random
 schedules in 2 hours on each of arm64 and x86-64 without one wrong byte, and virtax's own tests as before the change on
 arm64. On x86-64 one of them fails now and then, with the change and without.
 

@@ -1,7 +1,9 @@
 # Patches
 
 Early Riser's changes to virtax, against the commit in `../virtax.version`.
-`series` lists them in the order they apply; every one of them builds.
+`series` lists them in the order they apply. Each of the first twelve builds by
+itself, and so does the last. From 0013 to 0016 the worker doesn't: the storage
+server's half of the new messages, which builds, comes before the worker's.
 `../tools/source.sh` fetches virtax and applies them.
 
 A patch is under the licence of the files it changes, and virtax's module and

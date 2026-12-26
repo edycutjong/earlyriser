@@ -1,0 +1,12 @@
+0 spinners, a_worker_that_lost_a_machines_last_runs_it_once_it_is_sent_again: stock 15 ok 0 failed; ours 15 ok 0 failed
+0 spinners, the_end_after_which_the_machine_goes_off_is_reported: stock 5 ok 10 failed; ours 3 ok 12 failed
+0 spinners, a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster: stock 15 ok 0 failed; ours 15 ok 0 failed
+12 spinners, a_worker_that_lost_a_machines_last_runs_it_once_it_is_sent_again: stock 15 ok 0 failed; ours 15 ok 0 failed
+12 spinners, the_end_after_which_the_machine_goes_off_is_reported: stock 2 ok 13 failed; ours 1 ok 14 failed
+12 spinners, a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster: stock 13 ok 2 failed; ours 13 ok 2 failed
+0 spinners, a_whole_copy_an_older_build_left_keeps_what_a_checkpoint_made_safe: stock 13 ok 2 failed; ours 13 ok 2 failed
+0 spinners, a_push_waiting_to_try_again_goes_on_when_room_comes_back: stock 14 ok 1 failed; ours 15 ok 0 failed
+12 spinners, a_whole_copy_an_older_build_left_keeps_what_a_checkpoint_made_safe: stock 13 ok 2 failed; ours 13 ok 2 failed
+12 spinners, a_push_waiting_to_try_again_goes_on_when_room_comes_back: stock 15 ok 0 failed; ours 13 ok 2 failed
+0 spinners, a_learner_on_an_empty_copy_is_told_of_the_state_a_snapshot_gives_it_with_nothing_agreed_after: stock 15 ok 0 failed; ours 15 ok 0 failed
+12 spinners, a_learner_on_an_empty_copy_is_told_of_the_state_a_snapshot_gives_it_with_nothing_agreed_after: stock 8 ok 7 failed; ours 12 ok 3 failed

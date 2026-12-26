@@ -1,0 +1,14 @@
+
+running 9 tests
+test early_module::a_processor_that_needs_a_damaged_piece_gets_an_error_and_never_its_bytes ... ok
+test early_module::a_processor_waits_across_a_bring_that_was_cut_off_and_the_next_brings_only_the_rest ... ok
+test early_module::what_ten_processors_touch_is_read_next_and_once_and_they_go_on_before_the_rest ... ok
+test late_memory::a_header_or_table_that_is_still_to_come_is_read_as_it_came ... ok
+test late_memory::a_request_on_a_page_that_never_comes_fails_and_nothing_else_does ... ok
+test late_memory::a_request_that_waits_for_memory_holds_up_no_other_and_no_shared_layer ... ok
+test late_memory::a_ring_on_a_page_that_never_comes_ends_only_its_queue ... ok
+test late_memory::a_server_that_does_not_ask_first_is_ended_by_the_same_request ... ok
+test late_memory::addresses_changed_while_they_are_read_end_no_more_than_their_own_queue ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 36.41s
+

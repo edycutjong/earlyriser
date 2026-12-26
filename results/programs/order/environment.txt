@@ -1,0 +1,11 @@
+virtax 0.1.21 defc4b89c7bf02fb8206424f1e828d8444fabe9f
+patches 17
+module source sha256 232b86248f9097212377d94729fd0219815f6aba9cc9cfd96b54f41beb026c94
+module source is the release's: no
+kernel 7.0.0-48-generic aarch64
+zig 0.17.1
+rustc 1.100.1 (20ddd0171 2026-11-25)
+running 7.0.0-48-generic aarch64, 4 processors
+module sha256 e901e6bb2f44291cf5c4daaeab05d893a576b4f14c79720761f8da4d34d35355
+started 2026-12-25T23:37:05Z, load 1.57 2.12 4.04
+ended 2026-12-25T23:37:43Z, exit 0

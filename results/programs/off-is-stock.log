@@ -1,0 +1,8 @@
+## install/off-is-stock.sh
+earlyriser: every place in the worker that looks at the setting:
+worker/bin/src/work.rs:9735:            if self.early_wake {
+worker/bin/src/main.rs:1229:    .with_early_wake(own.early_wake)
+earlyriser: virtax-worker, early_wake_off: 2 passed
+earlyriser: virtax-storage, until_the_worker_says: 1 passed
+earlyriser: with the setting off, the worker gives the orders and makes the region of a virtax wake (tests with fakes; not timed)
+## exit 0 23:36
