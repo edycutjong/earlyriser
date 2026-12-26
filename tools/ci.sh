@@ -24,11 +24,12 @@ lint() {
         sudo apt-get update -qq
         sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends shellcheck python3-venv >/dev/null
     fi
-    mapfile -t files < <(git ls-files '*.sh')
+    mapfile -t files < <(git ls-files '*.sh' install/before-start)
     shellcheck -x "${files[@]}"
     python3 -m unittest discover -s checker
     python3 -m unittest discover -s tools
-    python3 -m compileall -q tools checker
+    python3 -m unittest discover -s bench
+    python3 -m compileall -q tools checker bench
     python3 -m venv "$work/venv"
     "$work/venv/bin/pip" install --quiet "reuse==$reuse_version"
     "$work/venv/bin/reuse" lint --quiet || { "$work/venv/bin/reuse" lint; return 1; }

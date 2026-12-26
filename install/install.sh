@@ -4,14 +4,16 @@
 # patches are for, a kernel without virtax's module, and a worker with machines on it. If the check fails after the
 # swap, virtax's own is put back.
 #
-# Run it again to change the setting: that only restarts the worker, and machines go on.
+# Run it again to change a setting: that only restarts the two services, and machines go on.
 #
-# usage: install/install.sh [--early-wake on|off]     off unless given: then a wake is as in virtax
+# usage: install/install.sh [--early-wake on|off] [--early-reads N]
+#   --early-wake    off unless given: then a wake is as in virtax
+#   --early-reads   how many reads of memory nobody waits for are on their way while somebody waits (8 unless given)
 set -euo pipefail
 # shellcheck source=common.sh
 . "$(dirname "$0")/common.sh"
 
-early=""
+early="" reads=""
 while [ $# -gt 0 ]; do
     case "$1" in
     --early-wake)
@@ -19,7 +21,12 @@ while [ $# -gt 0 ]; do
         [ "$early" = on ] || [ "$early" = off ] || die "--early-wake takes on or off"
         shift 2
         ;;
-    *) die "usage: install/install.sh [--early-wake on|off]" ;;
+    --early-reads)
+        reads=${2:-}
+        [[ "$reads" =~ ^[0-9]{1,4}$ ]] || die "--early-reads takes a number"
+        shift 2
+        ;;
+    *) die "usage: install/install.sh [--early-wake on|off] [--early-reads N]" ;;
     esac
 done
 
@@ -33,11 +40,18 @@ ours_is_running() {
         { [ ! -f "$set_dir/built.txt" ] || cmp -s "$set_dir/built.txt" "$lib/built.txt"; }
 }
 if ours_is_running; then
-    [ -n "$early" ] || die "already installed, early_wake is $(cat "$settings/early_wake"). To change it: --early-wake on|off"
-    echo "$early" | sudo tee "$settings/early_wake" >/dev/null
+    [ -n "$early$reads" ] ||
+        die "already installed, early_wake is $(cat "$settings/early_wake"). To change a setting: --early-wake on|off, --early-reads N"
+    if [ -n "$early" ]; then
+        echo "$early" | sudo tee "$settings/early_wake" >/dev/null
+    fi
+    if [ -n "$reads" ]; then
+        echo "$reads" | sudo tee "$settings/early_reads" >/dev/null
+        sudo systemctl restart virtax-storage.service
+    fi
     sudo systemctl restart virtax-worker.service
-    verify 3 "$modules/virtax_host.ko" "$lib/virtax-worker" || die "the worker did not come back: see above"
-    say "early_wake is $early"
+    verify 3 "$modules/virtax_host.ko" "$lib/virtax-worker" || die "a service did not come back: see above"
+    say "early_wake is $(cat "$settings/early_wake")"
     exit 0
 fi
 installed && die "another set is installed, or its kernel has changed: run install/return.sh first"
@@ -70,6 +84,11 @@ case "$worker_line" in
 *) die "virtax-worker.service does not read /etc/virtax/worker.toml" ;;
 esac
 worker_line=${worker_line/ --config \/etc\/virtax\/worker.toml / --config \/run\/earlyriser\/worker.toml }
+case "$storage_line" in
+*" --config /etc/virtax/storage.toml "*) ;;
+*) die "virtax-storage.service does not read /etc/virtax/storage.toml" ;;
+esac
+storage_line=${storage_line/ --config \/etc\/virtax\/storage.toml / --config \/run\/earlyriser\/storage.toml }
 
 sudo mkdir -p "$lib" "$settings" "$state" "$modules" "$(dirname "$storage_dropin")" "$(dirname "$worker_dropin")"
 virtax_files | xargs -d '\n' sudo sha256sum | sudo tee "$state/virtax-files.sha256" >/dev/null
@@ -77,6 +96,9 @@ sudo install -m 755 "$set_dir/virtax-worker" "$lib/virtax-worker"
 sudo install -m 755 "$root/install/before-start" "$lib/before-start"
 sudo install -m 644 "$set_dir/built.txt" "$lib/built.txt"
 echo "${early:-off}" | sudo tee "$settings/early_wake" >/dev/null
+if [ -n "$reads" ]; then
+    echo "$reads" | sudo tee "$settings/early_reads" >/dev/null
+fi
 
 take_down
 # From here a failure leaves a worker with no virtax running on it, so it puts virtax's own back.
@@ -89,9 +111,9 @@ undo() {
 trap undo ERR
 sudo install -m 644 "$set_dir/virtax_host.ko" "$modules/virtax_host.ko"
 echo "override virtax_host $kernel earlyriser" | sudo tee "$depmod_rule" >/dev/null
-printf '# Early Riser. install/return.sh takes this file away.\n[Service]\nExecStart=\n%s\n' "$storage_line" |
-    sudo tee "$storage_dropin" >/dev/null
-printf '# Early Riser. install/return.sh takes this file away.\n[Service]\nExecStartPre=%s\nExecStart=\n%s\n' \
+printf '# Early Riser. install/return.sh takes this file away.\n[Service]\nExecStartPre=%s storage\nExecStart=\n%s\n' \
+    "$lib/before-start" "$storage_line" | sudo tee "$storage_dropin" >/dev/null
+printf '# Early Riser. install/return.sh takes this file away.\n[Service]\nExecStartPre=%s worker\nExecStart=\n%s\n' \
     "$lib/before-start" "$worker_line" | sudo tee "$worker_dropin" >/dev/null
 sudo depmod -a "$kernel"
 sudo systemctl daemon-reload

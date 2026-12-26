@@ -1,20 +1,37 @@
 #!/bin/sh
-# Early Riser: what virtax-worker.service runs before our virtax-worker. Stops the start, with the reason, when the
-# module loaded is not ours; then writes the settings the worker reads: virtax's /etc/virtax/worker.toml, unchanged,
-# with early_wake under [own] when /etc/earlyriser/early_wake says on. virtax's file is only read.
+# Early Riser: what virtax's two units run before our virtax-worker. virtax's own settings files are only read: each
+# unit gets a copy under /run with our one setting in it.
+#   before-start worker    stops the start, with the reason, when the module loaded is not ours; then writes
+#                          /run/earlyriser/worker.toml: virtax's, with early_wake under [own] when the setting is on
+#   before-start storage   writes /run/earlyriser/storage.toml: virtax's, with early_reads in front when one was given
 set -eu
-abi=$(cat /sys/module/virtax_host/parameters/abi 2>/dev/null || echo none)
-if [ "$abi" != 3 ]; then
-    echo "early riser: the module loaded has interface $abi, not 3. Was the kernel changed (now $(uname -r))? Run install/return.sh, then install/build.sh and install/install.sh" >&2
-    exit 1
-fi
-early=$(cat /etc/earlyriser/early_wake 2>/dev/null || echo off)
-umask 077 # the file has the worker's keys, as virtax's has
+umask 077 # the files have the worker's keys, as virtax's have
 mkdir -p /run/earlyriser
-awk -v early="$early" '
-    /^[[:space:]]*\[/ { own = ($0 ~ /^[[:space:]]*\[own\][[:space:]]*$/) }
-    own && /^[[:space:]]*early_wake[[:space:]]*=/ { next }
-    { print }
-    own && /^[[:space:]]*\[own\]/ && early == "on" { print "early_wake = true"; said = 1 }
-    END { if (early == "on" && !said) print "\n[own]\nearly_wake = true" }
-' /etc/virtax/worker.toml >/run/earlyriser/worker.toml
+case "${1:-}" in
+worker)
+    abi=$(cat /sys/module/virtax_host/parameters/abi 2>/dev/null || echo none)
+    if [ "$abi" != 3 ]; then
+        echo "early riser: the module loaded has interface $abi, not 3. Was the kernel changed (now $(uname -r))? Run install/return.sh, then install/build.sh and install/install.sh" >&2
+        exit 1
+    fi
+    early=$(cat /etc/earlyriser/early_wake 2>/dev/null || echo off)
+    awk -v early="$early" '
+        /^[[:space:]]*\[/ { own = ($0 ~ /^[[:space:]]*\[own\][[:space:]]*$/) }
+        own && /^[[:space:]]*early_wake[[:space:]]*=/ { next }
+        { print }
+        own && /^[[:space:]]*\[own\]/ && early == "on" { print "early_wake = true"; said = 1 }
+        END { if (early == "on" && !said) print "\n[own]\nearly_wake = true" }
+    ' /etc/virtax/worker.toml >/run/earlyriser/worker.toml
+    ;;
+storage)
+    reads=$(cat /etc/earlyriser/early_reads 2>/dev/null || true)
+    {
+        [ -z "$reads" ] || echo "early_reads = $reads" # before every table, so it is a top-level key
+        cat /etc/virtax/storage.toml
+    } >/run/earlyriser/storage.toml
+    ;;
+*)
+    echo "usage: before-start worker|storage" >&2
+    exit 2
+    ;;
+esac
