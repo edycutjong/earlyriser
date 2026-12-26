@@ -25,7 +25,8 @@
 ## Installing
 
 - The module, the storage server and the worker are one set for **one virtax release and one kernel**. After a kernel
-  upgrade the worker does not start and says why: `install/return.sh`, then build and install again.
+  upgrade the worker does not start and says why: `install/return.sh` (if it says virtax's own module is not built for
+  the new kernel, `sudo dkms autoinstall` first), then build and install again. A kernel upgrade was not tried.
 - **`virtax-install up` does not take Early Riser away.** Run with the same release, it drains the worker, sees that
   the services run another program than its file, restarts them, and they come back with ours
   ([log](../results/install/virtax-install-up-arm64.log)).
@@ -37,6 +38,8 @@
 - `vx` lists a worker with our programs as built differently from the control node. It is: the settings' definition
   has one more field.
 - Both ways, install and return, want a worker with no machines on it, as virtax wants for any change of its module.
+  So does `--early-reads`. `--early-wake` restarts the worker alone, which virtax's unit does without ending machines;
+  that was not tried with a machine running.
 
 ## Not tested
 
