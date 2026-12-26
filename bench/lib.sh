@@ -15,8 +15,9 @@ results=${BENCH_RESULTS:-$root/results/server}
 server_only() {
     [ "${EARLYRISER_BENCH_SERVER:-}" = yes ] ||
         die "this stops virtax and puts its whole state back: only on a server to lose. Then: export EARLYRISER_BENCH_SERVER=yes"
+    type -P "${VX:-vx}" >/dev/null || die "the bench needs vx" # type -P: the function below is not the program
     local tool
-    for tool in "${VX:-vx}" jq curl python3 fincore; do
+    for tool in jq curl python3 fincore gcc; do
         command -v "$tool" >/dev/null || die "the bench needs $tool"
     done
 }
@@ -28,20 +29,81 @@ note() { printf '%s %s\n' "$(date -u +%T.%3N)" "$*"; }
 phase() { vx machine get "$1" --json | jq -r .phase; }
 
 held() { sudo python3 "$root/tools/held.py" --json; }
-holds_nothing() { held | jq -e '.regions == 0 and .layers == 0' >/dev/null; }
+holds_nothing() { held | jq -e '.regions == 0 and .layers == 0 and .put_away == 0' >/dev/null; }
 
-arriving() {
-    # Stock's module has no such call: nothing ever comes in while a machine runs.
-    if [ "$(cat /sys/module/virtax_host/parameters/abi)" = 3 ]; then
-        sudo python3 "$root/bench/arriving.py" --json
-    else
-        echo '{"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "longest_ms": 0, "failed": 0}'
-    fi
+# virtax takes a machine's id, and many machines may share a name.
+id_of() { # name-or-id
+    local found
+    found=$(vx machine list --name "$1" --json | jq -r '.machines[].id')
+    case "$(grep -c . <<<"$found")" in
+    1) echo "$found" ;;
+    0) vx machine get "$1" --json | jq -er .id || die "no machine $1" ;;
+    *) die "several machines are named $1: give the id" ;;
+    esac
 }
-all_arrived() { arriving | jq -e '.arrived >= .declared' >/dev/null; }
+
+# The layers the storage server says it has brought with machines running over them, since a time.
+brought_since() { # 'YYYY-MM-DD HH:MM:SS'
+    sudo journalctl -u virtax-storage.service --since "$1" -o cat | sed 's/\x1b\[[0-9;]*m//g' |
+        sed -n 's/.*a layer of memory was brought with machines running over it.*layer=\([^ ]*\).*/\1/p'
+}
+
+# What has come and is coming, as one JSON object (bench/arriving.py). With a time: also the layers that have become
+# whole since, which the module counts only when asked by name.
+arriving() { # [since]
+    # Stock's module has no such call: nothing ever comes in while a machine runs.
+    if [ "$(cat /sys/module/virtax_host/parameters/abi)" != 3 ]; then
+        echo '{"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0, "failed": 0}'
+        return
+    fi
+    local names=()
+    [ -z "${1:-}" ] || mapfile -t names < <(brought_since "$1")
+    sudo python3 "$root/bench/arriving.py" --json "${names[@]}"
+}
+
+# Waits until no layer is on its way. Fails when one was given up, or after the seconds given (600).
+all_here() { # [seconds]
+    local state until=$((SECONDS + ${1:-600}))
+    while [ "$SECONDS" -lt "$until" ]; do
+        state=$(arriving "")
+        jq -e '.failed == 0' <<<"$state" >/dev/null || return 1
+        jq -e '.unfinished == 0' <<<"$state" >/dev/null && return 0
+        sleep 0.1
+    done
+    return 1
+}
+
+# The wrong pages of guest/check's answer to /all, or "failed" for anything that is not that answer.
+wrong_of() { awk '$1 == "pages" && $3 == "wrong" && NF >= 4 { print $4; found = 1 } END { if (!found) print "failed" }' <<<"$1"; }
+
+# One run of a series, so that a run that fails is written down and the series goes on. `ran` is its status. (With
+# `||` or `if` around it, bash would switch `set -e` off inside the run: so the status is taken from the pipe.)
+tried() { # log command...
+    local log=$1
+    shift
+    set +e
+    (set -e; "$@") 2>&1 | tee "$log"
+    ran=${PIPESTATUS[0]}
+    set -e
+    [ "$ran" = 0 ] || stop_running
+}
+
+stop_running() {
+    local id
+    for id in $(vx machine list --json | jq -r '.machines[] | select(.phase == "running" or .phase == "paused") | .id'); do
+        note "stopping $id, left by a run that failed"
+        vx machine stop "$id" --force --wait >/dev/null || true
+    done
+}
 
 # Hibernates a machine and waits until the module holds nothing of anything.
 asleep() {
+    local state
+    state=$(vx machine get "$1" --json)
+    # A wake asked for and not yet done (a request through the host that was given up after 10 s): let it finish.
+    if jq -e '.phase != "running" and .wanted == "running"' <<<"$state" >/dev/null; then
+        vx machine wait "$1" running >/dev/null
+    fi
     [ "$(phase "$1")" = hibernated ] || vx machine hibernate "$1" --wait >/dev/null
     local try
     for try in $(seq 120); do
@@ -77,25 +139,30 @@ restore_state() {
     sudo test -d "$saved_state" || die "no saved state: run bench/prepare.sh first"
     holds_nothing || die "a machine still runs, or the module holds something: hibernate it before the state is put back"
     stop_virtax
-    sudo rm -rf "$virtax_state.next" "$virtax_state.old"
-    sudo cp -a --sparse=always --reflink=auto "$saved_state" "$virtax_state.next"
-    sudo mv "$virtax_state" "$virtax_state.old"
-    sudo mv "$virtax_state.next" "$virtax_state"
-    sudo rm -rf "$virtax_state.old"
+    if mountpoint -q "$virtax_state"; then # a filesystem of its own can't be moved aside
+        sudo find "$virtax_state" -mindepth 1 -delete
+        sudo cp -a --sparse=always --reflink=auto "$saved_state/." "$virtax_state/"
+    else
+        sudo rm -rf "$virtax_state.next" "$virtax_state.old"
+        sudo cp -a --sparse=always --reflink=auto "$saved_state" "$virtax_state.next"
+        sudo mv "$virtax_state" "$virtax_state.old"
+        sudo mv "$virtax_state.next" "$virtax_state"
+        sudo rm -rf "$virtax_state.old"
+    fi
     start_virtax
 }
 
 # stock: virtax's own, by return.sh. ours: installed, early wake on. record: ours, with the record of used pages kept.
-# off: installed, early wake off. EARLY_READS, when set, goes to the installer.
+# off: installed, early wake off. EARLY_READS goes to the installer; without it the default, 8, is set each time, so that
+# a series never runs with what an earlier one left behind.
 side() {
-    local extra=()
-    [ -z "${EARLY_READS:-}" ] || extra=(--early-reads "$EARLY_READS")
     case "$1" in
     stock) "$root/install/return.sh" ;;
     ours | record | off)
         local early=on
         [ "$1" != off ] || early=off
-        "$root/install/install.sh" --early-wake "$early" "${extra[@]}"
+        "$root/install/install.sh" --early-wake "$early" --early-reads "${EARLY_READS:-8}"
+        note "side $1: early_wake $early, early_reads ${EARLY_READS:-8}"
         ;;
     *) die "no such side: $1 (stock, ours, record, off)" ;;
     esac
@@ -105,6 +172,25 @@ side() {
     elif ! sudo test -d "$virtax_state/worker/used-before"; then
         die "the saved state has no record: bench/prepare.sh --record"
     fi
+    settle
+}
+
+# Every side gets the same start: both services up for 15 s at least. Install and return restart them, and a side that
+# is there already is not restarted.
+settle() {
+    local unit since try
+    for unit in virtax-storage virtax-worker; do
+        for try in $(seq 120); do
+            since=$(systemctl show -p ActiveEnterTimestampMonotonic --value "$unit.service")
+            if systemctl is-active --quiet "$unit.service" &&
+                awk -v since="$since" '{ exit !($1 - since / 1000000 >= 15) }' /proc/uptime; then
+                break
+            fi
+            [ "$try" -lt 120 ] || die "$unit does not stay up"
+            sleep 1
+        done
+    done
+    vx node list >/dev/null
 }
 
 drop_caches() {
@@ -112,9 +198,11 @@ drop_caches() {
     echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
 }
 
-# Cold: the module holds nothing and none of the pool file is in the page cache.
+# Cold: the module holds nothing, no pinned copy of a layer lies on the worker's disk (virtax reads that before the
+# pool), and none of the pool file is in the page cache.
 cold() {
-    holds_nothing && [ "$(sudo fincore --noheadings --output PAGES "$pool" 2>/dev/null | tr -d ' ')" = 0 ]
+    holds_nothing && [ -z "$(sudo find "$virtax_state/storage/memory" -type f 2>/dev/null)" ] &&
+        [ "$(sudo fincore --noheadings --output PAGES "$pool" 2>/dev/null | tr -d ' ')" = 0 ]
 }
 
 # One server, one disk, one version: stated beside every table.
@@ -136,11 +224,15 @@ disk_speed() {
         echo "disk speed not measured: fio is not installed"
         return
     fi
-    local depth
+    # The pool file is sparse: read where the machine's memory lies, not holes.
+    local depth offset=0
+    if sudo test -f "$saved_state.memory-mib"; then
+        offset=$(sudo cat "$saved_state.memory-mib" | python3 "$root/bench/damage.py" middle /dev/stdin)
+    fi
     for depth in 1 32; do
-        sudo fio --name=pool --filename="$pool" --readonly --direct=1 --rw=read --bs=1M --size=1G --ioengine=libaio \
+        sudo fio --name=pool --filename="$pool" --readonly --direct=1 --rw=read --bs=1M --offset="${offset}M" --size=1G --ioengine=libaio \
             --iodepth="$depth" --output-format=json |
-            jq -r --arg depth "$depth" '"disk: 1 MiB reads, \($depth) at a time: \(.jobs[0].read.bw / 1024 | floor) MiB/s"'
+            jq -r --arg depth "$depth" '"disk: 1 MiB reads from MiB '"$offset"' of the pool, \($depth) at a time: \(.jobs[0].read.bw / 1024 | floor) MiB/s"'
     done
 }
 

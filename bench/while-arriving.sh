@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$series" ] && [ -n "$machine" ] || die "--name and --machine are needed"
 server_only
+machine=$(id_of "$machine")
 URL=""
 export EARLY_READS=1
 out=$results/$series
@@ -28,16 +29,22 @@ environment "$out"
 printf 'row\tarriving_at_start\toperation\ttook_s\tafterwards\n' >"$out/rows.tsv"
 
 whole_memory() { # machine: every page right once it is all here
-    ask "$1" /all | awk '{ print ($4 == 0 ? "every page right" : $4 " WRONG pages") }'
+    local wrong
+    wrong=$(wrong_of "$(ask "$1" /all)")
+    case "$wrong" in
+    0) echo "every page right" ;;
+    failed) echo "the memory could not be read" ;;
+    *) echo "$wrong WRONG pages" ;;
+    esac
 }
 
 one() { # row
-    local row=$1 state=no t0 took=- said=ok after=- point disk fork
+    local row=$1 state=no t0 took=- said=ok after=- point disk fork=""
     restore_state
     side ours
     drop_caches
     vx machine wake "$machine" --wait >/dev/null
-    arriving | jq -e '.arrived < .declared' >/dev/null && state=yes
+    jq -e '.unfinished > 0' <<<"$(arriving "")" >/dev/null && state=yes
     t0=$(now)
     case "$row" in
     exec)
@@ -61,14 +68,17 @@ one() { # row
         vx machine wake "$machine" --wait >/dev/null && after=$(whole_memory "$machine") || after=failed
         ;;
     fork)
-        point=$(vx machine capture "$machine" --json | jq -r .id)
+        point=$(vx machine capture "$machine" --json | jq -er .id)
         vx point wait "$point" >/dev/null
-        disk=$(vx point get "$point" --json | jq -r '[.. | objects | .disk? // empty] | first')
-        fork=fork-$RANDOM
-        { disk=$(vx disk copy "$disk" --json | jq -r .id) &&
-            vx machine create "$disk" --name "$fork" --point "$point" --wait >/dev/null; } || said=failed
+        disk=$(vx point get "$point" --json | jq -er '.disks[0].disk')
+        { disk=$(vx disk copy "$disk" --json | jq -er .id) &&
+            fork=$(vx machine create "$disk" --name "fork-$RANDOM" --point "$point" --wait --json | jq -er .id); } || said=failed
         took=$(since "$t0")
         after="the fork: $(whole_memory "$fork"); the first: $(whole_memory "$machine")" || after=failed
+        if [ -n "$fork" ]; then
+            vx machine stop "$fork" --force --wait >/dev/null
+            vx machine remove "$fork" >/dev/null
+        fi
         ;;
     delete)
         vx machine stop "$machine" --force --wait >/dev/null && vx machine remove "$machine" >/dev/null || said=failed
@@ -78,12 +88,14 @@ one() { # row
         ;;
     *) die "no such row: $row" ;;
     esac
+    [ "$state" = yes ] || said="$said, not counted: all memory was here when it started"
     printf '%s\t%s\t%s\t%s\t%s\n' "$row" "$state" "$said" "$took" "$after" >>"$out/rows.tsv"
     [ "$row" = delete ] || vx machine stop "$machine" --force --wait >/dev/null
 }
 
 for row in $rows; do
     note "row $row"
-    one "$row" 2>&1 | tee "$out/$row.log"
+    tried "$out/$row.log" one "$row"
+    [ "$ran" = 0 ] || printf '%s\t-\tfailed: see %s.log\t-\t-\n' "$row" "$row" >>"$out/rows.tsv"
 done
 column -t -s $'\t' "$out/rows.tsv"

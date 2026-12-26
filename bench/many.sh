@@ -22,7 +22,9 @@ done
 [ -n "$series" ] && [ -n "$machines" ] || die "--name and --machines are needed"
 server_only
 read -r -a side_list <<<"${sides//,/ }"
-read -r -a all <<<"${machines//,/ }"
+read -r -a names <<<"${machines//,/ }"
+all=()
+for name in "${names[@]}"; do all+=("$(id_of "$name")"); done
 out=$results/$series
 mkdir -p "$out"
 environment "$out"
@@ -52,17 +54,20 @@ one() { # run side
         times+=("$(cat "$out/$1-$2-$machine.time")")
         rm "$out/$1-$2-$machine.time"
     done
-    [[ " ${times[*]} " != *" failed "* ]] || text="a machine did not answer"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$cold" "${#all[@]}" \
-        "$(printf '%s\n' "${times[@]}" | sort -g | tail -n 1)" "${times[*]}" "$text" >>"$out/runs.tsv"
-    for machine in "${all[@]}"; do
-        for _ in $(seq 600); do all_arrived && break; sleep 1; done
-        vx machine hibernate "$machine" --wait >/dev/null
-    done
+    local slowest=-
+    if [[ " ${times[*]} " == *" failed "* ]]; then
+        text="a machine did not answer" # and no slowest: it would be the slowest of those that did
+    else
+        slowest=$(printf '%s\n' "${times[@]}" | sort -g | tail -n 1)
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$cold" "${#all[@]}" "$slowest" "${times[*]}" "$text" >>"$out/runs.tsv"
+    all_here || die "not all memory came"
+    for machine in "${all[@]}"; do asleep "$machine"; done
 }
 
 while read -r run who; do
     note "run $run $who"
-    one "$run" "$who" 2>&1 | tee "$out/$run-$who.log"
+    tried "$out/$run-$who.log" one "$run" "$who"
+    [ "$ran" = 0 ] || printf '%s\t%s\t-\t%s\t-\t-\t%s\n' "$run" "$who" "${#all[@]}" "the run failed: see $run-$who.log" >>"$out/runs.tsv"
 done < <(shuffled "$runs" "$seed" "${side_list[@]}")
 python3 "$root/bench/table.py" "$out/runs.tsv" slowest_first_s | tee "$out/table.md"

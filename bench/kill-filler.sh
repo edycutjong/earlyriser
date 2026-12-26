@@ -23,23 +23,26 @@ done
 [ -n "$series" ] && [ -n "$machine" ] || die "--name and --machine are needed"
 server_only
 URL=""
+machine=$(id_of "$machine")
 out=$results/$series
 mkdir -p "$out"
 environment "$out"
 printf 'run\tside\tcold\tcounted\tall_after_kill_s\twrong\tdisk\tnote\n' >"$out/runs.tsv"
 
 one() { # try
-    local cold=no counted=no after=- wrong=- disk=- text="" now_ t0 answer reader
+    local cold=no counted=no after=- wrong=- disk=- text="" now_ t0 answer reader started
     restore_state
     side ours
     drop_caches
     cold && cold=yes
+    started=$(date +'%Y-%m-%d %H:%M:%S')
     vx machine wake "$machine" --wait >/dev/null
-    vx machine exec "$machine" -- sh -c 'nohup sh -c "while :; do dd if=/dev/urandom of=/root/io bs=64k count=256 conv=fsync; cat /root/disk-check >/dev/null; done" >/dev/null 2>&1 &'
+    # The guest drops its own cache each time round, so that the read is a read of the disk and not of its memory.
+    vx machine exec "$machine" -- sh -c 'nohup sh -c "while :; do dd if=/dev/urandom of=/root/io bs=64k count=256 conv=fsync; echo 3 >/proc/sys/vm/drop_caches; cat /root/disk-check >/dev/null; done" >/dev/null 2>&1 &'
     ask "$machine" /random/5 >"$out/$1-random.log" 2>&1 &
     reader=$!
     for _ in $(seq 100); do
-        now_=$(arriving)
+        now_=$(arriving "")
         jq -e '.waiting > 0 and .arrived < .declared' <<<"$now_" >/dev/null && break
         sleep 0.02
     done
@@ -47,19 +50,22 @@ one() { # try
     note "killing the storage server: $now_"
     t0=$(now)
     sudo systemctl kill --signal=KILL virtax-storage.service
-    for _ in $(seq $((limit * 10))); do
-        all_arrived && { after=$(since "$t0"); break; }
-        sleep 0.1
-    done
-    note "after the kill: $(arriving)"
-    wait "$reader" || text="the reads in the machine failed"
+    if all_here "$limit"; then after=$(since "$t0"); else text="not all here within $limit s of the kill"; fi
+    note "after the kill: $(arriving "$started")"
+    wait "$reader" || text="${text:+$text; }the reads in the machine failed"
     if answer=$(ask "$machine" /all); then
-        wrong=$(awk '{ print $4 }' <<<"$answer")
+        wrong=$(wrong_of "$answer")
         note "$answer"
     else
+        wrong=failed
         text="${text:+$text; }the machine did not answer after the kill"
     fi
-    if vx machine exec "$machine" -- sh -c 'sha256sum -c /root/disk-check.sha256' >/dev/null; then disk=same; else disk=DIFFERS; fi
+    if vx machine exec "$machine" -- sh -c 'sha256sum -c /root/disk-check.sha256' >/dev/null; then
+        disk=same
+    else
+        disk=DIFFERS
+        text="${text:+$text; }the file on the disk differs"
+    fi
     printf '%s\tours\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$cold" "$counted" "$after" "$wrong" "$disk" "$text" >>"$out/runs.tsv"
     vx machine stop "$machine" --force --wait >/dev/null
 }
@@ -69,7 +75,8 @@ while [ "$(awk -F'\t' '$4 == "yes"' "$out/runs.tsv" | wc -l)" -lt "$runs" ]; do
     try=$((try + 1))
     [ "$try" -le $((runs * 3)) ] || die "only $(awk -F'\t' '$4 == "yes"' "$out/runs.tsv" | wc -l) of $try runs counted: the kill comes too late"
     note "try $try"
-    one "$try" 2>&1 | tee "$out/$try.log"
+    tried "$out/$try.log" one "$try"
+    [ "$ran" = 0 ] || printf '%s\tours\t-\tno\t-\t-\t-\t%s\n' "$try" "the run failed: see $try.log" >>"$out/runs.tsv"
 done
 note "$try tries, $runs counted, $((try - runs)) came too late"
-python3 "$root/bench/table.py" "$out/runs.tsv" all_after_kill_s wrong | tee "$out/table.md"
+python3 "$root/bench/table.py" "$out/runs.tsv" all_after_kill_s | tee "$out/table.md"
