@@ -29,7 +29,9 @@ check_server() {
         sudo test -f "$file" || die "this is not a virtax worker ($file is missing): install virtax $VIRTAX_RELEASE first, with virtax-install"
     done
     local release stock source expected
-    release=$(cat /var/lib/virtax/installed-server-version-worker 2>/dev/null || echo unknown)
+    # virtax's installer writes the release on the first line, then the checksum of each file it put there.
+    release=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2>/dev/null || true)
+    release=${release:-unknown}
     [ "$release" = "$VIRTAX_RELEASE" ] ||
         die "wrong version: this worker runs virtax $release, and these patches are for $VIRTAX_RELEASE and no other"
     stock=$(stock_module)

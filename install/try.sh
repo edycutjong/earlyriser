@@ -60,7 +60,7 @@ sed 's/^/set: /' "$set_dir/built.txt" | while read -r line; do say_both "$line";
 step "the way back on a server that never had it" 0 "nothing of Early Riser is on this server" "$back"
 
 sudo cp "$version" "$work/version.kept"
-echo 0.1.20 | sudo tee "$version" >/dev/null
+sudo sed -i '1s/.*/0.1.20/' "$version"
 step "another virtax version (the version file says 0.1.20 for this step)" 1 "wrong version" "$install" --early-wake on
 sudo cp "$work/version.kept" "$version" && rm -f "$work/version.kept"
 
