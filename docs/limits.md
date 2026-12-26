@@ -1,0 +1,41 @@
+# What does not work, and what is not known
+
+## Not measured
+
+- No wake has been timed with it and without it. Nothing here says how much sooner a machine answers, or that it does.
+- No run of a virtax machine is published yet. What is shown is tests of the module, the storage server and the worker.
+
+## By design
+
+- **A request that reads all of memory** can't be faster than the disk. A machine whose first answer touches pages all
+  over its memory waits for most of them.
+- **Everything is here later than in virtax**, or may be: the pages waited for go first, and few others are read while
+  somebody waits.
+- **A damaged piece found after the start is a power cut** for the machines that need it. virtax finds it before the
+  machine runs and leaves it asleep.
+- **On arm64 a pause waits** for the page a processor is waiting for: KVM there does not let the wait be interrupted.
+- **A long wait looks to the guest like a stopped processor.** Its own watchdogs may complain, and time jumps.
+- **A delete while a disk request waits for a late page:** the machine's monitor goes at once, its memory is given back
+  only when that page has come.
+- **While the machine's worker is down**, a machine that meets a page which will never come spins without a reason
+  shown, until the worker is back.
+- **A move and a merge wait** until all memory is here.
+- A look from outside (a debugger, `/proc/<pid>/mem`) at a page that is late gets an error.
+
+## Installing
+
+- The module, the storage server and the worker are one set for **one virtax release and one kernel**. After a kernel
+  upgrade the worker does not start and says why: `install/return.sh`, then build and install again.
+- **Run `install/return.sh` before `virtax-install up`.** virtax's installer compares the source of the loaded module
+  with its release's: ours is another, so it does not go on. It takes its own back only after ours is gone.
+- `vx` lists a worker with our programs as built differently from the control node. It is: the settings' definition
+  has one more field.
+- Both ways, install and return, want a worker with no machines on it, as virtax wants for any change of its module.
+
+## Not tested
+
+- The storage server and the worker on x86-64 with virtax 0.1.21.
+- A storage server stopped and started again against the real module (a bring cut off half-way is tested).
+- The wake with `early_wake` on a real server with virtax 0.1.21. One such wake ran on 0.1.20: not a measurement.
+- A live move, an unplugged device or a resize while memory is arriving.
+- A bucket pool.

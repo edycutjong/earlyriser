@@ -11,6 +11,11 @@ set -euo pipefail
 
 kernel=$(uname -r)
 set_dir=$work/set
+# The last step of virtax's release build, link-time optimisation over the whole worker, took over 5 GB of memory here
+# and was killed on a 6 GB machine without swap. Said now, not after half an hour.
+free_kib=$(awk '/^(MemAvailable|SwapFree):/ { sum += $2 } END { print sum }' /proc/meminfo)
+[ "$free_kib" -ge $((7 * 1048576)) ] ||
+    die "not enough memory to build: $((free_kib / 1048576)) GiB are free in memory and swap, and the build wants 7. Add swap: sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile"
 "$root/tools/toolchain.sh"
 "$root/tools/source.sh"
 "$root/tools/programs-toolchain.sh"
