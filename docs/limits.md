@@ -26,8 +26,14 @@
 
 - The module, the storage server and the worker are one set for **one virtax release and one kernel**. After a kernel
   upgrade the worker does not start and says why: `install/return.sh`, then build and install again.
-- **Run `install/return.sh` before `virtax-install up`.** virtax's installer compares the source of the loaded module
-  with its release's: ours is another, so it does not go on. It takes its own back only after ours is gone.
+- **`virtax-install up` does not take Early Riser away.** Run with the same release, it drains the worker, sees that
+  the services run another program than its file, restarts them, and they come back with ours
+  ([log](../results/install/virtax-install-up-arm64.log)).
+- **Run `install/return.sh` before upgrading virtax.** Our programs are for one release: under another the two services
+  refuse to start and say so. The upgrade itself, with Early Riser installed, was not tried.
+- Building takes about 9 GiB of memory and swap at its peak ([measured](../results/install/README.md)).
+- The install and the way back were tried on arm64, on a server where no machine can run
+  ([log](../results/install/try-arm64.log)): not on x86-64, and not with a machine running.
 - `vx` lists a worker with our programs as built differently from the control node. It is: the settings' definition
   has one more field.
 - Both ways, install and return, want a worker with no machines on it, as virtax wants for any change of its module.

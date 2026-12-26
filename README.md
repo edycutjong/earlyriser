@@ -69,6 +69,8 @@ install/return.sh                    # takes them away again and checks that vir
 No file of virtax is edited or replaced: the module goes into its own folder that `depmod` is told to prefer, and the two
 services are pointed at the other programs by a drop-in file. Running `install/install.sh --early-wake off` again only
 changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before upgrading virtax or the kernel.
+`install/try.sh` goes through all of it on a server nobody uses; its log from arm64 is in
+[`results/install/`](results/install/README.md).
 
 ## Time it
 

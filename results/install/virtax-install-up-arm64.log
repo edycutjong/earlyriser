@@ -1,0 +1,58 @@
+$ install/install.sh --early-wake on
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before any virtax-install up
+
+module interface 3
+virtax-storage: active, runs /usr/local/lib/earlyriser/virtax-worker
+virtax-worker: active, runs /usr/local/lib/earlyriser/virtax-worker
+NAME       KIND     ARCHITECTURE  FEATURES  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  arm64                   10.255.255.251                                 8c7846ee18fee6db  5-10
+ingress-0  ingress  arm64                   10.255.255.250  serving                alive   8c7846ee18fee6db  5-10
+worker-0   worker   arm64         gic-v3    10.255.255.249  serving     included   alive   e7143ea1127b95e2  5-10
+
+$ virtax-install up cluster.toml
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.21 (the host module built on each worker from virtax-host-dkms_0.1.21_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (user@<address>)
+  ok: ingress-0 (user@<address>)
+  ok: worker-0 (user@<address>)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at <address>:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.21)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on user@<address> (virtax-storage.service runs another program than its file in place, /usr/local/bin/virtax-worker, virtax-worker.service runs another program than its file in place, /usr/local/bin/virtax-worker)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: worker binaries 0.1.21 are already installed
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: guest bundle 0.1.21 is already installed
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-worker.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-storage and virtax-worker restarted
+  undrained worker 'worker-0'
+virtax-install: ingress 'ingress-0' is already up to date (release 0.1.21)
+
+Virtax 0.1.21 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  control API for callers: <address>:7400
+  web console: http://10.255.255.251:7480
+exit 0
+
+# afterwards
+module interface 3
+virtax-storage: active, runs /usr/local/lib/earlyriser/virtax-worker
+virtax-worker: active, runs /usr/local/lib/earlyriser/virtax-worker
+NAME       KIND     ARCHITECTURE  FEATURES  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  arm64                   10.255.255.251                                 8c7846ee18fee6db  5-10
+ingress-0  ingress  arm64                   10.255.255.250  serving                alive   8c7846ee18fee6db  5-10
+worker-0   worker   arm64         gic-v3    10.255.255.249  serving     included   alive   e7143ea1127b95e2  5-10
+
+$ install/return.sh
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running

@@ -1,4 +1,4 @@
-# 2026-12-26 03:30:06 UTC, aarch64, kernel 7.0.0-48-generic, virtax 0.1.21
+# 2026-12-26 03:33:04 UTC, aarch64, kernel 7.0.0-48-generic, virtax 0.1.21
 set: release 0.1.21
 set: commit defc4b89c7bf02fb8206424f1e828d8444fabe9f
 set: patches 17
@@ -72,6 +72,11 @@ $ install/install.sh --early-wake on
 earlyriser: early_wake is on
 as expected
 
+## virtax upgraded under us (the version file says 0.1.22 for this step): the worker does not start
+$ sudo /usr/local/lib/earlyriser/before-start worker
+early riser: virtax here is 0.1.22, and this set is for 0.1.21. Run install/return.sh
+as expected
+
 ## the way back with a machine running (stood in for)
 $ install/return.sh
 earlyriser: running machines: the module holds 1 regions, 1 layers and 0 bytes put away. Hibernate or stop the machines on this worker (or drain it: vx node drain), then run this again
@@ -96,4 +101,4 @@ earlyriser: every virtax file recorded at the install has the same checksum: 8 f
 earlyriser: stock again: virtax's module (interface 2) and programs, both services running
 as expected
 
-16 steps as expected, 0 not
+17 steps as expected, 0 not
