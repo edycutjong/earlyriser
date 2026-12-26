@@ -7,6 +7,7 @@
  *       /random/S    for S seconds reads pages in no order and compares: "read N wrong W first_ms T"
  *       /boot        the machine's boot id: the same after a wake, another after a start from the disks
  *
+ * It checks the region it filled, not the guest's other memory, and each page as it is when it is read.
  * A page's content follows from the seed and its number alone, so nothing has to be remembered to check it.
  */
 #include <errno.h>
@@ -68,7 +69,8 @@ static void boot_id(char *out, size_t size)
 		fclose(file);
 }
 
-static void answer(const char *path, const char *memory, uint64_t pages, uint64_t seed, char *out, size_t size)
+/* Writes the reply to `path` into `out`; says whether it knew the path. */
+static int answer(const char *path, const char *memory, uint64_t pages, uint64_t seed, char *out, size_t size)
 {
 	uint64_t wrong = 0, read = 0, first = 0;
 
@@ -97,7 +99,9 @@ static void answer(const char *path, const char *memory, uint64_t pages, uint64_
 			 (unsigned long long)wrong, (unsigned long long)first);
 	} else {
 		snprintf(out, size, "unknown\n");
+		return 0;
 	}
+	return 1;
 }
 
 int main(int argc, char **argv)
@@ -139,10 +143,10 @@ int main(int argc, char **argv)
 		if (got > 0) {
 			request[got] = 0;
 			if (sscanf(request, "GET %255s", path) == 1) {
-				answer(path, memory, pages, seed, body, sizeof(body));
+				const char *status = answer(path, memory, pages, seed, body, sizeof(body)) ? "200 OK" : "404 Not Found";
 				int length = snprintf(reply, sizeof(reply),
-						      "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n%s",
-						      strlen(body), body);
+						      "HTTP/1.1 %s\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n%s",
+						      status, strlen(body), body);
 				if (write(client, reply, (size_t)length) < 0)
 					perror("check: write");
 			}

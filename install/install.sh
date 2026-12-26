@@ -4,7 +4,8 @@
 # patches are for, a kernel without virtax's module, and a worker with machines on it. If the check fails after the
 # swap, virtax's own is put back.
 #
-# Run it again to change a setting: that only restarts the two services, and machines go on.
+# Run it again to change a setting. --early-wake restarts the worker alone, and virtax's unit leaves machines running
+# over that. --early-reads also restarts the storage server, which holds the machines' disks: it wants no machines.
 #
 # usage: install/install.sh [--early-wake on|off] [--early-reads N]
 #   --early-wake    off unless given: then a wake is as in virtax
@@ -23,7 +24,8 @@ while [ $# -gt 0 ]; do
         ;;
     --early-reads)
         reads=${2:-}
-        [[ "$reads" =~ ^[0-9]{1,4}$ ]] || die "--early-reads takes a number"
+        # no leading zero: the storage server's settings file would not read with one
+        [[ "$reads" =~ ^(0|[1-9][0-9]{0,3})$ ]] || die "--early-reads takes a number up to 9999"
         shift 2
         ;;
     *) die "usage: install/install.sh [--early-wake on|off] [--early-reads N]" ;;
@@ -46,6 +48,7 @@ if ours_is_running; then
         echo "$early" | sudo tee "$settings/early_wake" >/dev/null
     fi
     if [ -n "$reads" ]; then
+        refuse_running_machines
         echo "$reads" | sudo tee "$settings/early_reads" >/dev/null
         sudo systemctl restart virtax-storage.service
     fi
@@ -90,16 +93,7 @@ case "$storage_line" in
 esac
 storage_line=${storage_line/ --config \/etc\/virtax\/storage.toml / --config \/run\/earlyriser\/storage.toml }
 
-sudo mkdir -p "$lib" "$settings" "$state" "$modules" "$(dirname "$storage_dropin")" "$(dirname "$worker_dropin")"
-virtax_files | xargs -d '\n' sudo sha256sum | sudo tee "$state/virtax-files.sha256" >/dev/null
-sudo install -m 755 "$set_dir/virtax-worker" "$lib/virtax-worker"
-sudo install -m 755 "$root/install/before-start" "$lib/before-start"
-sudo install -m 644 "$set_dir/built.txt" "$lib/built.txt"
-echo "${early:-off}" | sudo tee "$settings/early_wake" >/dev/null
-if [ -n "$reads" ]; then
-    echo "$reads" | sudo tee "$settings/early_reads" >/dev/null
-fi
-
+# Nothing is written before the services are down and the module unloaded: a refusal up to here leaves no trace.
 take_down
 # From here a failure leaves a worker with no virtax running on it, so it puts virtax's own back.
 undo() {
@@ -109,6 +103,15 @@ undo() {
     exit 1
 }
 trap undo ERR
+sudo mkdir -p "$lib" "$settings" "$state" "$modules" "$(dirname "$storage_dropin")" "$(dirname "$worker_dropin")"
+virtax_files | xargs -d '\n' sudo sha256sum | sudo tee "$state/virtax-files.sha256" >/dev/null
+sudo install -m 755 "$set_dir/virtax-worker" "$lib/virtax-worker"
+sudo install -m 755 "$root/install/before-start" "$lib/before-start"
+sudo install -m 644 "$set_dir/built.txt" "$lib/built.txt"
+echo "${early:-off}" | sudo tee "$settings/early_wake" >/dev/null
+if [ -n "$reads" ]; then
+    echo "$reads" | sudo tee "$settings/early_reads" >/dev/null
+fi
 sudo install -m 644 "$set_dir/virtax_host.ko" "$modules/virtax_host.ko"
 echo "override virtax_host $kernel earlyriser" | sudo tee "$depmod_rule" >/dev/null
 printf '# Early Riser. install/return.sh takes this file away.\n[Service]\nExecStartPre=%s storage\nExecStart=\n%s\n' \

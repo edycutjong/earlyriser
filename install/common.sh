@@ -64,15 +64,17 @@ refuse_running_machines() {
 # Stops the worker and the storage server and unloads the module; on any refusal, starts them again as they were.
 take_down() {
     refuse_running_machines
-    # virtax keeps spare vmms ready. With nothing held they are no machine's, and they would keep the module in use.
-    sudo systemctl kill --kill-whom=all --signal=SIGTERM virtax-worker.service 2>/dev/null || true
-    sudo systemctl stop virtax-worker.service virtax-storage.service
+    # The worker first: virtax's unit leaves vmms running over a stop, and no new machine can be made without it.
+    sudo systemctl stop virtax-worker.service
     local held
     held=$(holds) || held=unknown
     if [ "$held" != "0 0 0" ]; then
-        sudo systemctl start virtax-storage.service virtax-worker.service
-        die "a machine appeared while the services were stopping (module holds: $held): nothing changed, services started again"
+        sudo systemctl start virtax-worker.service
+        die "a machine appeared while the worker was stopping (module holds: $held): nothing changed, the worker is started again"
     fi
+    # virtax keeps spare vmms ready. With nothing held they are no machine's, and they would keep the module in use.
+    sudo systemctl kill --kill-whom=all --signal=SIGTERM virtax-worker.service 2>/dev/null || true
+    sudo systemctl stop virtax-storage.service
     local try
     for try in 1 2 3 4 5 6 7 8 9 10; do
         [ ! -d /sys/module/virtax_host ] && return
@@ -129,7 +131,14 @@ put_stock_back() {
     local stock changed=0
     sudo rm -f "$depmod_rule" "$storage_dropin" "$worker_dropin"
     sudo rmdir "$(dirname "$storage_dropin")" "$(dirname "$worker_dropin")" 2>/dev/null || true
-    sudo rm -rf "$lib" "$settings" "$modules" /run/earlyriser
+    sudo rm -rf "$lib" "$settings" /run/earlyriser
+    # Our module of every kernel: after a change of kernel, the one we were installed on still has it.
+    local of
+    for of in /lib/modules/*/earlyriser; do
+        [ -d "$of" ] || continue
+        sudo rm -rf "$of"
+        sudo depmod -a "$(basename "$(dirname "$of")")"
+    done
     sudo depmod -a "$kernel"
     sudo systemctl daemon-reload
     sudo systemctl reset-failed virtax-storage.service virtax-worker.service 2>/dev/null || true

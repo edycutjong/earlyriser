@@ -14,5 +14,5 @@ if ! installed; then
     say "nothing of Early Riser is on this server"
     exit 0
 fi
-[ -n "$(stock_module)" ] || die "wrong kernel: virtax's own module is not built for $kernel here (see: dkms status)"
+[ -n "$(stock_module)" ] || die "wrong kernel: virtax's own module is not built for $kernel here (see: dkms status). Build it with: sudo dkms autoinstall"
 put_stock_back
