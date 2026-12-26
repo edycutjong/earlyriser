@@ -1,0 +1,72 @@
+2026-12-26T10:11:44,397599+00:00 virtax_host: loading out-of-tree module taints kernel.
+2026-12-26T10:11:44,397609+00:00 virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+2026-12-26T10:11:47,568964+00:00 systemd-fstab-generator[17271]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:11:47,840327+00:00 systemd-fstab-generator[17351]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:11:48,104526+00:00 systemd-fstab-generator[17430]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:05,030388+00:00 systemd-fstab-generator[17786]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:05,300454+00:00 systemd-fstab-generator[17872]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:05,547695+00:00 systemd-fstab-generator[17951]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:07,923502+00:00 systemd-fstab-generator[18252]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:08,340370+00:00 kauditd_printk_skb: 2 callbacks suppressed
+2026-12-26T10:12:08,340376+00:00 audit: type=1400 audit(1798279928.269:216): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=18292 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,340381+00:00 audit: type=1400 audit(1798279928.269:217): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=18292 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,340473+00:00 audit: type=1400 audit(1798279928.269:218): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=18292 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,340476+00:00 audit: type=1400 audit(1798279928.269:219): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=18292 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,439033+00:00 audit: type=1400 audit(1798279928.367:220): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=18297 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,439044+00:00 audit: type=1400 audit(1798279928.367:221): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=18297 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,439136+00:00 audit: type=1400 audit(1798279928.367:222): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=18297 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:08,439148+00:00 audit: type=1400 audit(1798279928.367:223): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=18297 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+2026-12-26T10:12:12,680892+00:00 kvm: kvm [17612]: vcpu0, guest rIP: 0xffffffffa5408fe3 Unhandled WRMSR(0xc0010007) = 0xffff
+2026-12-26T10:12:41,636046+00:00 systemd-fstab-generator[18795]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:12:52,130030+00:00 kvm_amd: kvm [18963]: vcpu0, guest rIP: 0xffffffffa556fb66 Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:12:56,070991+00:00 systemd-fstab-generator[19230]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:13:33,946856+00:00 systemd-fstab-generator[20239]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:13:57,020653+00:00 tee (20462): drop_caches: 3
+2026-12-26T10:13:57,457398+00:00 kvm_amd: kvm [20402]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:14:27,462768+00:00 systemd-fstab-generator[21498]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:14:50,171332+00:00 tee (21729): drop_caches: 3
+2026-12-26T10:14:55,827677+00:00 kvm_amd: kvm [21654]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:15:19,990309+00:00 systemd-fstab-generator[22386]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:15:42,572938+00:00 tee (22615): drop_caches: 3
+2026-12-26T10:15:48,227935+00:00 kvm_amd: kvm [22557]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:16:30,965301+00:00 tee (23369): drop_caches: 3
+2026-12-26T10:16:36,683534+00:00 kvm_amd: kvm [22677]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:17:02,104032+00:00 systemd-fstab-generator[23997]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:17:24,598323+00:00 tee (24226): drop_caches: 3
+2026-12-26T10:17:30,279163+00:00 kvm_amd: kvm [24151]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:18:11,089653+00:00 tee (24755): drop_caches: 3
+2026-12-26T10:18:16,769763+00:00 kvm_amd: kvm [24323]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:18:41,246233+00:00 systemd-fstab-generator[25407]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:19:03,821296+00:00 tee (25637): drop_caches: 3
+2026-12-26T10:19:04,185078+00:00 kvm_amd: kvm [25576]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:19:51,661180+00:00 tee (26816): drop_caches: 3
+2026-12-26T10:19:57,330780+00:00 kvm_amd: kvm [25694]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:20:39,131582+00:00 tee (27573): drop_caches: 3
+2026-12-26T10:20:39,538665+00:00 kvm_amd: kvm [26875]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:21:26,981506+00:00 tee (28733): drop_caches: 3
+2026-12-26T10:21:27,280948+00:00 kvm_amd: kvm [27623]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:22:14,468435+00:00 tee (29469): drop_caches: 3
+2026-12-26T10:22:14,792987+00:00 kvm_amd: kvm [28768]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:23:01,211707+00:00 tee (30205): drop_caches: 3
+2026-12-26T10:23:01,523584+00:00 kvm_amd: kvm [29511]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:23:37,087878+00:00 systemd-fstab-generator[30855]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:23:59,933854+00:00 tee (31081): drop_caches: 3
+2026-12-26T10:24:05,539833+00:00 kvm_amd: kvm [31010]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:24:43,785375+00:00 systemd-fstab-generator[31706]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:25:05,940292+00:00 tee (31929): drop_caches: 3
+2026-12-26T10:25:06,250958+00:00 kvm_amd: kvm [31875]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:26:03,242656+00:00 tee (32595): drop_caches: 3
+2026-12-26T10:26:03,544985+00:00 kvm_amd: kvm [31964]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:26:57,208468+00:00 tee (33253): drop_caches: 3
+2026-12-26T10:26:57,510837+00:00 kvm_amd: kvm [32636]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:27:54,701142+00:00 tee (33916): drop_caches: 3
+2026-12-26T10:27:55,011286+00:00 kvm_amd: kvm [33288]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:29:02,257526+00:00 tee (34850): drop_caches: 3
+2026-12-26T10:29:02,635341+00:00 kvm_amd: kvm [33951]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:29:58,267289+00:00 tee (36098): drop_caches: 3
+2026-12-26T10:29:58,638042+00:00 kvm_amd: kvm [34901]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:30:58,438563+00:00 tee (37385): drop_caches: 3
+2026-12-26T10:30:59,245521+00:00 kvm_amd: kvm [36154]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0
+2026-12-26T10:31:29,971121+00:00 systemd-fstab-generator[38144]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+2026-12-26T10:31:53,004359+00:00 tee (38367): drop_caches: 3
+2026-12-26T10:31:59,107041+00:00 kvm_amd: kvm [38298]: vcpu0, guest rIP: 0xffffffffa6773a0f Unhandled WRMSR(0x1d9) = 0x0

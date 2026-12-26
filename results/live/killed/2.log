@@ -1,0 +1,70 @@
+earlyriser: early_wake is on
+10:29:46.763 side ours: early_wake on, early_reads 8
+│ Waking machine mch_a41c9f0a1922a5976598
+10:29:59.695 killing the storage server: {"declared": 579070, "arrived": 158462, "waiting": 1, "waits": 51, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:29:59.747 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:29:59.883 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.017 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.155 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.289 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.426 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.560 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.697 arriving: {"declared": 579070, "arrived": 162046, "waiting": 2, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 48.458839, "failed": 0}
+10:30:00.831 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:00.964 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.099 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.233 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.367 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.501 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.634 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.770 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:01.905 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.039 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.173 arriving: {"declared": 579070, "arrived": 162046, "waiting": 1, "waits": 53, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 1062.589183, "failed": 0}
+10:30:02.310 arriving: {"declared": 579070, "arrived": 168702, "waiting": 1, "waits": 55, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.449 arriving: {"declared": 579070, "arrived": 188414, "waiting": 1, "waits": 63, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.587 arriving: {"declared": 579070, "arrived": 206334, "waiting": 1, "waits": 70, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.726 arriving: {"declared": 579070, "arrived": 226046, "waiting": 1, "waits": 77, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:02.865 arriving: {"declared": 579070, "arrived": 244990, "waiting": 1, "waits": 84, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.007 arriving: {"declared": 579070, "arrived": 258558, "waiting": 1, "waits": 90, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.146 arriving: {"declared": 579070, "arrived": 266494, "waiting": 1, "waits": 96, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.282 arriving: {"declared": 579070, "arrived": 270846, "waiting": 2, "waits": 99, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.420 arriving: {"declared": 579070, "arrived": 279294, "waiting": 17, "waits": 131, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.560 arriving: {"declared": 579070, "arrived": 283134, "waiting": 8, "waits": 144, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.697 arriving: {"declared": 579070, "arrived": 288766, "waiting": 4, "waits": 154, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.836 arriving: {"declared": 579070, "arrived": 293118, "waiting": 5, "waits": 165, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:03.971 arriving: {"declared": 579070, "arrived": 300030, "waiting": 4, "waits": 176, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.112 arriving: {"declared": 579070, "arrived": 311806, "waiting": 3, "waits": 196, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.259 arriving: {"declared": 579070, "arrived": 330494, "waiting": 1, "waits": 204, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.404 arriving: {"declared": 579070, "arrived": 339966, "waiting": 1, "waits": 209, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.545 arriving: {"declared": 579070, "arrived": 348158, "waiting": 1, "waits": 213, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.697 arriving: {"declared": 579070, "arrived": 359422, "waiting": 1, "waits": 217, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.844 arriving: {"declared": 579070, "arrived": 373246, "waiting": 0, "waits": 219, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:04.986 arriving: {"declared": 579070, "arrived": 380414, "waiting": 1, "waits": 220, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.125 arriving: {"declared": 579070, "arrived": 387582, "waiting": 1, "waits": 223, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.263 arriving: {"declared": 579070, "arrived": 393982, "waiting": 1, "waits": 225, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.400 arriving: {"declared": 579070, "arrived": 400638, "waiting": 0, "waits": 227, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.538 arriving: {"declared": 579070, "arrived": 407038, "waiting": 1, "waits": 231, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.702 arriving: {"declared": 579070, "arrived": 415998, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.848 arriving: {"declared": 579070, "arrived": 422910, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:05.991 arriving: {"declared": 579070, "arrived": 433150, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.141 arriving: {"declared": 579070, "arrived": 448254, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.287 arriving: {"declared": 579070, "arrived": 454654, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.427 arriving: {"declared": 579070, "arrived": 461054, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.564 arriving: {"declared": 579070, "arrived": 468222, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.706 arriving: {"declared": 579070, "arrived": 483070, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.848 arriving: {"declared": 579070, "arrived": 495870, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:06.989 arriving: {"declared": 579070, "arrived": 503038, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.128 arriving: {"declared": 579070, "arrived": 510462, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.291 arriving: {"declared": 579070, "arrived": 518654, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.432 arriving: {"declared": 579070, "arrived": 526846, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.572 arriving: {"declared": 579070, "arrived": 534270, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.711 arriving: {"declared": 579070, "arrived": 541182, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.852 arriving: {"declared": 579070, "arrived": 548862, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:07.993 arriving: {"declared": 579070, "arrived": 556542, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.134 arriving: {"declared": 579070, "arrived": 563966, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.276 arriving: {"declared": 579070, "arrived": 573950, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 1, "unfinished": 1, "longest_ms": 2535.259045, "failed": 0}
+10:30:08.422 arriving: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+10:30:08.500 after the kill: {"declared": 580180, "arrived": 580180, "waiting": 0, "waits": 233, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 2535.259045, "failed": 0}
+10:30:17.662 pages 524288 wrong 0 first 0
+│ Stopping machine mch_a41c9f0a1922a5976598

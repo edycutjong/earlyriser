@@ -2,8 +2,8 @@
 
 ## Not measured
 
-- No wake has been timed with it and without it. Nothing here says how much sooner a machine answers, or that it does.
-- No run of a virtax machine is published yet. What is shown is tests of the module, the storage server and the worker.
+- No wake has been measured. Nothing here says how much sooner a machine answers, or that it does. Real machines have run with it only on shared runners of
+  GitHub, x86-64, with 2 GiB of filled memory and few wakes ([logs](../results/live/README.md)). The times in those logs are no measurement.
 
 ## By design
 
@@ -35,8 +35,8 @@ From how it is built. Some of these come from reading the code and were not trie
 - **Run `install/return.sh` before upgrading virtax.** Our programs are for one release: under another the two services
   refuse to start and say so. The upgrade itself, with Early Riser installed, was not tried.
 - Building takes about 9 GiB of memory and swap at its peak ([measured](../results/install/README.md)).
-- The install and the way back were tried on arm64, on a server where no machine can run
-  ([log](../results/install/try-arm64.log)): not on x86-64, and not with a machine running.
+- The install and the way back were tried on x86-64 between wakes ([log](../results/live/console.log)), and on arm64 on a
+  server where no machine can run ([log](../results/install/try-arm64.log)): not with a machine running.
 - `vx` lists a worker with our programs as built differently from the control node. It is: the settings' definition
   has one more field.
 - Both ways, install and return, want a worker with no machines on it, as virtax wants for any change of its module.
@@ -45,8 +45,14 @@ From how it is built. Some of these come from reading the code and were not trie
 
 ## Not tested
 
-- The storage server and the worker on x86-64 with virtax 0.1.21.
-- A storage server stopped and started again against the real module (a bring cut off half-way is tested).
-- The wake with `early_wake` on a real server with virtax 0.1.21.
+- virtax's own tests of the storage server, the worker and the cluster on x86-64, with 0.1.21. Those that the patches add
+  run there in the `programs` workflow.
+- A real virtax machine on arm64, or on a server that is not itself a virtual machine.
+- **Bringing first what a machine used at its last wakes, on a real machine.** The storage server's tests cover it. The live
+  run takes that record away before every wake, so there only the pages waited for went first.
+- After the storage server was killed under a real machine, virtax's worker logged once each time that the machine's block
+  `boot` "cannot be had back from the storage server". The machine went on, and its memory and the file that was checked
+  were right. Whether virtax without our change logs the same was not tried.
+- Many machines at once, and more than 2 GiB of filled memory, with virtax 0.1.21.
 - A live move, an unplugged device or a resize while memory is arriving.
 - A bucket pool.
