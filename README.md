@@ -98,6 +98,8 @@ One run on a runner of GitHub, x86-64. None of it is a measurement of speed.
 In a second run three more wakes kept the record of what the machine had used before: it waited for **0** pages before
 its first answer, and 49 to 51 times without the record ([both](results/live/README.md)).
 
+**See it run:** two [recorded terminals](results/live/README.md#two-terminals), a wake and a killed storage server.
+
 **Check it yourself:** the [run on GitHub](https://github.com/edycutjong/earlyriser/actions/runs/51931559999), its
 [logs](results/live/README.md), and how to do it again: fork this repository, enable its workflows and start `live`. No server needed.
 

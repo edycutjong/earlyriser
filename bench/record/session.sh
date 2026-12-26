@@ -6,7 +6,6 @@
 #   Needs asciinema 3.2.1 on the PATH (asciicast files: asciinema play FILE), vx's environment, and the built set (install/build.sh).
 #   Each take starts from the saved state, cold. The takes are numbered, and the first good one is copied to NAME.cast: not the fastest.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd)
 machine="" out="" takes=3
 while [ $# -gt 0 ]; do case "$1" in --machine) machine=$2 ;; --out) out=$2 ;; --takes) takes=$2 ;; *) sed -n '2,9p' "$0"; exit 1 ;; esac; shift 2; done
 [ -n "$machine" ] && [ -n "$out" ] || { sed -n '2,9p' "$0"; exit 1; }
@@ -24,8 +23,8 @@ take() { # name
     restore_state; side ours; drop_caches; cold || die "this start is not cold"
     if [ "$1" = wake ]; then [ "$(phase "$id")" = hibernated ] || die "the machine is not asleep"; fi
     # 80 columns and 15 rows, to be read when shown small. No other variable of this shell is written into the file.
-    asciinema rec --quiet --headless --return --window-size 80x15 --capture-env TERM --title "virtax, a real wake" \
-        --output-format asciicast-v2 --command "bash '$here/type.sh' $1" "$2"
+    asciinema rec --quiet --headless --return --window-size 80x15 --capture-env TERM --title "virtax, a real machine: $1" \
+        --output-format asciicast-v2 --command "bash bench/record/type.sh $1" "$2"
 }
 good() { # name, file: is it a recording of what its name says?
     local text; text=$(asciinema convert --overwrite --output-format txt "$2" /dev/stdout)
