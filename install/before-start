@@ -4,9 +4,16 @@
 #   before-start worker    stops the start, with the reason, when the module loaded is not ours; then writes
 #                          /run/earlyriser/worker.toml: virtax's, with early_wake under [own] when the setting is on
 #   before-start storage   writes /run/earlyriser/storage.toml: virtax's, with early_reads in front when one was given
+# Both stop the start when virtax was upgraded under our programs: they are for one release.
 set -eu
 umask 077 # the files have the worker's keys, as virtax's have
 mkdir -p /run/earlyriser
+built=$(sed -n 's/^release //p' /usr/local/lib/earlyriser/built.txt)
+installed=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2>/dev/null || true)
+if [ -n "$installed" ] && [ "$installed" != "$built" ]; then
+    echo "early riser: virtax here is $installed, and this set is for $built. Run install/return.sh" >&2
+    exit 1
+fi
 case "${1:-}" in
 worker)
     abi=$(cat /sys/module/virtax_host/parameters/abi 2>/dev/null || echo none)

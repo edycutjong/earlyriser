@@ -85,10 +85,10 @@ take_down() {
 
 # The two programs run the file given, and the loaded module is the file given with the interface number given. Both
 # services must still be the same processes ten seconds later. Prints what is wrong and returns 1.
-verify() { # abi module-file program
+verify() { # abi-or-any module-file program
     local abi unit pid before=() after=() bad=0
     abi=$(cat /sys/module/virtax_host/parameters/abi 2>/dev/null || echo none)
-    [ "$abi" = "$1" ] || { say "the module loaded has interface $abi, not $1"; bad=1; }
+    [ "$1" = any ] || [ "$abi" = "$1" ] || { say "the module loaded has interface $abi, not $1"; bad=1; }
     [ "$(cat /sys/module/virtax_host/srcversion 2>/dev/null)" = "$(modinfo -F srcversion "$2")" ] ||
         { say "the module loaded is not $2"; bad=1; }
     [ "$(modinfo -n virtax_host)" = "$2" ] || { say "modprobe would load $(modinfo -n virtax_host), not $2"; bad=1; }
@@ -135,7 +135,10 @@ put_stock_back() {
     sudo systemctl reset-failed virtax-storage.service virtax-worker.service 2>/dev/null || true
     sudo systemctl start virtax-storage.service virtax-worker.service || true
     stock=$(stock_module)
-    local abi=2 # virtax 0.1.21's own
+    # 2 is the interface of virtax 0.1.21's own module. After an upgrade of virtax it is whatever that release has.
+    local abi=2 release
+    release=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2>/dev/null || true)
+    [ "${release:-$VIRTAX_RELEASE}" = "$VIRTAX_RELEASE" ] || abi=any
     verify "$abi" "$stock" "$stock_program" || die "virtax's own files are in place, but the check above failed"
     if sudo test -f "$state/virtax-files.sha256"; then
         sudo sha256sum --check --quiet "$state/virtax-files.sha256" || changed=1
@@ -146,5 +149,5 @@ put_stock_back() {
         fi
         sudo rm -rf "$state"
     fi
-    say "stock again: virtax's module (interface $abi) and programs, both services running"
+    say "stock again: virtax's module (interface $(cat /sys/module/virtax_host/parameters/abi)) and programs, both services running"
 }

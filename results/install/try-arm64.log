@@ -1,0 +1,99 @@
+# 2026-12-26 03:30:06 UTC, aarch64, kernel 7.0.0-48-generic, virtax 0.1.21
+set: release 0.1.21
+set: commit defc4b89c7bf02fb8206424f1e828d8444fabe9f
+set: patches 17
+set: kernel 7.0.0-48-generic
+set: machine aarch64
+set: module_source 232b86248f9097212377d94729fd0219815f6aba9cc9cfd96b54f41beb026c94
+set: module_sha256 9f24dbdba43614d60ff9eaaec992356a8bfb601497b294fa05c5e666c473370b
+set: worker_sha256 f8494f008494e32314595dea81b83443f091b1d2284ffe006811834769a835ff
+
+## the way back on a server that never had it
+$ install/return.sh
+earlyriser: nothing of Early Riser is on this server
+as expected
+
+## another virtax version (the version file says 0.1.20 for this step)
+$ install/install.sh --early-wake on
+earlyriser: wrong version: this worker runs virtax 0.1.20, and these patches are for 0.1.21 and no other
+as expected
+
+## another kernel (the set says it was built for another, for this step)
+$ install/install.sh --early-wake on
+earlyriser: wrong kernel: the set in ~/earlyriser/work/set was built for 0.0.0-another, and this server runs 7.0.0-48-generic: run install/build.sh
+as expected
+
+## a machine running (stood in for)
+$ install/install.sh --early-wake on
+earlyriser: running machines: the module holds 1 regions, 1 layers and 0 bytes put away. Hibernate or stop the machines on this worker (or drain it: vx node drain), then run this again
+as expected
+
+## install, early_wake on
+$ install/install.sh --early-wake on
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before any virtax-install up
+as expected
+
+## the module loaded and the worker's settings
+$ sh -c echo interface $(cat /sys/module/virtax_host/parameters/abi); modinfo -n virtax_host; sudo grep -n early_wake /run/earlyriser/worker.toml
+interface 3
+/lib/modules/7.0.0-48-generic/earlyriser/virtax_host.ko
+53:early_wake = true
+as expected
+
+## the module counts what comes in: nothing yet
+$ sudo python3 bench/arriving.py --json
+{"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "longest_ms": 0.0, "failed": 0}
+as expected
+
+## install again without a setting
+$ install/install.sh
+earlyriser: already installed, early_wake is on. To change a setting: --early-wake on|off, --early-reads N
+as expected
+
+## the setting off, nothing else
+$ install/install.sh --early-wake off
+earlyriser: early_wake is off
+as expected
+
+## another number of background reads
+$ install/install.sh --early-reads 16
+earlyriser: early_wake is off
+as expected
+
+## the storage server's settings
+$ sudo grep -n early_reads /run/earlyriser/storage.toml
+1:early_reads = 16
+as expected
+
+## the setting on again
+$ install/install.sh --early-wake on
+earlyriser: early_wake is on
+as expected
+
+## the way back with a machine running (stood in for)
+$ install/return.sh
+earlyriser: running machines: the module holds 1 regions, 1 layers and 0 bytes put away. Hibernate or stop the machines on this worker (or drain it: vx node drain), then run this again
+as expected
+
+## the way back
+$ install/return.sh
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+as expected
+
+## once more: install, off unless asked
+$ install/install.sh
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake off
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before any virtax-install up
+as expected
+
+## once more: the way back
+$ install/return.sh
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+as expected
+
+16 steps as expected, 0 not

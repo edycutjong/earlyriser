@@ -83,6 +83,12 @@ step "another number of background reads" 0 "early_wake is off" "$install" --ear
 step "the storage server's settings" 0 "early_reads = 16" sudo grep -n early_reads /run/earlyriser/storage.toml
 step "the setting on again" 0 "early_wake is on" "$install" --early-wake on
 
+sudo cp "$version" "$work/version.kept"
+sudo sed -i '1s/.*/0.1.22/' "$version"
+step "virtax upgraded under us (the version file says 0.1.22 for this step): the worker does not start" 1 "virtax here is 0.1.22" \
+    sudo /usr/local/lib/earlyriser/before-start worker
+sudo cp "$work/version.kept" "$version" && rm -f "$work/version.kept"
+
 region=$(sudo python3 "$root/install/stand-in.py" make)
 step "the way back with a machine running (stood in for)" 1 "running machines" "$back"
 sudo python3 "$root/install/stand-in.py" remove "$region" && region=""
