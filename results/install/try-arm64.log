@@ -1,4 +1,4 @@
-# 2026-12-26 03:33:04 UTC, aarch64, kernel 7.0.0-48-generic, virtax 0.1.21
+# 2026-12-26 04:30:14 UTC, aarch64, kernel 7.0.0-48-generic, virtax 0.1.21
 set: release 0.1.21
 set: commit defc4b89c7bf02fb8206424f1e828d8444fabe9f
 set: patches 17
@@ -44,7 +44,7 @@ as expected
 
 ## the module counts what comes in: nothing yet
 $ sudo python3 bench/arriving.py --json
-{"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "longest_ms": 0.0, "failed": 0}
+{"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
 as expected
 
 ## install again without a setting

@@ -52,7 +52,8 @@ install/off-is-stock.sh     # builds the worker's tests and runs those for the s
 ```
 
 These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
-run on arm64 only. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
+run on arm64 only. Plan for 15 GB of free disk and 8 GB of memory and swap; two tests in `giving_up` compare times and
+can fail on a busy machine. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
 QEMU emulates. That setup is slow and not stable, and good for behaviour only.
 
 ## Put it on a server, and go back
@@ -76,10 +77,12 @@ changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before u
 
 The scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. They refuse to
 run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. None of the wake scripts has been run against a
-virtax machine yet.
+virtax machine yet; what they do between wakes has ([`results/bench-check/`](results/bench-check/README.md)).
 
 ```bash
 export EARLYRISER_BENCH_SERVER=yes
+# first, with no machine yet: saving and restoring the state, switching sides, the cold check
+bench/check-server.sh
 # a machine with 4 GiB of pages that can be checked, woken once before so that there is a record of what it used
 bench/prepare.sh --machine web4 --workload web --gib 4 --record
 # from hibernated to first answer: virtax, ours with the setting off, ours with it on; 20 runs each, shuffled, cold
