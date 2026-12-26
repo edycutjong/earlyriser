@@ -3,6 +3,7 @@
   <h1>Early Riser</h1>
   <p><em>Lets a sleeping <a href="https://github.com/boxd-sh/virtax">virtax</a> machine answer before its memory has arrived</em></p>
 
+  <a href="https://youtu.be/pTOpj8-aUDE"><img src="https://img.shields.io/badge/Watch-2:43-ef4444?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the video, 2 minutes 43 seconds"></a>
   <a href="https://virtax.dev/hackathon/"><img src="https://img.shields.io/badge/virtax-Holiday_Hackathon-8b5cf6?style=for-the-badge" alt="virtax Holiday Hackathon"></a>
   <a href="docs/how-it-works.md"><img src="https://img.shields.io/badge/How_it-works-06b6d4?style=for-the-badge" alt="How it works"></a>
   <a href="docs/limits.md"><img src="https://img.shields.io/badge/What_does-not-f59e0b?style=for-the-badge" alt="What does not work"></a>
