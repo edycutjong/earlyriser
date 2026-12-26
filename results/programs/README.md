@@ -8,7 +8,7 @@ speed.
 |---|---|---|
 | The storage server against the real host module (`bench/order.sh`) | 9 of 9 | `order/` |
 | With the setting off (`install/off-is-stock.sh`): a wake brings nothing early and makes no early region; a worker started again goes on with what was coming in; the storage server asks for all memory until told | 3 of 3 | `off-is-stock.log` |
-| The worker with the setting on, module and storage server played by the test | 13 of 13, and 6 of the record of used pages | `early-wake.log` |
+| The worker with the setting on, module and storage server played by the test | 13 of 13, and 3 of the record of used pages (the log has three more, of virtax's own, whose names match the filter) | `early-wake.log` |
 | virtax's own tests of the storage server, with ours among them | 512 passed, 2 failed, 34 not run by default; see below | `storage-suite.log` |
 | virtax's own tests of the worker, with ours among them | 998 passed, 1 failed, 14 not run by default; see below | `worker-suite.log` |
 | virtax's own tests of the cluster, which has one new setting | 1,146 passed, 1 failed, 17 not run by default; see below | `cluster-suite.log` |
