@@ -29,6 +29,18 @@ again and again which pages it held. `ours.jsonl` and `stock.jsonl` have the pag
 asked for and when the machine answered, on the same clock. `ours-waited.log` has the lines of the storage server's log
 about the pieces somebody waited for. Asking costs time inside the module.
 
+## Two terminals
+
+`casts/` has two terminal sessions of [run 51942521155](https://github.com/edycutjong/earlyriser/actions/runs/51942521155), recorded with
+asciinema by `bench/record/session.sh`: the commands are typed by a script and run for real. `asciinema play wake.cast` shows one.
+
+- `wake.cast`: a cold wake. The machine answers with 181,574 of 579,398 pages here; later all test pages are read, 0 wrong.
+- `kill.cast`: the storage server killed while a page is waited for. 122,950 pages were here just before it, 125,254 a second later; systemd starts
+  it again, the rest comes, and all test pages are read, 0 wrong.
+
+The path of the script on the runner was taken out of the first line of each file. Nothing else was changed. That run did all of the checks
+above again, and they passed: before the first answer 53 to 55 waits without the record, and none with it.
+
 ## Runs before this one
 
 The first ([51924501840](https://github.com/edycutjong/earlyriser/actions/runs/51924501840)) passed, without the killed
