@@ -224,11 +224,13 @@ disk_speed() {
         echo "disk speed not measured: fio is not installed"
         return
     fi
-    # The pool file is sparse: read where the machine's memory lies, not holes.
-    local depth offset=0
-    if sudo test -f "$saved_state.memory-mib"; then
-        offset=$(sudo cat "$saved_state.memory-mib" | python3 "$root/bench/damage.py" middle /dev/stdin)
+    # The pool file is sparse, and reading a hole reads no disk: read where a machine's memory lies.
+    local depth offset
+    if ! sudo test -f "$saved_state.memory-mib"; then
+        echo "disk speed not measured: no machine's memory is in the pool yet (bench/prepare.sh)"
+        return
     fi
+    offset=$(sudo cat "$saved_state.memory-mib" | python3 "$root/bench/damage.py" middle /dev/stdin)
     for depth in 1 32; do
         sudo fio --name=pool --filename="$pool" --readonly --direct=1 --rw=read --bs=1M --offset="${offset}M" --size=1G --ioengine=libaio \
             --iodepth="$depth" --output-format=json |
