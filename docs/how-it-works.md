@@ -16,6 +16,8 @@ never looks into a layer that isn't whole.
 > **Late ends the search.** It never goes on to an older layer, and it never becomes the zero page. A read that can't
 > be answered yet waits.
 
+![A drawing: the search for a page passes a layer that doesn't have it and stops at a layer where the page is late. One processor waits, the others go on. The old copy in the oldest layer is never used.](late.gif)
+
 - The list first: the storage server [declares](../patches/module/0002-module-say-which-pages-a-layer-will-have-before-they.patch#L52)
   every page the layer will have, one bit a page. From then on the layer is *known*.
 - The one place that decides is [`look`](../patches/module/0005-module-looking-for-a-page-has-a-third-answer-late.patch#L54).
