@@ -60,6 +60,7 @@ for _ in 1 2 3; do forced ours early; done
 forced ours late
 
 "$root/bench/kill-filler.sh" --name live/killed --machine live --runs 2
+"$root/bench/watch-wake.sh" --name live/watched --machine live --pages $(((gib + 1) * 262144))
 
 bad=0
 wrong() { say "$*"; bad=1; }
