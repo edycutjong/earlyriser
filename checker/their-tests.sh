@@ -51,6 +51,11 @@ sudo mkdir -p "$away"
 mark="earlyriser: their tests $(date +%s%N)"
 note() { echo "$mark $1" | sudo tee /dev/kmsg >/dev/null; }
 follower="" suite=""
+# One test asks that free memory does not shrink. Linux does not count the free pages it keeps in a list for each
+# processor, and lets those lists grow to more than 1 GiB while the suite runs, so the test failed now and then with
+# virtax's own module too (results/module/x86-64/free-memory.txt). With the lists held small for the run, free memory
+# says what is free, and a leak still shows.
+lists=/proc/sys/vm/percpu_pagelist_high_fraction lists_before=""
 # The kernel's lines of this run, from its mark on.
 kernel_log() {
     [ -n "$follower" ] || return 0
@@ -68,6 +73,7 @@ leave() {
     [ -z "$suite" ] || kill_suite
     kernel_log
     sudo rmmod virtax_host 2>/dev/null || true
+    [ -z "$lists_before" ] || echo "$lists_before" | sudo tee "$lists" >/dev/null
     sudo rm -rf "$away"
     rm -rf "$kept"
 }
@@ -77,6 +83,12 @@ trap 'exit 130' INT TERM
 # The tests our patches add stand in one file of the same program; checker/our-tests.sh runs those.
 choice=("${filters[@]}")
 [ ${#filters[@]} -gt 0 ] || choice=(--skip arriving::)
+
+if [ -f "$lists" ]; then
+    lists_before=$(cat "$lists")
+    echo 100000 | sudo tee "$lists" >/dev/null
+    echo "percpu_pagelist_high_fraction $(cat "$lists") for the suite, $lists_before before" >>"$into/environment.txt"
+fi
 
 bad=0
 wrong() { say "$*"; bad=1; }

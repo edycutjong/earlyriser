@@ -1,0 +1,58 @@
+# Real virtax machines on GitHub's own runner, which has /dev/kvm: virtax's release is installed, then ours over it, and one
+# machine sleeps and wakes with each. Behaviour only: a shared runner measures nothing.
+name: live
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    env:
+      EARLYRISER_BENCH_SERVER: "yes"
+      BENCH_RESULTS: ${{ github.workspace }}/work/results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: This runner
+        run: uname -r; lscpu | grep -E 'Model name|^CPU\(s\)|Hypervisor'; free -h; df -h /; ls -l /dev/kvm
+      - name: Build the module, the storage server and the worker
+        run: install/build.sh
+      - name: Install virtax
+        run: tools/one-server.sh
+      - name: Sleep, wake, compare every page, stop by force
+        run: |
+          sudo apt-get install -y -qq fio sysstat jq >/dev/null
+          # shellcheck source=/dev/null
+          . ~/virtax/environment
+          echo "::add-mask::$VIRTAX_API_KEY"
+          bench/live.sh
+      - name: Show it
+        if: always()
+        run: |
+          {
+            echo 'Real virtax machines on this runner. **The times are no measurement:** the runner is shared.'
+            echo
+            cat work/results/live/wakes/table.md work/results/live/wakes/checked.tsv work/results/live/forced-stops.tsv 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          sudo journalctl -u virtax-worker -u virtax-storage --no-pager -o short-iso | cat > work/services.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live
+          path: |
+            work/results
+            work/services.log
+          if-no-files-found: ignore
