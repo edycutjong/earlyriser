@@ -39,6 +39,14 @@ jobs:
           . ~/virtax/environment
           echo "::add-mask::$VIRTAX_API_KEY"
           bench/live.sh
+      - name: Record two terminals
+        run: |
+          curl -fsSL --retry 3 -o work/asciinema https://github.com/asciinema/asciinema/releases/download/v3.2.1/asciinema-x86_64-unknown-linux-gnu
+          echo "1b405bbda565b33c3c4718de67fedc3535580603c0694b1ff3fb04f363430a20  work/asciinema" | sha256sum --check --quiet
+          sudo install -m 755 work/asciinema /usr/local/bin/asciinema
+          # shellcheck source=/dev/null
+          . ~/virtax/environment
+          bench/record/session.sh --machine live --out work/results/live/casts
       - name: Show it
         if: always()
         run: |
