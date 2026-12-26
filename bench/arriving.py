@@ -6,6 +6,7 @@ Changes nothing. Run as root on a server with the patched module loaded.
 usage: arriving.py [--json]     one line a layer, or one JSON object with the sums over all layers
 """
 import ctypes
+import errno
 import fcntl
 import json
 import struct
@@ -32,7 +33,12 @@ def layers():
             numbers = dict.fromkeys(NUMBERS, 0)
             numbers.update(at=at, met=ctypes.addressof(met), met_capacity=64)
             LAYOUT.pack_into(argument, 0, b"", *numbers.values(), 0, 0, 0, 0)
-            fcntl.ioctl(control, ARRIVING, argument)
+            try:
+                fcntl.ioctl(control, ARRIVING, argument)
+            except OSError as error:
+                if error.errno != errno.ENOTTY:
+                    raise
+                sys.exit("the loaded module has no such count: it is virtax's own, not the patched one")
             name, *values, state, reason, failure, _ = LAYOUT.unpack(argument)
             if failure == NO_SUCH_LAYER:
                 return
