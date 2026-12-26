@@ -75,7 +75,7 @@ sudo python3 "$root/install/stand-in.py" remove "$region" && region=""
 
 step "install, early_wake on" 0 "installed: module interface 3" "$install" --early-wake on
 step "the module loaded and the worker's settings" 0 "early_wake = true" \
-    sh -c 'echo interface $(cat /sys/module/virtax_host/parameters/abi); modinfo -n virtax_host; grep -n early_wake /run/earlyriser/worker.toml'
+    sh -c 'echo interface $(cat /sys/module/virtax_host/parameters/abi); modinfo -n virtax_host; sudo grep -n early_wake /run/earlyriser/worker.toml'
 step "the module counts what comes in: nothing yet" 0 '"layers": 0' sudo python3 "$root/bench/arriving.py" --json
 step "install again without a setting" 1 "already installed" "$install"
 step "the setting off, nothing else" 0 "early_wake is off" "$install" --early-wake off
