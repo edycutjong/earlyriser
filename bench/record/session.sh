@@ -16,6 +16,7 @@ mkdir -p "$out"; out=$(cd "$out" && pwd)
 # shellcheck source=/dev/null
 . bench/lib.sh
 server_only
+# shellcheck disable=SC2034 # lib.sh reads URL
 URL="" id=$(id_of "$machine"); export id
 sudo true
 
