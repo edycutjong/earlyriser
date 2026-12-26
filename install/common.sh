@@ -19,7 +19,8 @@ stock_program=/usr/local/bin/virtax-worker
 installed() { [ -e "$depmod_rule" ] || [ -e "$worker_dropin" ] || [ -e "$storage_dropin" ] || [ -d "$lib" ]; }
 
 # The module DKMS built from virtax's own package, for this kernel.
-stock_module() { find "/lib/modules/$kernel/updates" "/lib/modules/$kernel/extra" -name 'virtax_host.ko*' 2>/dev/null | head -n 1; }
+# (find fails when one of the two folders is missing, which is usual: the answer is what it printed.)
+stock_module() { { find "/lib/modules/$kernel/updates" "/lib/modules/$kernel/extra" -name 'virtax_host.ko*' 2>/dev/null || true; } | head -n 1; }
 
 check_server() {
     [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null || die "this needs root: run it as a user who may sudo without a password"
