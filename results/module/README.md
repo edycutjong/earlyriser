@@ -83,7 +83,8 @@ same page of a shared layer at the same moment, up to 5 minutes a seed (`stock/`
 | virtax as released, with a pause of up to a millisecond between the two lookups (`pause.diff`) | wrong bytes with 3 of 3 seeds, within seconds | wrong bytes with 3 of 3 seeds, within seconds |
 
 On x86-64 it is rare without the pause, so there 8 clean runs with the patch would not prove much; the arm64 runs do.
-We have not seen it in a running virtax machine.
+We have not seen it in a running virtax machine. virtax has fixed it on its own since, after 0.1.21:
+[boxd-sh/virtax#2316](https://github.com/boxd-sh/virtax/pull/2316), 26 December 2026.
 
 ## What went wrong on the way
 

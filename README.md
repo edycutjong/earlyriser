@@ -116,6 +116,10 @@ These runs drive the parts with test programs. No virtax machine ran in any of t
 | The tests of the module that the patches add | 9 of 9 | 9 of 9 |
 | virtax's tests of the storage server, the worker and the cluster | four failed in the last whole runs; each fails without the change too | not run |
 
+One of the six is not invented: virtax as released looks up a page's entry twice, and the checker got wrong bytes from
+0.1.20, whose module 0.1.21 kept as it was ([runs](results/module/README.md#a-page-put-away-can-be-missed-by-virtax-as-it-was-released)). We have not seen it
+in a running machine. virtax has fixed it on its own since ([#2316](https://github.com/boxd-sh/virtax/pull/2316)).
+
 What was checked, and what failed on the way: [`results/module/`](results/module/README.md) and
 [`results/programs/`](results/programs/README.md).
 
