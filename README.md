@@ -61,7 +61,7 @@ On a virtax 0.1.21 server with no machines running on it, Ubuntu 26.04, x86-64 o
 
 ```bash
 tools/toolchain.sh && tools/programs-toolchain.sh
-install/build.sh                     # the module, the storage server and the worker; wants 7 GiB of memory and swap
+install/build.sh                     # the module, the storage server and the worker; wants 10 GiB of memory and swap
 install/install.sh --early-wake on   # puts them beside virtax's files, restarts, checks
 install/return.sh                    # takes them away again and checks that virtax's own files are as they were
 ```
