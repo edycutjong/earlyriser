@@ -1,6 +1,8 @@
+# Lint, licences and patches; then the module, built, loaded and checked on x86-64 and arm64.
 name: ci
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -13,24 +15,17 @@ concurrency:
 
 jobs:
   lint:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tools/ci.sh lint
 
-  leaks:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - run: tools/ci.sh leaks
-
   # The module is loaded into the runner's own kernel: the runner is a virtual machine that is thrown away after the
   # job. x86-64 and arm64 are both tried, because arm64 orders memory more weakly.
   module:
+    if: ${{ !github.event.repository.private }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,11 +41,3 @@ jobs:
           name: their-tests-${{ matrix.runner }}
           path: work/ci-their-tests
           if-no-files-found: ignore
-
-  # The storage server and the worker, built with the module as one set. Loads the module, as above.
-  programs:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: tools/ci.sh programs

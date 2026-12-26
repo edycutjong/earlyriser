@@ -1,0 +1,54 @@
+# A semantic version, a tag and a release, once ci has passed on main. The version comes from the commit messages:
+# tools/next-version.sh says how. Commits that ask for no version make no release.
+name: release
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: >-
+      ${{ !github.event.repository.private && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: The next version
+        id: version
+        run: echo "next=$(tools/next-version.sh)" >> "$GITHUB_OUTPUT"
+      - name: The patch set
+        if: steps.version.outputs.next != ''
+        env:
+          VERSION: ${{ steps.version.outputs.next }}
+        run: |
+          mkdir -p work/release
+          git archive --format=tar.gz --prefix="earlyriser-patches-$VERSION/" \
+            -o "work/release/earlyriser-patches-$VERSION.tar.gz" HEAD \
+            patches LICENSES NOTICE REUSE.toml virtax.version docs/limits.md
+          (cd work/release && sha256sum ./*.tar.gz > SHA256SUMS)
+      - name: Tag and publish
+        if: steps.version.outputs.next != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.next }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          options=()
+          case "$VERSION" in v0.*) options+=(--prerelease) ;; esac
+          gh release create "$VERSION" work/release/* --target "$COMMIT" --title "$VERSION" --generate-notes \
+            --notes "What does not work and what is not known in this version: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/docs/limits.md" \
+            "${options[@]}"

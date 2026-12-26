@@ -1,0 +1,5 @@
+# The site that .github/workflows/pages.yml builds from the README, the documents and the results.
+title: Early Riser
+description: Lets a sleeping virtax machine answer before its memory has arrived
+theme: jekyll-theme-primer
+exclude: [work, .github, checker/target]
