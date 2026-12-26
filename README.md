@@ -14,7 +14,9 @@ set that. Where it can't, as with too little room in memory or a very long chain
 its memory, as it does in virtax.
 
 All of this is shown with tests, not yet with a published run of a virtax machine. How long a wake takes with it and
-without it is still to be measured, so no number is given here.
+without it is still to be measured, so no number is given here. How it works, with a link to the line for each rule:
+[`docs/how-it-works.md`](docs/how-it-works.md). What does not work and what is not known:
+[`docs/limits.md`](docs/limits.md).
 
 What was checked, and what failed on the way: [`results/module/`](results/module/README.md) and
 [`results/programs/`](results/programs/README.md). In short, 20,000 random schedules of the module in 2 hours on each of
@@ -25,8 +27,10 @@ cluster ran on arm64 only: four failed in the last whole runs, and each of those
 | Folder | What is in it |
 |---|---|
 | `patches/` | the change to virtax 0.1.21, one step a patch |
-| `bench/` | `order.sh`: the storage server against the real module, what is read when and what a disk does while memory is late |
-| `install/` | `off-is-stock.sh`: with the setting off, a wake brings nothing early; what is still not virtax's own is named in it |
+| `docs/` | how it works; what does not work |
+| `install/` | put it on a server beside virtax's own files, and take it away again; `off-is-stock.sh`: with the setting off, a wake brings nothing early |
+| `bench/` | the scripts that will time and check wakes on a server; `order.sh`: what the storage server reads when, against the real module |
+| `guest/` | the program that runs inside a measured machine and checks every byte of its memory |
 | `checker/` | what tries to get a wrong byte out of the module, and the tests |
 | `results/` | logs of the runs, with the commands |
 | `emulated/` | unmodified virtax on a processor that QEMU emulates |
@@ -37,6 +41,7 @@ On an Ubuntu 26.04 machine you can lose (a mistake in a kernel module takes the 
 
 ```bash
 tools/toolchain.sh          # packages, kernel headers, Rust, Zig
+tools/programs-toolchain.sh # Go, nightly Rust and bpf-linker, for virtax's worker and storage server
 tools/source.sh             # virtax 0.1.21 with the patches applied; --stock leaves them out
 tools/build-module.sh       # virtax_host.ko and virtax's test program, in work/out
 checker/their-tests.sh      # loads the module and runs virtax's own tests on it
@@ -49,6 +54,38 @@ install/off-is-stock.sh     # builds the worker's tests and runs those for the s
 These tests need no KVM: they show what the three parts do in tests, not that a virtax machine runs. The last two have
 run on arm64 only. To see a virtax machine without a server there is `emulated/`: unmodified virtax on a processor that
 QEMU emulates. That setup is slow and not stable, and good for behaviour only.
+
+## Put it on a server, and go back
+
+On a virtax 0.1.21 server with no machines running on it, Ubuntu 26.04, x86-64 or arm64:
+
+```bash
+tools/toolchain.sh && tools/programs-toolchain.sh
+install/build.sh                     # the module, the storage server and the worker; wants 7 GiB of memory and swap
+install/install.sh --early-wake on   # puts them beside virtax's files, restarts, checks
+install/return.sh                    # takes them away again and checks that virtax's own files are as they were
+```
+
+No file of virtax is edited or replaced: the module goes into its own folder that `depmod` is told to prefer, and the two
+services are pointed at the other programs by a drop-in file. Running `install/install.sh --early-wake off` again only
+changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before upgrading virtax or the kernel.
+
+## Time it
+
+The scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. They refuse to
+run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. None of the wake scripts has been run against a
+virtax machine yet.
+
+```bash
+export EARLYRISER_BENCH_SERVER=yes
+# a machine with 4 GiB of pages that can be checked, woken once before so that there is a record of what it used
+bench/prepare.sh --machine web4 --workload web --gib 4 --record
+# from hibernated to first answer: virtax, ours with the setting off, ours with it on; 20 runs each, shuffled, cold
+bench/first-answer.sh --name web4 --machine web4 --workload web --sides stock,off,ours
+```
+
+Each script says at its top what it measures and how to call it. A script writes every single run to a file, and
+`bench/table.py` makes the table from that file: how many runs, the median, the lowest, the highest and every value.
 
 ## Licences
 
