@@ -1,0 +1,9 @@
+Written by hand after the runs. The machine: Ubuntu 26.04 in QEMU on Apple silicon, 7.0.0-48-generic aarch64, 4 processors,
+6 GB, Rust 1.100.1. virtax 0.1.21 (defc4b89c7bf) with the 17 patches. Only the lines that name a test or a result are kept.
+
+storage-suite.log   cargo test --no-fail-fast -p virtax-storage
+                    patches of commit 13b6c37; the storage server's are the same in all later ones
+worker-suite.log    cargo test --no-fail-fast -p virtax-worker      patches of commit ec97ff4
+cluster-suite.log   cargo test --no-fail-fast -p virtax-cluster     patches of commit ec97ff4
+early-wake.log      cargo test -p virtax-worker --bins -- early_wake used_before
+                    patches of the commit this file came with: one test more, no other change to the worker

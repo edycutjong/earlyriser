@@ -20,9 +20,9 @@ and so does everything with the setting off.
  worker/bin/src/work/alter.rs            |   3 +
  worker/bin/src/work/coming_in.rs        | 911 ++++++++++++++++++++++++
  worker/bin/src/work/tests.rs            | 127 +++-
- worker/bin/src/work/tests/early_wake.rs | 545 ++++++++++++++
+ worker/bin/src/work/tests/early_wake.rs | 596 ++++++++++++++++
  worker/bin/src/work/used_before.rs      | 262 +++++++
- 10 files changed, 1958 insertions(+), 20 deletions(-)
+ 10 files changed, 2009 insertions(+), 20 deletions(-)
  create mode 100644 worker/bin/src/work/coming_in.rs
  create mode 100644 worker/bin/src/work/tests/early_wake.rs
  create mode 100644 worker/bin/src/work/used_before.rs
@@ -1471,10 +1471,10 @@ index 60a058007914..83cda6e1adc0 100644
          let shared = Arc::clone(&worker.shared);
 diff --git a/worker/bin/src/work/tests/early_wake.rs b/worker/bin/src/work/tests/early_wake.rs
 new file mode 100644
-index 000000000000..0f348e1fc2be
+index 000000000000..68680e87d180
 --- /dev/null
 +++ b/worker/bin/src/work/tests/early_wake.rs
-@@ -0,0 +1,545 @@
+@@ -0,0 +1,596 @@
 +//! Waking a machine while its memory still comes from the pool. The host
 +//! module here is a stand-in that knows how far each layer has come, as the
 +//! test says; the real one's part is tested in worker/kernel.
@@ -1580,6 +1580,28 @@ index 000000000000..0f348e1fc2be
 +        self.comes(&layer, Stage::Known, 16 * MIB);
 +        until("it to run", || self.phase(machine) == Phase::Running).await;
 +        layer
++    }
++
++    /// The memory `machine` sleeps with is made of `count` layers.
++    fn over(&self, machine: &str, count: usize) {
++        self.local
++            .change(|state| {
++                let taken = state
++                    .points
++                    .values_mut()
++                    .find(|point| point.of == machine.into())
++                    .and_then(|point| point.taken.as_mut())
++                    .expect("the point it sleeps in");
++                let layers = &mut taken.memory[0].layers;
++                let one = state.memory[&layers[0]].clone();
++                while layers.len() < count {
++                    let more =
++                        MemoryLayerName::from(format!("{machine}.{}", layers.len()).as_str());
++                    state.memory.insert(more.clone(), one.clone());
++                    layers.insert(0, more);
++                }
++            })
++            .unwrap();
 +    }
 +
 +    /// The module says how far `layer` is, and the storage server says a word
@@ -1843,6 +1865,35 @@ index 000000000000..0f348e1fc2be
 +        assert_eq!(here.early.len(), 1);
 +        assert!(here.brings.is_empty(), "nothing is brought twice");
 +    });
++    bench.end().await;
++}
++
++/// A machine over as many layers as are to be merged waits for all of them:
++/// only whole ones merge. One with a layer fewer does not.
++#[tokio::test]
++async fn a_machine_over_so_many_layers_that_they_are_to_be_merged_waits_for_all_of_them() {
++    let merged = crate::work::MOST_LAYERS / 2;
++
++    let bench = bench(true).await;
++    bench.create("m-chain", "10.64.0.3").await;
++    bench.sleeps("m-chain").await;
++    bench.over("m-chain", merged);
++    bench.is_woken("m-chain").await;
++    until("it to run", || bench.phase("m-chain") == Phase::Running).await;
++    bench.storage(|here| {
++        assert!(here.early.is_empty(), "{:?}", here.early);
++        assert_eq!(here.brings.len(), merged);
++    });
++    assert!(bench.module(|module| module.made_early.is_empty()));
++    bench.end().await;
++
++    let bench = self::bench(true).await;
++    bench.create("m-shorter", "10.64.0.3").await;
++    bench.sleeps("m-shorter").await;
++    bench.over("m-shorter", merged - 1);
++    bench.is_woken("m-shorter").await;
++    bench.ordered(1).await;
++    bench.storage(|here| assert!(here.brings.is_empty(), "{:?}", here.brings));
 +    bench.end().await;
 +}
 +

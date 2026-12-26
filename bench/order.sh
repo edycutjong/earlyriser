@@ -1,8 +1,9 @@
 #!/bin/bash
-# The patched storage server against the real host module, without a virtax machine: the order it reads a sleeping
-# machine's memory in, and what a machine's disk does while that memory is late or never comes. The storage server's
-# engine is the real one, over a pool in a file whose reads are slowed so that there is an order to see. The worker is
-# played by the test: it says which layers to bring. Threads of the test touch the memory, as processors would.
+# The patched storage server's engine against the real host module, without a virtax machine, in two groups of tests.
+# early_module: the order it reads a sleeping machine's memory in. The pool is a file whose reads are slowed, so that there
+# is an order to see; the test plays the worker, and its threads touch the memory as processors would.
+# late_memory: what a machine's disk does while that memory is late or never comes. Here the test itself lays the late
+# pages, or never lays them, and the storage server's disk threads touch them.
 #
 # Loads the module that tools/build-module.sh left in work/out, runs the tests, unloads it and reads the kernel's log.
 # A virtual machine or a server you can lose: a mistake in a kernel module takes the machine down.

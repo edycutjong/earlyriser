@@ -15,6 +15,9 @@ its Rust side are under different ones, so no patch changes files of both:
 | `storage/` | the storage server: `worker/storage` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
 | `worker/` | the worker, the Rust that speaks to the module, and the one file its settings are read in: `worker/bin`, `worker/vmm`, `worker/kernel/src`, `worker/kernel/tests`, `cluster/src/configuration.rs` | PolyForm Noncommercial 1.0.0 with the Virtax Small Company Exception |
 
+virtax offers two of the module's files, `abi.h` and `abi.zig`, under GPL-2.0-only or MIT; our changes to them are
+GPL-2.0-only.
+
 `../tools/patch-licences.py` checks these places, and the licences against virtax's own `REUSE.toml`.
 
 The three parts work only as one set. The module's interface has another

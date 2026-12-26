@@ -1,3 +1,7 @@
+# Each test by itself, stock then ours, in turns; virtax 0.1.21 (defc4b89c7bf) as released is "stock", the same with
+# the 17 patches is "ours". 26 December 2026, the virtual machine of suites.txt. A round is: PROGRAM --exact TEST, with PROGRAM from
+# cargo test -p virtax-worker --bins | -p virtax-storage --test engine | -p virtax-cluster --test agreeing, all with --no-run.
+# A spinner is a busy loop in the shell.
 0 spinners, a_worker_that_lost_a_machines_last_runs_it_once_it_is_sent_again: stock 15 ok 0 failed; ours 15 ok 0 failed
 0 spinners, the_end_after_which_the_machine_goes_off_is_reported: stock 5 ok 10 failed; ours 3 ok 12 failed
 0 spinners, a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster: stock 15 ok 0 failed; ours 15 ok 0 failed

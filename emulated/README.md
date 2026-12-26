@@ -15,8 +15,8 @@ emulated/machine.sh stop
 **What it is not good for:** speed. Every instruction is translated in software. The waits named above are for whoever
 runs the scripts; nothing virtax does is timed here.
 
-Our runs were with virtax 0.1.20. The scripts take the release named in `virtax.version`, which is 0.1.21 since 26 December
-2026; that one hasn't been tried here.
+Our runs were with virtax 0.1.20, but for the one on an arm64 server, with 0.1.19. The scripts take the release named in
+`virtax.version`, which is 0.1.21 since 26 December 2026; that one hasn't been tried here.
 
 **This setup is not stable.** Unmodified virtax ran, slept and woke here, and the emulated server also crashed for a
 reason we don't know, with QEMU 9.0.2 and

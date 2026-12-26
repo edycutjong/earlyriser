@@ -1,8 +1,8 @@
 #!/bin/bash
 # With early_wake off, which is how it comes, the worker is to wake a machine the way virtax does. This checks what can
-# be checked without a server: where the patched worker looks at the setting, and the tests that hold it to virtax's
-# orders and calls. The host module and the storage server in those tests are fakes. No machine runs and nothing is
-# timed here: whether a wake with the setting off takes as long as virtax's own has to be measured on a server.
+# be checked without a server: where the patched worker looks at the setting, and the tests of what is done with it off. In
+# the worker's tests the host module and the storage server are fakes; one more test is the storage server's own. No
+# machine runs and nothing is timed here: whether a wake with the setting off takes as long as virtax's own has to be measured on a server.
 #
 # Off is not the same as absent. The module is ours either way, and each time the worker and the storage server connect
 # there is one short exchange more, by which the storage server learns that no machine's memory is late. Until then it
@@ -31,9 +31,9 @@ run() { # package, which of its programs, how many there must be, filter
     [ "$ok" = "$3" ] || die "$ok tests of $1 ran for '$4', and there are $3"
     say "$1, $4: $ok passed"
 }
-# A wake gives the orders and makes the region it did before; and a worker that comes back with the setting off still
+# A wake orders the bring it did before and makes no early region; and a worker that comes back with the setting off still
 # looks after what was coming in.
 run virtax-worker --bins 2 early_wake_off
 # The storage server asks for everybody's memory until it was told whose is late, and then for nobody else's.
 run virtax-storage --lib 1 until_the_worker_says
-say "with the setting off, the worker gives the orders and makes the region of a virtax wake (tests with fakes; not timed)"
+say "with the setting off, a wake brings nothing early and makes no early region (tests with fakes; not timed)"
