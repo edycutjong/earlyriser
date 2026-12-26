@@ -72,7 +72,10 @@ awk -F'\t' 'NR > 1 { n++; if (!($2 > 0) || $3 != 0 || $5 != "") bad = 1 } END { 
     wrong "a checked wake failed or had a wrong page: $out/wakes/checked.tsv"
 awk -F'\t' 'NR > 1 && $4 == "yes" { n++ } NR > 1 && ($6 != 0 || $7 != "same" || $8 != "") { bad = 1 } END { exit bad || n != 2 }' \
     "$out/killed/runs.tsv" || wrong "a machine did not come through the killed storage server: $out/killed/runs.tsv"
-if grep -E 'BUG|WARNING:|Oops|UBSAN|blocked for more than|soft lockup|rcu.*(stall|detected)' "$out/kernel.log"; then
+# From where virtax's module is first loaded: what the kernel says of the processor at its start is not about a module.
+sed -n '/virtax_host: loading/,$p' "$out/kernel.log" >"$out/kernel-since-module.log"
+[ -s "$out/kernel-since-module.log" ] || wrong "the kernel's log does not show the module being loaded"
+if grep -E 'BUG|WARNING:|Oops|UBSAN|blocked for more than|soft lockup|rcu.*(stall|detected)' "$out/kernel-since-module.log"; then
     wrong "the kernel's log has the lines above"
 fi
 "$root/install/return.sh"
