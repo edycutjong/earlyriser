@@ -17,6 +17,8 @@
   <a href="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml"><img src="https://github.com/edycutjong/earlyriser/actions/workflows/security.yml/badge.svg" alt="security"></a>
   <a href="https://github.com/edycutjong/earlyriser/releases"><img src="https://img.shields.io/github/v/release/edycutjong/earlyriser?sort=semver&include_prereleases" alt="Release"></a>
   <img src="https://img.shields.io/badge/virtax-0.1.21-555?style=flat" alt="For virtax 0.1.21">
+  <a href="https://dev.to/edycutjong/late-is-not-empty-the-bug-waiting-in-every-lazy-load-35lo"><img src="https://img.shields.io/badge/dev.to-Late_is_not_empty-0A0A0A?style=flat&logo=devdotto&logoColor=white" alt="The article: Late is not empty"></a>
+  <a href="https://x.com/edycutjong/status/2136926554034954443"><img src="https://img.shields.io/badge/X-the_clip-000000?style=flat&logo=x&logoColor=white" alt="The clip on X"></a>
 </div>
 
 ---
