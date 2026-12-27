@@ -25,7 +25,17 @@
 
 > **State: it runs on virtax 0.1.21.** A real machine sleeps and wakes with it in the [`live`](https://github.com/edycutjong/earlyriser/actions/workflows/live.yml)
 > workflow. Its 524,288 test pages were compared after the wakes, and none was wrong ([the run and its logs](results/live/README.md)).
-> Whether a machine answers sooner, and by how much, has not been measured on a server of its own, so no number is given here.
+> On a server of its own, a machine with 8 GiB of filled memory answered a small request after **6.9 s instead of 67.8 s**, and
+> after **1.8 s** with the record of an earlier wake that got the same request ([every run](results/server/README.md)).
+
+| First answer after a cold wake, 8 GiB, medians | virtax | Early Riser | with the record |
+|---|---|---|---|
+| A small request | 67.8 s | **6.9 s** | **1.8 s** |
+| A request that reads all of memory | 99.6 s | **88.8 s** | not run |
+
+The first answer comes sooner, not the whole memory: with the small request all of it is here after 67.9 s, and with virtax
+after 67.8 s. One server and one disk of about 135 MiB/s; with a faster disk there is less to gain.
+The video was made before these times were measured.
 
 ## 📸 See it in Action
 
@@ -101,7 +111,10 @@ How it works, with links to the lines of the patches: [`docs/how-it-works.md`](d
 
 ### On real virtax machines
 
-One run on a runner of GitHub, x86-64. None of it is a measurement of speed.
+On a server of our own, 60 timed wakes with Early Riser and 80 more that read pages while memory was arriving: **0** wrong
+pages ([the runs](results/server/README.md)).
+
+And one run on a runner of GitHub, x86-64. None of this one is a measurement of speed.
 
 | What was done to a machine with 2 GiB of pages that can be checked | Result |
 |---|---|
@@ -142,9 +155,9 @@ What was checked, and what failed on the way: [`results/module/`](results/module
 
 The four that matter most; all of them are in [`docs/limits.md`](docs/limits.md).
 
-1. Whether a machine answers sooner, and by how much, has not been measured. The runs on GitHub's shared runners show that
-   a virtax machine sleeps and wakes with it, not how fast.
-2. A request that reads all of memory can't be faster than the disk.
+1. The times are from one server with one disk, and that disk is slow. With a faster one there is less to gain. A wake by a
+   request to the machine's host name has not been timed.
+2. The whole memory is not here sooner. A request that reads all of it gains little.
 3. A damaged piece found after the start is a power cut for the machines that need it. virtax finds it before the machine
    runs and leaves it asleep.
 4. The set is for one virtax release and one kernel. Go back to virtax's own files before you upgrade either.
@@ -173,20 +186,25 @@ changes the setting. Read [`docs/limits.md`](docs/limits.md#installing) before u
 The shell scripts in `bench/` change a server's state: they swap the set in and out and empty the page cache. All but
 `order.sh`, which only loads the module and wants a machine you can lose, refuse to
 run unless `EARLYRISER_BENCH_SERVER=yes` says this server is for that. `bench/live.sh` runs four of them one after
-the other, with few wakes, to see that it works ([`results/live/`](results/live/README.md)). The long series below has not been run yet.
+the other, with few wakes, to see that it works ([`results/live/`](results/live/README.md)). The long series, as we ran it:
 
 ```bash
 export EARLYRISER_BENCH_SERVER=yes
 # first, with no machine yet: saving and restoring the state, switching sides, the cold check
 bench/check-server.sh
-# a machine with 4 GiB of pages that can be checked, woken once before so that there is a record of what it used
-bench/prepare.sh --machine web4 --workload web --gib 4 --record
-# from hibernated to first answer: virtax, ours with the setting off, ours with it on; 20 runs each, shuffled, cold
-bench/first-answer.sh --name web4 --machine web4 --workload web --sides stock,off,ours
+# a machine with 8 GiB of pages that can be checked, woken once before so that there is a record of what it used
+bench/prepare.sh --machine web8 --workload web --gib 8 --record
+# from hibernated to first answer: virtax, ours, ours with the record; 20 runs each, shuffled, cold
+bench/first-answer.sh --name web8 --machine web8 --workload web --sides stock,ours,record
+# the same machine, asked for something that reads all of its memory
+bench/first-answer.sh --name all8 --machine web8 --workload all --sides stock,ours
+# 80 wakes that read pages while memory arrives, and then every page
+bench/first-answer.sh --name web8-checked --machine web8 --workload web --sides ours --runs 1 --check-only 80
 ```
 
 Each script says at its top what it measures and how to call it. A script writes every single run to a file, and
 `bench/table.py` makes the table from that file: how many runs, the median, the lowest, the highest and every value.
+Our runs, and those left out: [`results/server/`](results/server/README.md).
 
 ## 🧪 Testing & CI
 

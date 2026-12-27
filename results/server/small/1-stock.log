@@ -1,0 +1,11 @@
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_c90c6756284eb1e7f502
+│ Waiting for: its memory is being brought from the pool: 2.6 of 4.0 GiB
+│ Waiting for: its memory is being brought from the pool: 2.8 of 4.0 GiB
+│ Waiting for: its memory is being brought from the pool: 2.9 of 4.0 GiB
+│ Waiting for: its memory is being brought from the pool: 3.0 of 4.0 GiB
+│ Waiting for: its memory is being brought from the pool: 3.1 of 4.0 GiB
+19:16:21.650 first answer after 9.913 s: here
+19:16:25.581 every page: pages 262144 wrong 0 first 0
+│ Hibernating machine mch_c90c6756284eb1e7f502

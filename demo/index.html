@@ -91,16 +91,39 @@
     </aside>
   </div>
 
+  <section class="times" aria-labelledby="long">
+    <div>
+      <h2 id="long">How long until it answers</h2>
+      <p>The replay shows an order. These are times, from a server of its own: a machine with 8 GiB of filled memory, woken cold, medians of 16 to 18 runs.</p>
+      <p>The disk there reads about 135 MiB a second. With a faster one there is less to gain. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/server/README.md">Every run, and those left out</a></p>
+    </div>
+    <div class="bars">
+      <h3>It is asked for one small page</h3>
+      <dl>
+        <dt>virtax</dt><dd class="t678"><b>67.8 s</b></dd>
+        <dt>Early Riser</dt><dd class="ours t69"><b>6.9 s</b></dd>
+        <dt>with the record of the same request</dt><dd class="ours t18"><b>1.8 s</b></dd>
+      </dl>
+      <p>All of the memory is here after 67.8 s with virtax, and after 67.9 s with Early Riser.</p>
+      <h3>It is asked for something that reads all of its memory</h3>
+      <dl>
+        <dt>virtax</dt><dd class="t996"><b>99.6 s</b></dd>
+        <dt>Early Riser</dt><dd class="ours t888"><b>88.8 s</b></dd>
+      </dl>
+      <p>It has to wait for all of the memory either way, so there is little to gain.</p>
+    </div>
+  </section>
+
   <section class="facts" aria-label="Three facts">
-    <article><p class="number range">26.5–29.3 %</p><div><h2>of the saved pages were here at the answer</h2><p>In the three counted wakes of the run; in a second run it was 35.1–36.5 % without the record of used pages. The wake you replay above showed 25 %; no table counts it, because it was watched. The rest came behind the answer. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/README.md">The run</a></p></div></article>
+    <article><p class="number range">26.5–29.3 %</p><div><h2>of the saved pages were here at the answer</h2><p>In the three counted wakes of the run; in a second run it was 35.1–36.5 % without the record of used pages. The wake you replay above showed 25 %; no table counts it, because it was watched. The rest came behind the answer. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/README.md">The run</a></p></div></article>
     <article><p class="number">0</p><div><h2>wrong pages</h2><p>The 524,288 test pages of the machine were compared after these wakes, and after the storage server was killed. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/console.log">The log</a></p></div></article>
-    <article><p class="number">0</p><div><h2>waits, with the record of an earlier wake</h2><p>No processor waited for a page before the first answer, in three wakes. Without the record: 49 to 51 times. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/record/wakes/runs.tsv">The counts</a></p></div></article>
+    <article><p class="number">0</p><div><h2>waits, with the record of an earlier wake</h2><p>No processor waited for a page before the first answer, in three wakes of a run on GitHub. Without the record: 49 to 51 times. <a href="https://github.com/edycutjong/earlyriser/blob/main/results/live/record/wakes/runs.tsv">The counts</a></p></div></article>
   </section>
 
   <section class="record" aria-labelledby="again">
     <div>
       <h2 id="again">It remembers what was used last time</h2>
-      <p>Early Riser writes down which pages a machine used, and brings those early at its next wake. The wake above had that record taken away. In <a href="https://github.com/edycutjong/earlyriser/actions/runs/51937701288">a second recorded run</a> three cold wakes kept it.</p>
+      <p>Early Riser writes down which pages a machine used, and brings those early at its next wake. The wake in the replay had that record taken away. In <a href="https://github.com/edycutjong/earlyriser/actions/runs/51937701288">a second recorded run</a> three cold wakes kept it.</p>
       <p>The machine got the same small request each time. One that does something else than last time waits again.</p>
     </div>
     <div id="waits"><h3>How often a processor waited for a page before the first answer</h3>
@@ -120,7 +143,7 @@
       </div>
       <div>
         <h3>What it can’t tell you</h3>
-        <p><strong>How fast.</strong> The runner is shared, its disk is not ours to know, the machine is nested, and each side is one wake. That is why no time is given, and everything goes by the share of the pages.</p>
+        <p><strong>How fast.</strong> The runner is shared, its disk is not ours to know, the machine is nested, and each side is one wake. That is why the replay gives no time and goes by the share of the pages. The times above are from <a href="https://github.com/edycutjong/earlyriser/blob/main/results/server/README.md">another server</a>.</p>
         <p><strong>When all of it is here.</strong> With Early Riser everything is here later than with virtax, or may be: the pages waited for go first, and few others are read while somebody waits. Both sides end at 100 %, so the lanes don’t show it.</p>
         <p><strong>The exact place of a page in the order.</strong> A script asked the module again and again which pages it held. A page is shown from the look that saw it. Asking costs time inside the module, so no table counts these two wakes.</p>
         <p><strong>What your machine would do.</strong> This one got one small request. A machine that reads all of its memory waits for all of it.</p>

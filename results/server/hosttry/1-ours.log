@@ -1,0 +1,9 @@
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+03:05:03.901 side ours: early_wake on, early_reads 8
+03:05:09.800 first answer after - s: curl: (7) Failed to connect to web8.bench.test port 443 after 2 ms: Could not connect to server
+03:05:09.927 at the first answer: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+03:05:10.031 all here: {"declared": 0, "arrived": 0, "waiting": 0, "waits": 0, "turned_away": 0, "layers": 0, "unfinished": 0, "longest_ms": 0.0, "failed": 0}
+curl: (7) Failed to connect to web8.bench.test port 443 after 0 ms: Could not connect to server
+03:05:10.040 every page: 

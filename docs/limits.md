@@ -1,18 +1,27 @@
 # What does not work, and what is not known
 
-## Not measured
+## What the times don't tell
 
-- No wake has been measured. Nothing here says how much sooner a machine answers, or that it does. Real machines have run with it only on shared runners of
-  GitHub, x86-64, with 2 GiB of filled memory and few wakes ([logs](../results/live/README.md)). The times in those logs are no measurement.
+[The times](../results/server/README.md) are from one server, one machine of 8 GiB and one disk.
+
+- **That disk is slow**, about 135 MiB/s. What Early Riser saves is waiting for the disk, so with a faster one there is less
+  to save. No other disk was tried.
+- **A wake by a request to the machine's host name** was not timed: on our server that request got "could
+  not connect", we think because of our set-up. The machine was woken and asked with `vx`.
+- **The record was timed with the same small request** that had made it.
+- Early Riser was not timed with its setting off, with a database, or in series at sizes other than 8 GiB.
+- The times in the logs of GitHub's shared runners ([logs](../results/live/README.md)) are no measurement.
 
 ## By design
 
 From how it is built. Some of these come from reading the code and were not tried.
 
 - **A request that reads all of memory** can't be faster than the disk. A machine whose first answer touches pages all
-  over its memory waits for most of them.
+  over its memory waits for most of them. With 8 GiB it answered after 88.8 s, and with virtax after 99.6 s.
 - **Everything is here later than in virtax**, or may be: the pages waited for go first, and few others are read while
-  somebody waits.
+  somebody waits. With a small request all memory was here after 67.9 s, and with virtax after 67.8 s.
+- **A request can be slow while the rest is coming.** A small one that was sent again and again took 11 ms or less half of the
+  time, and at its slowest, in each counted wake, 0.5 to 2.0 s (0.5 to 2.3 s with the record).
 - **A damaged piece found after the start is a power cut** for the machines that need it. virtax finds it before the
   machine runs and leaves it asleep.
 - **On arm64 a pause waits** for the page a processor is waiting for: KVM there does not let the wait be interrupted.
@@ -49,7 +58,8 @@ From how it is built. Some of these come from reading the code and were not trie
   run there in the `programs` workflow.
 - A real virtax machine on arm64, or on a server that is not itself a virtual machine.
 - **The record of what a machine used, when it then does something else.** On a real machine the record was tried only with
-  the same small request each time ([logs](../results/live/README.md)).
-- Many machines at once, and more than 2 GiB of filled memory, with virtax 0.1.21.
+  the same small request each time ([one run](../results/live/README.md), [another](../results/server/README.md)).
+- Many machines at once, and more than 8 GiB of filled memory, with virtax 0.1.21.
+- virtax 0.1.22 and 0.1.23, which came out on 26 and 27 December 2026.
 - A live move, an unplugged device or a resize while memory is arriving.
 - A bucket pool.

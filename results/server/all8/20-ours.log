@@ -1,0 +1,8 @@
+earlyriser: early_wake is on
+01:40:41.552 side ours: early_wake on, early_reads 8
+│ Waking machine mch_1af13a268bcce0f948f1
+01:42:15.999 first answer after 88.842 s: pages 2097152 wrong 0 first 0
+01:42:16.119 at the first answer: {"declared": 2204446, "arrived": 2204446, "waiting": 0, "waits": 1405, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 118.378949, "failed": 0}
+01:42:16.254 all here: {"declared": 2204446, "arrived": 2204446, "waiting": 0, "waits": 1405, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 118.378949, "failed": 0}
+01:42:20.415 every page: pages 2097152 wrong 0 first 0
+│ Hibernating machine mch_1af13a268bcce0f948f1

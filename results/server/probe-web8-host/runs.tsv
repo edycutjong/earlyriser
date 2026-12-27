@@ -1,0 +1,4 @@
+run	side	cold	early	first_s	all_here_s	here_at_first_pct	waits	longest_ms	pieces_waited	refused	wrong	note
+2	stock	yes	-	-	-	-	-	-	-	-	failed	no answer: curl: (7) Failed to connect to web8.bench.test port 443 after 1 ms: Could not connect to server
+3	stock	yes	-	-	-	-	-	-	-	-	failed	no answer: curl: (7) Failed to connect to web8.bench.test port 443 after 1 ms: Could not connect to server
+1	stock	yes	-	-	-	-	-	-	-	-	failed	no answer: curl: (7) Failed to connect to web8.bench.test port 443 after 1 ms: Could not connect to server

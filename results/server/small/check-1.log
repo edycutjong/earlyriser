@@ -1,0 +1,9 @@
+earlyriser: installed: module interface 3, virtax-worker from /usr/local/lib/earlyriser, early_wake on
+earlyriser: check from where vx runs: vx node list. It names this worker as built differently from the control node: it is.
+earlyriser: go back with install/return.sh, and run that before upgrading virtax
+19:16:55.269 side ours: early_wake on, early_reads 8
+│ Waking machine mch_c90c6756284eb1e7f502
+19:17:16.122 read 40 wrong 0 first_ms 0
+19:17:19.653 read 20431 wrong 0 first_ms 0
+19:17:23.354 pages 262144 wrong 0 first 0
+│ Hibernating machine mch_c90c6756284eb1e7f502

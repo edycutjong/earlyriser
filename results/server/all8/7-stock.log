@@ -1,0 +1,69 @@
+earlyriser: every virtax file recorded at the install has the same checksum: 8 files
+earlyriser: stock again: virtax's module (interface 2) and programs, both services running
+│ Waking machine mch_1af13a268bcce0f948f1
+│ Waiting for: its memory is being brought from the pool: 9.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 9.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 10.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 11.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.4 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 12.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 13.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.4 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 14.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.4 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.8 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 15.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.3 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.4 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.5 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.6 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.7 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 16.9 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 17.0 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 17.1 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 17.2 of 18.0 GiB
+│ Waiting for: its memory is being brought from the pool: 17.4 of 18.0 GiB
+02:03:25.960 first answer after 99.597 s: pages 2097152 wrong 0 first 0
+02:03:30.104 every page: pages 2097152 wrong 0 first 0
+│ Hibernating machine mch_1af13a268bcce0f948f1

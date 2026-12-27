@@ -1,0 +1,12 @@
+date 2026-12-26T19:30:12Z
+kernel 7.0.0-1021-aws x86_64, 4 processors, 15.3 GiB
+virtualization amazon (the machines are then nested when this is not none)
+virtax 0.1.21 defc4b89c7bf02fb8206424f1e828d8444fabe9f
+early riser 0f02e049ef5327d57817539cedd301e9e2a8b0a8
+state on /dev/root      ext4
+disk: 1 MiB reads from MiB 512 of the pool, 1 at a time: 98 MiB/s
+disk: 1 MiB reads from MiB 512 of the pool, 32 at a time: 119 MiB/s
+machine mch_41b3b3d0d885d285614e, workload web, sides stock, shuffle seed 1, early_reads 8
+after the series, 2026-12-26T19:36:23Z:
+disk: 1 MiB reads from MiB 512 of the pool, 1 at a time: 141 MiB/s
+disk: 1 MiB reads from MiB 512 of the pool, 32 at a time: 132 MiB/s

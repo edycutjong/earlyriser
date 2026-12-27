@@ -1,0 +1,706 @@
+earlyriser: early_wake is on
+23:40:08.043 side ours: early_wake on, early_reads 8
+│ Waking machine mch_1af13a268bcce0f948f1
+23:40:20.523 first answer after 6.874 s: here
+23:40:22.041 at the first answer: {"declared": 2204446, "arrived": 292382, "waiting": 0, "waits": 96, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.097 arriving: {"declared": 2204446, "arrived": 293918, "waiting": 0, "waits": 96, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.307 a small request while the rest arrives: 0.207 s
+23:40:22.447 arriving: {"declared": 2204446, "arrived": 305182, "waiting": 0, "waits": 97, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.512 a small request while the rest arrives: 0.060 s
+23:40:22.653 arriving: {"declared": 2204446, "arrived": 311838, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.669 a small request while the rest arrives: 0.012 s
+23:40:22.809 arriving: {"declared": 2204446, "arrived": 317214, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.824 a small request while the rest arrives: 0.011 s
+23:40:22.964 arriving: {"declared": 2204446, "arrived": 321310, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:22.980 a small request while the rest arrives: 0.012 s
+23:40:23.122 arriving: {"declared": 2204446, "arrived": 326942, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.155 a small request while the rest arrives: 0.029 s
+23:40:23.296 arriving: {"declared": 2204446, "arrived": 332318, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.311 a small request while the rest arrives: 0.011 s
+23:40:23.452 arriving: {"declared": 2204446, "arrived": 337694, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.467 a small request while the rest arrives: 0.011 s
+23:40:23.607 arriving: {"declared": 2204446, "arrived": 342302, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.622 a small request while the rest arrives: 0.012 s
+23:40:23.762 arriving: {"declared": 2204446, "arrived": 347422, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.776 a small request while the rest arrives: 0.011 s
+23:40:23.915 arriving: {"declared": 2204446, "arrived": 352286, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:23.930 a small request while the rest arrives: 0.011 s
+23:40:24.070 arriving: {"declared": 2204446, "arrived": 357406, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.214 a small request while the rest arrives: 0.140 s
+23:40:24.355 arriving: {"declared": 2204446, "arrived": 366622, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.370 a small request while the rest arrives: 0.011 s
+23:40:24.509 arriving: {"declared": 2204446, "arrived": 371230, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.524 a small request while the rest arrives: 0.010 s
+23:40:24.663 arriving: {"declared": 2204446, "arrived": 376094, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.678 a small request while the rest arrives: 0.011 s
+23:40:24.818 arriving: {"declared": 2204446, "arrived": 381214, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.832 a small request while the rest arrives: 0.011 s
+23:40:24.971 arriving: {"declared": 2204446, "arrived": 385822, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:24.985 a small request while the rest arrives: 0.011 s
+23:40:25.125 arriving: {"declared": 2204446, "arrived": 390942, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.140 a small request while the rest arrives: 0.011 s
+23:40:25.281 arriving: {"declared": 2204446, "arrived": 395806, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.296 a small request while the rest arrives: 0.011 s
+23:40:25.437 arriving: {"declared": 2204446, "arrived": 400670, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.453 a small request while the rest arrives: 0.012 s
+23:40:25.592 arriving: {"declared": 2204446, "arrived": 405790, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.607 a small request while the rest arrives: 0.011 s
+23:40:25.748 arriving: {"declared": 2204446, "arrived": 410398, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.762 a small request while the rest arrives: 0.011 s
+23:40:25.903 arriving: {"declared": 2204446, "arrived": 415774, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:25.918 a small request while the rest arrives: 0.011 s
+23:40:26.059 arriving: {"declared": 2204446, "arrived": 420638, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.073 a small request while the rest arrives: 0.011 s
+23:40:26.226 arriving: {"declared": 2204446, "arrived": 426014, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.304 a small request while the rest arrives: 0.074 s
+23:40:26.445 arriving: {"declared": 2204446, "arrived": 432926, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.459 a small request while the rest arrives: 0.010 s
+23:40:26.598 arriving: {"declared": 2204446, "arrived": 438046, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.612 a small request while the rest arrives: 0.011 s
+23:40:26.753 arriving: {"declared": 2204446, "arrived": 442910, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.768 a small request while the rest arrives: 0.011 s
+23:40:26.908 arriving: {"declared": 2204446, "arrived": 447518, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:26.922 a small request while the rest arrives: 0.011 s
+23:40:27.061 arriving: {"declared": 2204446, "arrived": 452382, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.076 a small request while the rest arrives: 0.011 s
+23:40:27.216 arriving: {"declared": 2204446, "arrived": 457758, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.230 a small request while the rest arrives: 0.011 s
+23:40:27.370 arriving: {"declared": 2204446, "arrived": 462622, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.394 a small request while the rest arrives: 0.021 s
+23:40:27.535 arriving: {"declared": 2204446, "arrived": 467486, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.550 a small request while the rest arrives: 0.011 s
+23:40:27.691 arriving: {"declared": 2204446, "arrived": 473118, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.706 a small request while the rest arrives: 0.011 s
+23:40:27.846 arriving: {"declared": 2204446, "arrived": 477982, "waiting": 0, "waits": 98, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:27.861 a small request while the rest arrives: 0.011 s
+23:40:28.002 arriving: {"declared": 2204446, "arrived": 482590, "waiting": 1, "waits": 99, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:28.081 a small request while the rest arrives: 0.076 s
+23:40:28.222 arriving: {"declared": 2204446, "arrived": 490014, "waiting": 0, "waits": 99, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:28.236 a small request while the rest arrives: 0.010 s
+23:40:28.375 arriving: {"declared": 2204446, "arrived": 494366, "waiting": 0, "waits": 99, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:28.395 a small request while the rest arrives: 0.016 s
+23:40:28.536 arriving: {"declared": 2204446, "arrived": 499742, "waiting": 0, "waits": 99, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:28.550 a small request while the rest arrives: 0.011 s
+23:40:28.691 arriving: {"declared": 2204446, "arrived": 504862, "waiting": 0, "waits": 99, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:28.879 a small request while the rest arrives: 0.184 s
+23:40:29.020 arriving: {"declared": 2204446, "arrived": 514846, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.036 a small request while the rest arrives: 0.012 s
+23:40:29.176 arriving: {"declared": 2204446, "arrived": 520478, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.191 a small request while the rest arrives: 0.011 s
+23:40:29.340 arriving: {"declared": 2204446, "arrived": 525598, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.417 a small request while the rest arrives: 0.074 s
+23:40:29.559 arriving: {"declared": 2204446, "arrived": 531486, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.574 a small request while the rest arrives: 0.012 s
+23:40:29.714 arriving: {"declared": 2204446, "arrived": 537118, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.729 a small request while the rest arrives: 0.011 s
+23:40:29.869 arriving: {"declared": 2204446, "arrived": 541726, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:29.884 a small request while the rest arrives: 0.011 s
+23:40:30.026 arriving: {"declared": 2204446, "arrived": 546078, "waiting": 0, "waits": 101, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:30.043 a small request while the rest arrives: 0.013 s
+23:40:30.182 arriving: {"declared": 2204446, "arrived": 551710, "waiting": 1, "waits": 102, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:30.840 a small request while the rest arrives: 0.654 s
+23:40:30.983 arriving: {"declared": 2204446, "arrived": 577054, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:30.999 a small request while the rest arrives: 0.012 s
+23:40:31.141 arriving: {"declared": 2204446, "arrived": 581918, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:31.156 a small request while the rest arrives: 0.011 s
+23:40:31.296 arriving: {"declared": 2204446, "arrived": 587038, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:31.311 a small request while the rest arrives: 0.011 s
+23:40:31.450 arriving: {"declared": 2204446, "arrived": 591390, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:31.540 a small request while the rest arrives: 0.087 s
+23:40:31.680 arriving: {"declared": 2204446, "arrived": 598558, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:31.695 a small request while the rest arrives: 0.011 s
+23:40:31.835 arriving: {"declared": 2204446, "arrived": 603934, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:31.850 a small request while the rest arrives: 0.011 s
+23:40:31.991 arriving: {"declared": 2204446, "arrived": 608798, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.006 a small request while the rest arrives: 0.012 s
+23:40:32.148 arriving: {"declared": 2204446, "arrived": 613406, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.162 a small request while the rest arrives: 0.011 s
+23:40:32.303 arriving: {"declared": 2204446, "arrived": 618526, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.318 a small request while the rest arrives: 0.011 s
+23:40:32.459 arriving: {"declared": 2204446, "arrived": 623390, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.524 a small request while the rest arrives: 0.062 s
+23:40:32.666 arriving: {"declared": 2204446, "arrived": 629534, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.681 a small request while the rest arrives: 0.011 s
+23:40:32.821 arriving: {"declared": 2204446, "arrived": 635422, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.836 a small request while the rest arrives: 0.011 s
+23:40:32.977 arriving: {"declared": 2204446, "arrived": 658206, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:32.992 a small request while the rest arrives: 0.012 s
+23:40:33.133 arriving: {"declared": 2204446, "arrived": 662814, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:33.148 a small request while the rest arrives: 0.011 s
+23:40:33.289 arriving: {"declared": 2204446, "arrived": 667678, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:33.304 a small request while the rest arrives: 0.011 s
+23:40:33.444 arriving: {"declared": 2204446, "arrived": 673054, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:33.547 a small request while the rest arrives: 0.099 s
+23:40:33.688 arriving: {"declared": 2204446, "arrived": 679710, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:33.703 a small request while the rest arrives: 0.011 s
+23:40:33.842 arriving: {"declared": 2204446, "arrived": 684830, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:33.857 a small request while the rest arrives: 0.011 s
+23:40:33.998 arriving: {"declared": 2204446, "arrived": 689950, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.013 a small request while the rest arrives: 0.011 s
+23:40:34.154 arriving: {"declared": 2204446, "arrived": 694302, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.169 a small request while the rest arrives: 0.011 s
+23:40:34.309 arriving: {"declared": 2204446, "arrived": 699934, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.324 a small request while the rest arrives: 0.011 s
+23:40:34.472 arriving: {"declared": 2204446, "arrived": 704542, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.548 a small request while the rest arrives: 0.072 s
+23:40:34.688 arriving: {"declared": 2204446, "arrived": 711710, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.703 a small request while the rest arrives: 0.011 s
+23:40:34.843 arriving: {"declared": 2204446, "arrived": 716318, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:34.858 a small request while the rest arrives: 0.011 s
+23:40:34.998 arriving: {"declared": 2204446, "arrived": 721950, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.013 a small request while the rest arrives: 0.011 s
+23:40:35.153 arriving: {"declared": 2204446, "arrived": 726302, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.168 a small request while the rest arrives: 0.011 s
+23:40:35.308 arriving: {"declared": 2204446, "arrived": 731422, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.323 a small request while the rest arrives: 0.011 s
+23:40:35.472 arriving: {"declared": 2204446, "arrived": 736542, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.570 a small request while the rest arrives: 0.094 s
+23:40:35.711 arriving: {"declared": 2204446, "arrived": 743966, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.725 a small request while the rest arrives: 0.011 s
+23:40:35.865 arriving: {"declared": 2204446, "arrived": 749086, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:35.880 a small request while the rest arrives: 0.011 s
+23:40:36.020 arriving: {"declared": 2204446, "arrived": 753438, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.035 a small request while the rest arrives: 0.011 s
+23:40:36.175 arriving: {"declared": 2204446, "arrived": 758558, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.189 a small request while the rest arrives: 0.011 s
+23:40:36.328 arriving: {"declared": 2204446, "arrived": 763422, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.341 a small request while the rest arrives: 0.010 s
+23:40:36.482 arriving: {"declared": 2204446, "arrived": 768286, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.559 a small request while the rest arrives: 0.074 s
+23:40:36.699 arriving: {"declared": 2204446, "arrived": 775198, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.714 a small request while the rest arrives: 0.011 s
+23:40:36.854 arriving: {"declared": 2204446, "arrived": 780318, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:36.869 a small request while the rest arrives: 0.011 s
+23:40:37.010 arriving: {"declared": 2204446, "arrived": 784670, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.025 a small request while the rest arrives: 0.011 s
+23:40:37.165 arriving: {"declared": 2204446, "arrived": 789534, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.180 a small request while the rest arrives: 0.011 s
+23:40:37.320 arriving: {"declared": 2204446, "arrived": 794910, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.334 a small request while the rest arrives: 0.011 s
+23:40:37.482 arriving: {"declared": 2204446, "arrived": 800030, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.515 a small request while the rest arrives: 0.029 s
+23:40:37.655 arriving: {"declared": 2204446, "arrived": 805406, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.670 a small request while the rest arrives: 0.011 s
+23:40:37.809 arriving: {"declared": 2204446, "arrived": 810014, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.823 a small request while the rest arrives: 0.011 s
+23:40:37.965 arriving: {"declared": 2204446, "arrived": 814878, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:37.980 a small request while the rest arrives: 0.012 s
+23:40:38.121 arriving: {"declared": 2204446, "arrived": 819998, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.136 a small request while the rest arrives: 0.011 s
+23:40:38.275 arriving: {"declared": 2204446, "arrived": 824606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.289 a small request while the rest arrives: 0.011 s
+23:40:38.428 arriving: {"declared": 2204446, "arrived": 829982, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.442 a small request while the rest arrives: 0.010 s
+23:40:38.583 arriving: {"declared": 2204446, "arrived": 834590, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.597 a small request while the rest arrives: 0.011 s
+23:40:38.737 arriving: {"declared": 2204446, "arrived": 839454, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.788 a small request while the rest arrives: 0.048 s
+23:40:38.942 arriving: {"declared": 2204446, "arrived": 845854, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:38.957 a small request while the rest arrives: 0.011 s
+23:40:39.096 arriving: {"declared": 2204446, "arrived": 850974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.110 a small request while the rest arrives: 0.011 s
+23:40:39.251 arriving: {"declared": 2204446, "arrived": 855582, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.266 a small request while the rest arrives: 0.011 s
+23:40:39.405 arriving: {"declared": 2204446, "arrived": 860702, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.421 a small request while the rest arrives: 0.012 s
+23:40:39.561 arriving: {"declared": 2204446, "arrived": 865822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.610 a small request while the rest arrives: 0.045 s
+23:40:39.752 arriving: {"declared": 2204446, "arrived": 871710, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.767 a small request while the rest arrives: 0.011 s
+23:40:39.907 arriving: {"declared": 2204446, "arrived": 876574, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:39.921 a small request while the rest arrives: 0.011 s
+23:40:40.061 arriving: {"declared": 2204446, "arrived": 881182, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.077 a small request while the rest arrives: 0.011 s
+23:40:40.217 arriving: {"declared": 2204446, "arrived": 886558, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.231 a small request while the rest arrives: 0.011 s
+23:40:40.371 arriving: {"declared": 2204446, "arrived": 890910, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.386 a small request while the rest arrives: 0.011 s
+23:40:40.526 arriving: {"declared": 2204446, "arrived": 896286, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.635 a small request while the rest arrives: 0.105 s
+23:40:40.775 arriving: {"declared": 2204446, "arrived": 904222, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.790 a small request while the rest arrives: 0.011 s
+23:40:40.930 arriving: {"declared": 2204446, "arrived": 908318, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:40.945 a small request while the rest arrives: 0.011 s
+23:40:41.087 arriving: {"declared": 2204446, "arrived": 914206, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.102 a small request while the rest arrives: 0.012 s
+23:40:41.242 arriving: {"declared": 2204446, "arrived": 918558, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.257 a small request while the rest arrives: 0.011 s
+23:40:41.396 arriving: {"declared": 2204446, "arrived": 924190, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.411 a small request while the rest arrives: 0.011 s
+23:40:41.556 arriving: {"declared": 2204446, "arrived": 929054, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.688 a small request while the rest arrives: 0.129 s
+23:40:41.830 arriving: {"declared": 2204446, "arrived": 937502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.844 a small request while the rest arrives: 0.011 s
+23:40:41.984 arriving: {"declared": 2204446, "arrived": 942622, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:41.999 a small request while the rest arrives: 0.011 s
+23:40:42.141 arriving: {"declared": 2204446, "arrived": 947742, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.156 a small request while the rest arrives: 0.011 s
+23:40:42.296 arriving: {"declared": 2204446, "arrived": 952606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.311 a small request while the rest arrives: 0.011 s
+23:40:42.451 arriving: {"declared": 2204446, "arrived": 957214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.466 a small request while the rest arrives: 0.011 s
+23:40:42.606 arriving: {"declared": 2204446, "arrived": 962590, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.642 a small request while the rest arrives: 0.033 s
+23:40:42.782 arriving: {"declared": 2204446, "arrived": 967710, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.796 a small request while the rest arrives: 0.010 s
+23:40:42.937 arriving: {"declared": 2204446, "arrived": 973342, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:42.951 a small request while the rest arrives: 0.011 s
+23:40:43.091 arriving: {"declared": 2204446, "arrived": 977694, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.106 a small request while the rest arrives: 0.011 s
+23:40:43.247 arriving: {"declared": 2204446, "arrived": 983070, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.262 a small request while the rest arrives: 0.011 s
+23:40:43.403 arriving: {"declared": 2204446, "arrived": 987934, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.417 a small request while the rest arrives: 0.011 s
+23:40:43.569 arriving: {"declared": 2204446, "arrived": 993054, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.657 a small request while the rest arrives: 0.084 s
+23:40:43.798 arriving: {"declared": 2204446, "arrived": 1000734, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.812 a small request while the rest arrives: 0.011 s
+23:40:43.952 arriving: {"declared": 2204446, "arrived": 1005342, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:43.967 a small request while the rest arrives: 0.011 s
+23:40:44.109 arriving: {"declared": 2204446, "arrived": 1010462, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:44.124 a small request while the rest arrives: 0.011 s
+23:40:44.266 arriving: {"declared": 2204446, "arrived": 1015326, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:44.281 a small request while the rest arrives: 0.011 s
+23:40:44.422 arriving: {"declared": 2204446, "arrived": 1020190, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:44.437 a small request while the rest arrives: 0.011 s
+23:40:44.592 arriving: {"declared": 2204446, "arrived": 1025822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:44.703 a small request while the rest arrives: 0.108 s
+23:40:44.844 arriving: {"declared": 2204446, "arrived": 1033502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:44.858 a small request while the rest arrives: 0.011 s
+23:40:44.998 arriving: {"declared": 2204446, "arrived": 1038366, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.013 a small request while the rest arrives: 0.011 s
+23:40:45.155 arriving: {"declared": 2204446, "arrived": 1043742, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.170 a small request while the rest arrives: 0.011 s
+23:40:45.310 arriving: {"declared": 2204446, "arrived": 1047838, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.324 a small request while the rest arrives: 0.011 s
+23:40:45.465 arriving: {"declared": 2204446, "arrived": 1053726, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.480 a small request while the rest arrives: 0.011 s
+23:40:45.620 arriving: {"declared": 2204446, "arrived": 1057822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.767 a small request while the rest arrives: 0.143 s
+23:40:45.909 arriving: {"declared": 2204446, "arrived": 1066782, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:45.924 a small request while the rest arrives: 0.011 s
+23:40:46.064 arriving: {"declared": 2204446, "arrived": 1071390, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.079 a small request while the rest arrives: 0.011 s
+23:40:46.220 arriving: {"declared": 2204446, "arrived": 1076510, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.234 a small request while the rest arrives: 0.011 s
+23:40:46.374 arriving: {"declared": 2204446, "arrived": 1080862, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.388 a small request while the rest arrives: 0.010 s
+23:40:46.529 arriving: {"declared": 2204446, "arrived": 1085214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.544 a small request while the rest arrives: 0.011 s
+23:40:46.686 arriving: {"declared": 2204446, "arrived": 1090846, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.733 a small request while the rest arrives: 0.044 s
+23:40:46.874 arriving: {"declared": 2204446, "arrived": 1096734, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:46.889 a small request while the rest arrives: 0.011 s
+23:40:47.029 arriving: {"declared": 2204446, "arrived": 1101342, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.043 a small request while the rest arrives: 0.011 s
+23:40:47.185 arriving: {"declared": 2204446, "arrived": 1106718, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.200 a small request while the rest arrives: 0.012 s
+23:40:47.341 arriving: {"declared": 2204446, "arrived": 1111582, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.355 a small request while the rest arrives: 0.011 s
+23:40:47.495 arriving: {"declared": 2204446, "arrived": 1115934, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.510 a small request while the rest arrives: 0.011 s
+23:40:47.651 arriving: {"declared": 2204446, "arrived": 1121310, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.771 a small request while the rest arrives: 0.117 s
+23:40:47.913 arriving: {"declared": 2204446, "arrived": 1129502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:47.928 a small request while the rest arrives: 0.012 s
+23:40:48.068 arriving: {"declared": 2204446, "arrived": 1134622, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:48.083 a small request while the rest arrives: 0.011 s
+23:40:48.224 arriving: {"declared": 2204446, "arrived": 1138974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:48.239 a small request while the rest arrives: 0.011 s
+23:40:48.379 arriving: {"declared": 2204446, "arrived": 1144094, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:48.393 a small request while the rest arrives: 0.011 s
+23:40:48.532 arriving: {"declared": 2204446, "arrived": 1148190, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:48.547 a small request while the rest arrives: 0.011 s
+23:40:48.686 arriving: {"declared": 2204446, "arrived": 1153566, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:48.846 a small request while the rest arrives: 0.156 s
+23:40:48.986 arriving: {"declared": 2204446, "arrived": 1162782, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:49.011 a small request while the rest arrives: 0.021 s
+23:40:49.165 arriving: {"declared": 2204446, "arrived": 1168670, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:49.180 a small request while the rest arrives: 0.011 s
+23:40:49.320 arriving: {"declared": 2204446, "arrived": 1173022, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:49.335 a small request while the rest arrives: 0.011 s
+23:40:49.474 arriving: {"declared": 2204446, "arrived": 1178654, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:49.489 a small request while the rest arrives: 0.011 s
+23:40:49.629 arriving: {"declared": 2204446, "arrived": 1183262, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:49.853 a small request while the rest arrives: 0.220 s
+23:40:49.995 arriving: {"declared": 2204446, "arrived": 1195038, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.009 a small request while the rest arrives: 0.011 s
+23:40:50.150 arriving: {"declared": 2204446, "arrived": 1200414, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.165 a small request while the rest arrives: 0.011 s
+23:40:50.305 arriving: {"declared": 2204446, "arrived": 1204510, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.319 a small request while the rest arrives: 0.010 s
+23:40:50.458 arriving: {"declared": 2204446, "arrived": 1209374, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.472 a small request while the rest arrives: 0.011 s
+23:40:50.612 arriving: {"declared": 2204446, "arrived": 1214238, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.626 a small request while the rest arrives: 0.011 s
+23:40:50.767 arriving: {"declared": 2204446, "arrived": 1219358, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.799 a small request while the rest arrives: 0.028 s
+23:40:50.940 arriving: {"declared": 2204446, "arrived": 1224222, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:50.955 a small request while the rest arrives: 0.011 s
+23:40:51.094 arriving: {"declared": 2204446, "arrived": 1229598, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.109 a small request while the rest arrives: 0.011 s
+23:40:51.249 arriving: {"declared": 2204446, "arrived": 1234974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.264 a small request while the rest arrives: 0.011 s
+23:40:51.405 arriving: {"declared": 2204446, "arrived": 1239838, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.420 a small request while the rest arrives: 0.011 s
+23:40:51.560 arriving: {"declared": 2204446, "arrived": 1244446, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.575 a small request while the rest arrives: 0.011 s
+23:40:51.719 arriving: {"declared": 2204446, "arrived": 1249566, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.806 a small request while the rest arrives: 0.082 s
+23:40:51.947 arriving: {"declared": 2204446, "arrived": 1256734, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:51.962 a small request while the rest arrives: 0.011 s
+23:40:52.103 arriving: {"declared": 2204446, "arrived": 1261854, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:52.118 a small request while the rest arrives: 0.011 s
+23:40:52.258 arriving: {"declared": 2204446, "arrived": 1266974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:52.273 a small request while the rest arrives: 0.011 s
+23:40:52.413 arriving: {"declared": 2204446, "arrived": 1271838, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:52.428 a small request while the rest arrives: 0.011 s
+23:40:52.568 arriving: {"declared": 2204446, "arrived": 1276702, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:52.582 a small request while the rest arrives: 0.011 s
+23:40:52.722 arriving: {"declared": 2204446, "arrived": 1281822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:52.866 a small request while the rest arrives: 0.141 s
+23:40:53.008 arriving: {"declared": 2204446, "arrived": 1290526, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.022 a small request while the rest arrives: 0.011 s
+23:40:53.163 arriving: {"declared": 2204446, "arrived": 1295390, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.177 a small request while the rest arrives: 0.011 s
+23:40:53.317 arriving: {"declared": 2204446, "arrived": 1300766, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.332 a small request while the rest arrives: 0.011 s
+23:40:53.472 arriving: {"declared": 2204446, "arrived": 1305630, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.486 a small request while the rest arrives: 0.010 s
+23:40:53.625 arriving: {"declared": 2204446, "arrived": 1311006, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.640 a small request while the rest arrives: 0.011 s
+23:40:53.780 arriving: {"declared": 2204446, "arrived": 1315358, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.803 a small request while the rest arrives: 0.020 s
+23:40:53.942 arriving: {"declared": 2204446, "arrived": 1320990, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:53.956 a small request while the rest arrives: 0.010 s
+23:40:54.096 arriving: {"declared": 2204446, "arrived": 1325598, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.110 a small request while the rest arrives: 0.011 s
+23:40:54.250 arriving: {"declared": 2204446, "arrived": 1330206, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.264 a small request while the rest arrives: 0.011 s
+23:40:54.405 arriving: {"declared": 2204446, "arrived": 1335326, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.420 a small request while the rest arrives: 0.010 s
+23:40:54.560 arriving: {"declared": 2204446, "arrived": 1340702, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.574 a small request while the rest arrives: 0.011 s
+23:40:54.731 arriving: {"declared": 2204446, "arrived": 1345822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.822 a small request while the rest arrives: 0.088 s
+23:40:54.963 arriving: {"declared": 2204446, "arrived": 1353246, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:54.977 a small request while the rest arrives: 0.010 s
+23:40:55.117 arriving: {"declared": 2204446, "arrived": 1358366, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:55.131 a small request while the rest arrives: 0.011 s
+23:40:55.272 arriving: {"declared": 2204446, "arrived": 1363230, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:55.287 a small request while the rest arrives: 0.011 s
+23:40:55.427 arriving: {"declared": 2204446, "arrived": 1367838, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:55.441 a small request while the rest arrives: 0.011 s
+23:40:55.582 arriving: {"declared": 2204446, "arrived": 1373470, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:55.596 a small request while the rest arrives: 0.011 s
+23:40:55.741 arriving: {"declared": 2204446, "arrived": 1378334, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:55.854 a small request while the rest arrives: 0.109 s
+23:40:55.995 arriving: {"declared": 2204446, "arrived": 1386526, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.010 a small request while the rest arrives: 0.011 s
+23:40:56.151 arriving: {"declared": 2204446, "arrived": 1391134, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.166 a small request while the rest arrives: 0.011 s
+23:40:56.305 arriving: {"declared": 2204446, "arrived": 1395998, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.320 a small request while the rest arrives: 0.011 s
+23:40:56.460 arriving: {"declared": 2204446, "arrived": 1401118, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.474 a small request while the rest arrives: 0.011 s
+23:40:56.614 arriving: {"declared": 2204446, "arrived": 1405982, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.629 a small request while the rest arrives: 0.011 s
+23:40:56.769 arriving: {"declared": 2204446, "arrived": 1410846, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.844 a small request while the rest arrives: 0.071 s
+23:40:56.984 arriving: {"declared": 2204446, "arrived": 1417502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:56.998 a small request while the rest arrives: 0.011 s
+23:40:57.138 arriving: {"declared": 2204446, "arrived": 1422622, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.153 a small request while the rest arrives: 0.011 s
+23:40:57.293 arriving: {"declared": 2204446, "arrived": 1427486, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.308 a small request while the rest arrives: 0.011 s
+23:40:57.450 arriving: {"declared": 2204446, "arrived": 1432606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.465 a small request while the rest arrives: 0.011 s
+23:40:57.606 arriving: {"declared": 2204446, "arrived": 1437982, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.621 a small request while the rest arrives: 0.011 s
+23:40:57.762 arriving: {"declared": 2204446, "arrived": 1442590, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.832 a small request while the rest arrives: 0.066 s
+23:40:57.973 arriving: {"declared": 2204446, "arrived": 1449758, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:57.988 a small request while the rest arrives: 0.011 s
+23:40:58.129 arriving: {"declared": 2204446, "arrived": 1454110, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.143 a small request while the rest arrives: 0.011 s
+23:40:58.284 arriving: {"declared": 2204446, "arrived": 1459742, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.298 a small request while the rest arrives: 0.011 s
+23:40:58.439 arriving: {"declared": 2204446, "arrived": 1464606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.453 a small request while the rest arrives: 0.011 s
+23:40:58.594 arriving: {"declared": 2204446, "arrived": 1469214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.609 a small request while the rest arrives: 0.011 s
+23:40:58.750 arriving: {"declared": 2204446, "arrived": 1474334, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.830 a small request while the rest arrives: 0.076 s
+23:40:58.983 arriving: {"declared": 2204446, "arrived": 1481502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:58.997 a small request while the rest arrives: 0.011 s
+23:40:59.138 arriving: {"declared": 2204446, "arrived": 1486878, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.152 a small request while the rest arrives: 0.011 s
+23:40:59.292 arriving: {"declared": 2204446, "arrived": 1491486, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.306 a small request while the rest arrives: 0.011 s
+23:40:59.447 arriving: {"declared": 2204446, "arrived": 1496606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.463 a small request while the rest arrives: 0.012 s
+23:40:59.604 arriving: {"declared": 2204446, "arrived": 1501214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.619 a small request while the rest arrives: 0.011 s
+23:40:59.759 arriving: {"declared": 2204446, "arrived": 1506846, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.774 a small request while the rest arrives: 0.011 s
+23:40:59.915 arriving: {"declared": 2204446, "arrived": 1511454, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:40:59.981 a small request while the rest arrives: 0.063 s
+23:41:00.123 arriving: {"declared": 2204446, "arrived": 1518622, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.137 a small request while the rest arrives: 0.011 s
+23:41:00.278 arriving: {"declared": 2204446, "arrived": 1522974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.292 a small request while the rest arrives: 0.011 s
+23:41:00.433 arriving: {"declared": 2204446, "arrived": 1528094, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.448 a small request while the rest arrives: 0.011 s
+23:41:00.588 arriving: {"declared": 2204446, "arrived": 1532958, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.603 a small request while the rest arrives: 0.011 s
+23:41:00.742 arriving: {"declared": 2204446, "arrived": 1537822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.756 a small request while the rest arrives: 0.010 s
+23:41:00.895 arriving: {"declared": 2204446, "arrived": 1542942, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:00.977 a small request while the rest arrives: 0.078 s
+23:41:01.118 arriving: {"declared": 2204446, "arrived": 1549854, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.133 a small request while the rest arrives: 0.011 s
+23:41:01.273 arriving: {"declared": 2204446, "arrived": 1555486, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.288 a small request while the rest arrives: 0.011 s
+23:41:01.428 arriving: {"declared": 2204446, "arrived": 1560094, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.444 a small request while the rest arrives: 0.011 s
+23:41:01.584 arriving: {"declared": 2204446, "arrived": 1565214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.599 a small request while the rest arrives: 0.011 s
+23:41:01.739 arriving: {"declared": 2204446, "arrived": 1569822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.754 a small request while the rest arrives: 0.011 s
+23:41:01.900 arriving: {"declared": 2204446, "arrived": 1575198, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:01.977 a small request while the rest arrives: 0.073 s
+23:41:02.117 arriving: {"declared": 2204446, "arrived": 1582366, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.132 a small request while the rest arrives: 0.011 s
+23:41:02.273 arriving: {"declared": 2204446, "arrived": 1586718, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.287 a small request while the rest arrives: 0.011 s
+23:41:02.426 arriving: {"declared": 2204446, "arrived": 1591582, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.440 a small request while the rest arrives: 0.010 s
+23:41:02.580 arriving: {"declared": 2204446, "arrived": 1596702, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.594 a small request while the rest arrives: 0.011 s
+23:41:02.735 arriving: {"declared": 2204446, "arrived": 1601310, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.750 a small request while the rest arrives: 0.012 s
+23:41:02.899 arriving: {"declared": 2204446, "arrived": 1606942, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:02.999 a small request while the rest arrives: 0.097 s
+23:41:03.140 arriving: {"declared": 2204446, "arrived": 1614878, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.154 a small request while the rest arrives: 0.011 s
+23:41:03.295 arriving: {"declared": 2204446, "arrived": 1619486, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.310 a small request while the rest arrives: 0.011 s
+23:41:03.451 arriving: {"declared": 2204446, "arrived": 1624606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.465 a small request while the rest arrives: 0.011 s
+23:41:03.606 arriving: {"declared": 2204446, "arrived": 1629726, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.621 a small request while the rest arrives: 0.011 s
+23:41:03.761 arriving: {"declared": 2204446, "arrived": 1634590, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.775 a small request while the rest arrives: 0.011 s
+23:41:03.916 arriving: {"declared": 2204446, "arrived": 1639198, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:03.984 a small request while the rest arrives: 0.064 s
+23:41:04.124 arriving: {"declared": 2204446, "arrived": 1646110, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.138 a small request while the rest arrives: 0.010 s
+23:41:04.278 arriving: {"declared": 2204446, "arrived": 1650974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.293 a small request while the rest arrives: 0.011 s
+23:41:04.433 arriving: {"declared": 2204446, "arrived": 1656094, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.447 a small request while the rest arrives: 0.010 s
+23:41:04.587 arriving: {"declared": 2204446, "arrived": 1660958, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.602 a small request while the rest arrives: 0.011 s
+23:41:04.742 arriving: {"declared": 2204446, "arrived": 1665822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.756 a small request while the rest arrives: 0.011 s
+23:41:04.896 arriving: {"declared": 2204446, "arrived": 1670686, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:04.983 a small request while the rest arrives: 0.083 s
+23:41:05.124 arriving: {"declared": 2204446, "arrived": 1678110, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.138 a small request while the rest arrives: 0.011 s
+23:41:05.278 arriving: {"declared": 2204446, "arrived": 1682718, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.292 a small request while the rest arrives: 0.011 s
+23:41:05.432 arriving: {"declared": 2204446, "arrived": 1687326, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.446 a small request while the rest arrives: 0.010 s
+23:41:05.586 arriving: {"declared": 2204446, "arrived": 1693214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.601 a small request while the rest arrives: 0.011 s
+23:41:05.741 arriving: {"declared": 2204446, "arrived": 1697566, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.756 a small request while the rest arrives: 0.011 s
+23:41:05.897 arriving: {"declared": 2204446, "arrived": 1702942, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:05.995 a small request while the rest arrives: 0.094 s
+23:41:06.136 arriving: {"declared": 2204446, "arrived": 1710110, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.150 a small request while the rest arrives: 0.011 s
+23:41:06.290 arriving: {"declared": 2204446, "arrived": 1715486, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.304 a small request while the rest arrives: 0.011 s
+23:41:06.444 arriving: {"declared": 2204446, "arrived": 1720350, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.458 a small request while the rest arrives: 0.011 s
+23:41:06.599 arriving: {"declared": 2204446, "arrived": 1725214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.614 a small request while the rest arrives: 0.011 s
+23:41:06.754 arriving: {"declared": 2204446, "arrived": 1730078, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.768 a small request while the rest arrives: 0.011 s
+23:41:06.909 arriving: {"declared": 2204446, "arrived": 1735198, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:06.992 a small request while the rest arrives: 0.080 s
+23:41:07.132 arriving: {"declared": 2204446, "arrived": 1742366, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.146 a small request while the rest arrives: 0.010 s
+23:41:07.286 arriving: {"declared": 2204446, "arrived": 1747230, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.301 a small request while the rest arrives: 0.011 s
+23:41:07.440 arriving: {"declared": 2204446, "arrived": 1752350, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.454 a small request while the rest arrives: 0.010 s
+23:41:07.593 arriving: {"declared": 2204446, "arrived": 1756446, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.607 a small request while the rest arrives: 0.010 s
+23:41:07.747 arriving: {"declared": 2204446, "arrived": 1762334, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.761 a small request while the rest arrives: 0.010 s
+23:41:07.901 arriving: {"declared": 2204446, "arrived": 1766942, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:07.996 a small request while the rest arrives: 0.091 s
+23:41:08.137 arriving: {"declared": 2204446, "arrived": 1774622, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:08.152 a small request while the rest arrives: 0.011 s
+23:41:08.293 arriving: {"declared": 2204446, "arrived": 1778974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:08.308 a small request while the rest arrives: 0.011 s
+23:41:08.449 arriving: {"declared": 2204446, "arrived": 1784606, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:08.463 a small request while the rest arrives: 0.011 s
+23:41:08.604 arriving: {"declared": 2204446, "arrived": 1789214, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:08.619 a small request while the rest arrives: 0.012 s
+23:41:08.759 arriving: {"declared": 2204446, "arrived": 1794334, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:08.865 a small request while the rest arrives: 0.102 s
+23:41:09.024 arriving: {"declared": 2204446, "arrived": 1802782, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.039 a small request while the rest arrives: 0.011 s
+23:41:09.180 arriving: {"declared": 2204446, "arrived": 1807390, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.195 a small request while the rest arrives: 0.011 s
+23:41:09.337 arriving: {"declared": 2204446, "arrived": 1812766, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.351 a small request while the rest arrives: 0.011 s
+23:41:09.493 arriving: {"declared": 2204446, "arrived": 1817374, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.534 a small request while the rest arrives: 0.037 s
+23:41:09.675 arriving: {"declared": 2204446, "arrived": 1823518, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.689 a small request while the rest arrives: 0.011 s
+23:41:09.831 arriving: {"declared": 2204446, "arrived": 1827870, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:09.846 a small request while the rest arrives: 0.011 s
+23:41:10.008 arriving: {"declared": 2204446, "arrived": 1834014, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.070 a small request while the rest arrives: 0.058 s
+23:41:10.211 arriving: {"declared": 2204446, "arrived": 1840158, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.226 a small request while the rest arrives: 0.012 s
+23:41:10.367 arriving: {"declared": 2204446, "arrived": 1845022, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.383 a small request while the rest arrives: 0.012 s
+23:41:10.524 arriving: {"declared": 2204446, "arrived": 1850398, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.539 a small request while the rest arrives: 0.011 s
+23:41:10.680 arriving: {"declared": 2204446, "arrived": 1854494, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.695 a small request while the rest arrives: 0.011 s
+23:41:10.837 arriving: {"declared": 2204446, "arrived": 1860382, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:10.851 a small request while the rest arrives: 0.011 s
+23:41:10.993 arriving: {"declared": 2204446, "arrived": 1864734, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.036 a small request while the rest arrives: 0.039 s
+23:41:11.178 arriving: {"declared": 2204446, "arrived": 1871134, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.193 a small request while the rest arrives: 0.011 s
+23:41:11.334 arriving: {"declared": 2204446, "arrived": 1875998, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.348 a small request while the rest arrives: 0.011 s
+23:41:11.489 arriving: {"declared": 2204446, "arrived": 1881118, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.504 a small request while the rest arrives: 0.011 s
+23:41:11.644 arriving: {"declared": 2204446, "arrived": 1885470, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.659 a small request while the rest arrives: 0.011 s
+23:41:11.799 arriving: {"declared": 2204446, "arrived": 1891102, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:11.814 a small request while the rest arrives: 0.011 s
+23:41:11.956 arriving: {"declared": 2204446, "arrived": 1895966, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.053 a small request while the rest arrives: 0.093 s
+23:41:12.196 arriving: {"declared": 2204446, "arrived": 1903134, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.211 a small request while the rest arrives: 0.011 s
+23:41:12.352 arriving: {"declared": 2204446, "arrived": 1908510, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.367 a small request while the rest arrives: 0.011 s
+23:41:12.509 arriving: {"declared": 2204446, "arrived": 1913886, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.523 a small request while the rest arrives: 0.011 s
+23:41:12.663 arriving: {"declared": 2204446, "arrived": 1918238, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.678 a small request while the rest arrives: 0.011 s
+23:41:12.819 arriving: {"declared": 2204446, "arrived": 1923102, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:12.834 a small request while the rest arrives: 0.011 s
+23:41:12.992 arriving: {"declared": 2204446, "arrived": 1928734, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.105 a small request while the rest arrives: 0.109 s
+23:41:13.246 arriving: {"declared": 2204446, "arrived": 1937182, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.261 a small request while the rest arrives: 0.011 s
+23:41:13.402 arriving: {"declared": 2204446, "arrived": 1941534, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.417 a small request while the rest arrives: 0.011 s
+23:41:13.557 arriving: {"declared": 2204446, "arrived": 1946654, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.572 a small request while the rest arrives: 0.011 s
+23:41:13.714 arriving: {"declared": 2204446, "arrived": 1951518, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.729 a small request while the rest arrives: 0.011 s
+23:41:13.870 arriving: {"declared": 2204446, "arrived": 1956894, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:13.885 a small request while the rest arrives: 0.011 s
+23:41:14.027 arriving: {"declared": 2204446, "arrived": 1961502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.081 a small request while the rest arrives: 0.051 s
+23:41:14.223 arriving: {"declared": 2204446, "arrived": 1967646, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.237 a small request while the rest arrives: 0.011 s
+23:41:14.378 arriving: {"declared": 2204446, "arrived": 1973022, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.393 a small request while the rest arrives: 0.012 s
+23:41:14.533 arriving: {"declared": 2204446, "arrived": 1977630, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.547 a small request while the rest arrives: 0.011 s
+23:41:14.687 arriving: {"declared": 2204446, "arrived": 1982750, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.702 a small request while the rest arrives: 0.011 s
+23:41:14.844 arriving: {"declared": 2204446, "arrived": 1988382, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:14.859 a small request while the rest arrives: 0.011 s
+23:41:15.000 arriving: {"declared": 2204446, "arrived": 1992990, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.121 a small request while the rest arrives: 0.117 s
+23:41:15.262 arriving: {"declared": 2204446, "arrived": 2001182, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.276 a small request while the rest arrives: 0.011 s
+23:41:15.415 arriving: {"declared": 2204446, "arrived": 2006302, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.429 a small request while the rest arrives: 0.010 s
+23:41:15.570 arriving: {"declared": 2204446, "arrived": 2010910, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.585 a small request while the rest arrives: 0.011 s
+23:41:15.727 arriving: {"declared": 2204446, "arrived": 2016030, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.742 a small request while the rest arrives: 0.011 s
+23:41:15.884 arriving: {"declared": 2204446, "arrived": 2020638, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:15.899 a small request while the rest arrives: 0.012 s
+23:41:16.040 arriving: {"declared": 2204446, "arrived": 2026014, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.114 a small request while the rest arrives: 0.070 s
+23:41:16.255 arriving: {"declared": 2204446, "arrived": 2032414, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.270 a small request while the rest arrives: 0.011 s
+23:41:16.410 arriving: {"declared": 2204446, "arrived": 2037790, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.425 a small request while the rest arrives: 0.011 s
+23:41:16.565 arriving: {"declared": 2204446, "arrived": 2043166, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.580 a small request while the rest arrives: 0.011 s
+23:41:16.720 arriving: {"declared": 2204446, "arrived": 2047518, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.735 a small request while the rest arrives: 0.011 s
+23:41:16.876 arriving: {"declared": 2204446, "arrived": 2052638, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:16.891 a small request while the rest arrives: 0.011 s
+23:41:17.032 arriving: {"declared": 2204446, "arrived": 2057758, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.096 a small request while the rest arrives: 0.060 s
+23:41:17.237 arriving: {"declared": 2204446, "arrived": 2064158, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.252 a small request while the rest arrives: 0.011 s
+23:41:17.393 arriving: {"declared": 2204446, "arrived": 2069278, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.408 a small request while the rest arrives: 0.011 s
+23:41:17.549 arriving: {"declared": 2204446, "arrived": 2074654, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.564 a small request while the rest arrives: 0.011 s
+23:41:17.705 arriving: {"declared": 2204446, "arrived": 2079774, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.720 a small request while the rest arrives: 0.011 s
+23:41:17.862 arriving: {"declared": 2204446, "arrived": 2084382, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:17.877 a small request while the rest arrives: 0.012 s
+23:41:18.017 arriving: {"declared": 2204446, "arrived": 2089502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.098 a small request while the rest arrives: 0.077 s
+23:41:18.238 arriving: {"declared": 2204446, "arrived": 2095902, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.253 a small request while the rest arrives: 0.011 s
+23:41:18.394 arriving: {"declared": 2204446, "arrived": 2101278, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.409 a small request while the rest arrives: 0.011 s
+23:41:18.548 arriving: {"declared": 2204446, "arrived": 2106142, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.562 a small request while the rest arrives: 0.011 s
+23:41:18.702 arriving: {"declared": 2204446, "arrived": 2110494, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.717 a small request while the rest arrives: 0.011 s
+23:41:18.858 arriving: {"declared": 2204446, "arrived": 2115870, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:18.880 a small request while the rest arrives: 0.018 s
+23:41:19.020 arriving: {"declared": 2204446, "arrived": 2121502, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.117 a small request while the rest arrives: 0.093 s
+23:41:19.257 arriving: {"declared": 2204446, "arrived": 2128926, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.272 a small request while the rest arrives: 0.011 s
+23:41:19.413 arriving: {"declared": 2204446, "arrived": 2133790, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.427 a small request while the rest arrives: 0.011 s
+23:41:19.568 arriving: {"declared": 2204446, "arrived": 2138910, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.582 a small request while the rest arrives: 0.011 s
+23:41:19.722 arriving: {"declared": 2204446, "arrived": 2143774, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.737 a small request while the rest arrives: 0.011 s
+23:41:19.877 arriving: {"declared": 2204446, "arrived": 2148894, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:19.892 a small request while the rest arrives: 0.011 s
+23:41:20.032 arriving: {"declared": 2204446, "arrived": 2153246, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.113 a small request while the rest arrives: 0.076 s
+23:41:20.254 arriving: {"declared": 2204446, "arrived": 2160670, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.269 a small request while the rest arrives: 0.011 s
+23:41:20.411 arriving: {"declared": 2204446, "arrived": 2166046, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.426 a small request while the rest arrives: 0.011 s
+23:41:20.567 arriving: {"declared": 2204446, "arrived": 2172958, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.582 a small request while the rest arrives: 0.011 s
+23:41:20.723 arriving: {"declared": 2204446, "arrived": 2177822, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.737 a small request while the rest arrives: 0.011 s
+23:41:20.879 arriving: {"declared": 2204446, "arrived": 2182174, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:20.894 a small request while the rest arrives: 0.011 s
+23:41:21.036 arriving: {"declared": 2204446, "arrived": 2187550, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:21.129 a small request while the rest arrives: 0.089 s
+23:41:21.275 arriving: {"declared": 2204446, "arrived": 2194974, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:21.291 a small request while the rest arrives: 0.011 s
+23:41:21.431 arriving: {"declared": 2204446, "arrived": 2199582, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 1, "longest_ms": 104.823115, "failed": 0}
+23:41:21.446 a small request while the rest arrives: 0.011 s
+23:41:21.636 all here: {"declared": 2204446, "arrived": 2204446, "waiting": 0, "waits": 113, "turned_away": 0, "layers": 2, "unfinished": 0, "longest_ms": 104.823115, "failed": 0}
+23:41:53.630 every page: pages 2097152 wrong 0 first 0
+│ Hibernating machine mch_1af13a268bcce0f948f1
